@@ -14,6 +14,8 @@ Checks (each result is ok / warn / error):
      contradicts "no such provision" and is an error
   V8 confidence < 0.9 -> review_status forced to needs_review
   V9 coverage: articles in scope that no pair / absence mentions (info)
+  V10 approach: comparison approach recorded (who chose it and why) and the
+     approach-specific conditions in references/approaches.json are met
 
 Usage: verify.py COMPARISON.json [-o verified.json] [--max-age 30]
 Writes a copy of the comparison with a "verification" block added
@@ -37,6 +39,7 @@ from kanji_map import to_common  # noqa: E402
 RELATIONS = {"equivalent", "partial", "broader_jp", "broader_cn", "jp_only", "cn_only", "not_comparable"}
 DIFF_TYPES = {"共通", "理念", "主体", "適用範囲", "規律の強度", "手続", "法的効果", "救済", "定義", "片方のみ", "比較不能", "要確認"}
 ELLIPSIS = re.compile(r"…+|\.\.\.+|⋯+")
+APPROACHES = {a["id"]: a for a in load_json(Path(__file__).resolve().parent.parent / "references" / "approaches.json")["approaches"]}
 
 
 class Results:
@@ -91,6 +94,27 @@ def main():
     if comp.get("schema") != COMPARISON_SCHEMA:
         R.add("error", "V0", "schema", f"schema が {COMPARISON_SCHEMA} ではありません")
 
+    # ---- V10 approach (who chose which comparative method, and why)
+    ap = comp.get("approach") or {}
+    primary = ap.get("primary")
+    used = [primary] + list(ap.get("secondary") or [])
+    if not ap:
+        R.add("error", "V10", "approach", "比較のアプローチ(approach)が書かれていません。references/approaches.md を見て選ぶ")
+    else:
+        for a in used:
+            if a not in APPROACHES:
+                R.add("error", "V10", "approach", f"未知のアプローチ: {a!r}(候補: {sorted(APPROACHES)})")
+        if ap.get("chosen_by") not in ("user", "agent"):
+            R.add("error", "V10", "approach", "chosen_by は user(ユーザーが指定)か agent(エージェントが判断)")
+        if not (ap.get("reason") or "").strip():
+            R.add("error", "V10", "approach", "アプローチを選んだ理由(reason)が必要です")
+        if ap.get("chosen_by") == "user" and not (ap.get("user_request") or "").strip():
+            R.add("warn", "V10", "approach", "ユーザー指定なら、その言葉を user_request に残すこと")
+    reqs = {}
+    for a in used:
+        reqs.update((APPROACHES.get(a) or {}).get("requires") or {})
+    allow_non_current = bool(comp.get("historical") or reqs.get("allow_non_current"))
+
     # ---- V1/V2 laws
     laws, idx = {}, {}
     for side in ("JP", "CN"):
@@ -117,9 +141,9 @@ def main():
                      "retrieved_at": S.get("retrieved_at"), "database": S.get("database"),
                      "url": S.get("detail_url") or S.get("web_url") or S.get("endpoint")})
         if L.get("status") != "in_force":
-            lvl = "warn" if comp.get("historical") else "error"
+            lvl = "warn" if allow_non_current else "error"
             R.add(lvl, "V2", f"laws.{side}", f"{L.get('title')} の状態は {L.get('status')}(現行法ではない)。"
-                  "過去法との比較なら comparison.historical=true にして報告で明示すること")
+                  "過去法との比較なら approach を historical にするか comparison.historical=true にして報告で明示すること")
         ra = S.get("retrieved_at")
         try:
             t = dt.datetime.fromisoformat((ra or "").replace("Z", "+00:00"))
@@ -230,6 +254,35 @@ def main():
         for r in ab.get("related_articles") or []:
             check_ids([r], side_of(r), where)
         referenced.setdefault(side_of((ab.get("related_articles") or [""])[0]) or "x", set()).update(ab.get("related_articles") or [])
+
+    # ---- V10 approach-specific conditions
+    pairs = comp.get("pairs") or []
+    if len(pairs) < reqs.get("min_pairs", 0):
+        R.add("error", "V10", "pairs", "対応の組が 1 つもありません")
+    if reqs.get("evidence_both_sides_every_pair"):
+        for pr in pairs:
+            if pr.get("jp_articles") and pr.get("cn_articles"):
+                sides = {(ev.get("article") or "").split(":", 1)[0]
+                         for d in pr.get("differences") or [] for ev in d.get("evidence") or []}
+                if not {"JP", "CN"} <= sides:
+                    R.add("error", "V10", pr.get("pair_id", "?"), "文言対照では、各組に両側の条文の引用が必要です")
+    if reqs.get("structure_outline"):
+        st = comp.get("structure") or {}
+        for side in ("JP", "CN"):
+            if not (st.get(side) or "").strip():
+                R.add("error", "V10", f"structure.{side}", "構造比較では structure に両法令の構成の要約が必要です")
+    if reqs.get("baseline_for_all_strength"):
+        n = sum(1 for pr in pairs for d in pr.get("differences") or [] if d.get("type") == "規律の強度")
+        if n == 0:
+            R.add("warn", "V10", "pairs", "規制強度比較なのに「規律の強度」の差異が 1 つもありません")
+    if reqs.get("context_sources"):
+        cs = comp.get("context_sources") or []
+        if not cs:
+            R.add("error", "V10", "context_sources", "文脈的比較では、背景の主張と出典を context_sources に書く")
+        for i, c in enumerate(cs):
+            if c.get("basis") == "speculation" or not (c.get("source") or "").strip():
+                c["basis"] = "speculation"
+                R.add("warn", "V10", f"context_sources[{i}]", f"出典のない背景説明は推測として報告します: {c.get('claim', '')[:40]}")
 
     # ---- V9 coverage
     for side in ("JP", "CN"):

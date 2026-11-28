@@ -6,7 +6,16 @@
 {
   "schema": "jcl-comparison/0.1",
   "question": "比較の問い(一文)",
-  "historical": false,              // 現行でない版を意図して比べるときだけ true
+  "approach": {                     // 必須。references/approaches.md
+    "primary": "functional | textual | structural | stringency | historical | contextual",
+    "secondary": [],                // 補助的に使うアプローチ(任意)
+    "chosen_by": "user | agent",    // ユーザーが指定したか、エージェントが判断したか
+    "user_request": "ユーザーの指定の言葉(chosen_by=user のとき)",
+    "reason": "このアプローチを選んだ理由"
+  },
+  "structure": {"JP": "構成の要約", "CN": "...", "comparison": "構成の違い"},   // structural のとき必須
+  "context_sources": [{"claim": "背景の主張", "source": "出典(URL・文献)", "basis": "source | speculation"}],  // contextual のとき必須
+  "historical": false,              // 現行でない版を意図して比べるときだけ true(approach=historical なら不要)
   "laws": {
     "JP": {"file": "jp.json"},      // この JSON からの相対パスか絶対パス
     "CN": {"file": "cn.json"}       // verify.py が title, 版, 取得日時, 出典URL, content_sha256 を書き足す
