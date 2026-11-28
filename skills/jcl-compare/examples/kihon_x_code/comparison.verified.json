@@ -1,0 +1,843 @@
+{
+  "schema": "jcl-comparison/0.1",
+  "question": "日本の環境基本法の総則(第1条〜第12条)は、中国の現行の環境基本法制(生态环境法典 第一编总则 第一章基本规定)とどう対応し、どこが違うか",
+  "historical": false,
+  "laws": {
+    "JP": {
+      "file": "../../../../tests/fixtures/env-law/jp/405AC0000000091.json",
+      "content_sha256": "a276230bb4d621c05c1eacd9ec3b944f5f62492bb0d055bdb2faf6d2b4676d80",
+      "title": "環境基本法",
+      "status": "in_force",
+      "promulgation_date": "1993-11-19",
+      "version_effective_date": "2026-11-02",
+      "retrieved_at": "2026-11-28T22:18:18+00:00",
+      "database": "e-Gov法令API v2",
+      "url": "https://laws.e-gov.go.jp/law/405AC0000000091"
+    },
+    "CN": {
+      "file": "../../../../tests/fixtures/env-law/cn/中华人民共和国生态环境法典_2026-03-12.json",
+      "content_sha256": "124ee9e838a064de1c092337c022c105fc82d25e8752c31a4b963b848fba8010",
+      "title": "中华人民共和国生态环境法典",
+      "status": "in_force",
+      "promulgation_date": "2026-03-12",
+      "version_effective_date": "2026-08-15",
+      "retrieved_at": "2026-11-28T22:14:40+00:00",
+      "database": "国家法律法规数据库",
+      "url": "https://flk.npc.gov.cn/detail?id=96630961659b4d87a65b7b1c595097fa"
+    }
+  },
+  "scope": {
+    "JP": {
+      "label": "第一章 総則(第1条〜第13条)",
+      "chapter": "総則"
+    },
+    "CN": {
+      "label": "第一编 总则 第一章 基本规定(第1条〜第15条)",
+      "chapter": "基本规定"
+    }
+  },
+  "pairs": [
+    {
+      "pair_id": "P01",
+      "dimension": "purpose",
+      "topic_ja": "立法目的",
+      "jp_articles": [
+        "JP:405AC0000000091:art1"
+      ],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art1"
+      ],
+      "relation": "partial",
+      "alignment_confidence": 0.95,
+      "summary_ja": "どちらも冒頭の目的規定。日本は環境の保全による現在・将来の国民の生活と人類の福祉を掲げ、中国は生態環境の保護・汚染防止に加えて生態安全、グリーン低炭素発展、生態文明建設などの政策目標を列挙する。",
+      "differences": [
+        {
+          "diff_id": "P01-D1",
+          "type": "共通",
+          "summary_ja": "環境の保護・保全と人の健康の確保を目的に含む点は共通。",
+          "evidence": [
+            {
+              "article": "JP:405AC0000000091:art1",
+              "quote": "現在及び将来の国民の健康で文化的な生活の確保に寄与する",
+              "verified": true
+            },
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art1",
+              "quote": "保护生态环境，防治污染和其他公害，保障公众健康",
+              "translation_ja": "生態環境を保護し、汚染その他の公害を防止し、公衆の健康を保障し",
+              "verified": true
+            }
+          ],
+          "confidence": 0.95
+        },
+        {
+          "diff_id": "P01-D2",
+          "type": "理念",
+          "summary_ja": "中国は目的に生態安全・グリーン低炭素発展・生態文明・美麗中国建設を明記し、憲法を根拠法として示す。日本の目的規定に気候変動や低炭素の語はない(地球温暖化は第2条の定義で扱う)。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art1",
+              "quote": "维护生态安全，推动绿色低碳发展，建设生态文明，全面推进美丽中国建设",
+              "translation_ja": "生態安全を維持し、グリーン・低炭素発展を推進し、生態文明を建設し、美しい中国の建設を全面的に推進し",
+              "verified": true
+            },
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art1",
+              "quote": "根据宪法，制定本法",
+              "translation_ja": "憲法に基づき、この法律を制定する",
+              "verified": true
+            },
+            {
+              "article": "JP:405AC0000000091:art1",
+              "quote": "環境の保全に関する施策を総合的かつ計画的に推進し",
+              "verified": true
+            }
+          ],
+          "confidence": 0.9
+        }
+      ],
+      "review_status": "confirmed"
+    },
+    {
+      "pair_id": "P02",
+      "dimension": "definitions",
+      "topic_ja": "定義",
+      "jp_articles": [
+        "JP:405AC0000000091:art2"
+      ],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art2"
+      ],
+      "relation": "partial",
+      "alignment_confidence": 0.9,
+      "summary_ja": "日本は「環境への負荷」「地球環境保全」「公害」の3語を定義し、中国は「生態環境」1語を広く定義する。定義の対象語そのものが異なる。",
+      "differences": [
+        {
+          "diff_id": "P02-D1",
+          "type": "定義",
+          "summary_ja": "日本は「公害」を典型7公害(大気汚染・水質汚濁・土壌汚染・騒音・振動・地盤沈下・悪臭)で限定列挙して定義する。中国の総則は「公害」を目的規定で用いるが定義しない。",
+          "evidence": [
+            {
+              "article": "JP:405AC0000000091:art2",
+              "quote": "大気の汚染、水質の汚濁",
+              "verified": true
+            },
+            {
+              "article": "JP:405AC0000000091:art2",
+              "quote": "土壌の汚染、騒音、振動、地盤の沈下",
+              "verified": true
+            },
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art1",
+              "quote": "防治污染和其他公害",
+              "translation_ja": "汚染その他の公害を防止し",
+              "verified": true
+            }
+          ],
+          "confidence": 0.9
+        },
+        {
+          "diff_id": "P02-D2",
+          "type": "定義",
+          "summary_ja": "中国の「生態環境」は自然要素に加えて人文遺跡・都市・農村まで含む包括的な定義。日本は「環境」自体を定義していない。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art2",
+              "quote": "自然遗迹、人文遗迹、自然保护地、城市和乡村等",
+              "translation_ja": "自然遺跡、人文遺跡、自然保護地、都市及び農村等",
+              "verified": true
+            },
+            {
+              "article": "JP:405AC0000000091:art2",
+              "quote": "この法律において「環境への負荷」とは",
+              "verified": true
+            }
+          ],
+          "confidence": 0.9
+        }
+      ],
+      "review_status": "confirmed"
+    },
+    {
+      "pair_id": "P03",
+      "dimension": "scope",
+      "topic_ja": "地理的適用範囲(域外適用)",
+      "jp_articles": [],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art3"
+      ],
+      "relation": "cn_only",
+      "alignment_confidence": 0.9,
+      "summary_ja": "中国は適用範囲を明文化し、域外の行為でも中国の領域・管轄海域に汚染や生態破壊をもたらす場合に適用すると定める。環境基本法には適用範囲の規定がない。",
+      "differences": [
+        {
+          "diff_id": "P03-D1",
+          "type": "片方のみ",
+          "summary_ja": "域外適用の明文規定は中国のみ。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art3",
+              "quote": "造成或者可能造成中华人民共和国领域和中华人民共和国管辖的其他海域环境污染、生态破坏的，适用本法相关规定",
+              "translation_ja": "中華人民共和国の領域及び管轄するその他の海域に環境汚染・生態破壊をもたらし、又はもたらすおそれがある場合には、この法律の関係規定を適用する",
+              "verified": true
+            }
+          ],
+          "confidence": 0.9
+        }
+      ],
+      "review_status": "confirmed"
+    },
+    {
+      "pair_id": "P04",
+      "dimension": "principles",
+      "topic_ja": "基本理念・基本原則",
+      "jp_articles": [
+        "JP:405AC0000000091:art3",
+        "JP:405AC0000000091:art4"
+      ],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art4",
+        "CN:96630961659b4d87a65b7b1c595097fa:art6"
+      ],
+      "relation": "partial",
+      "alignment_confidence": 0.9,
+      "summary_ja": "どちらも予防(未然防止)と持続的な発展を柱にする。中国は党の指導と習近平生態文明思想を理念に明記し、損害担責・公衆参加を原則として列挙する。",
+      "differences": [
+        {
+          "diff_id": "P04-D1",
+          "type": "共通",
+          "summary_ja": "予防・未然防止の考え方は共通。",
+          "evidence": [
+            {
+              "article": "JP:405AC0000000091:art4",
+              "quote": "環境の保全上の支障が未然に防がれることを旨として",
+              "verified": true
+            },
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art6",
+              "quote": "预防为主",
+              "translation_ja": "予防を主とする",
+              "verified": true
+            }
+          ],
+          "confidence": 0.95
+        },
+        {
+          "diff_id": "P04-D2",
+          "type": "理念",
+          "summary_ja": "中国は政治的指導原理(党の指導、習近平生態文明思想)を理念規定に置く。日本の理念は環境の恵沢の享受と継承、すべての者の公平な役割分担を中心とする。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art4",
+              "quote": "生态环境保护坚持中国共产党的领导，贯彻习近平生态文明思想",
+              "translation_ja": "生態環境保護は中国共産党の指導を堅持し、習近平生態文明思想を貫徹する",
+              "verified": true
+            },
+            {
+              "article": "JP:405AC0000000091:art4",
+              "quote": "すべての者の公平な役割分担の下に自主的かつ積極的に行われるようになること",
+              "verified": true
+            }
+          ],
+          "confidence": 0.95
+        },
+        {
+          "diff_id": "P04-D3",
+          "type": "理念",
+          "summary_ja": "中国は「損害担責」(汚染者負担に近い)を基本原則に挙げる。日本は総則の理念には置かず、第37条(原因者負担)で費用負担の措置として定める。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art6",
+              "quote": "公众参与、损害担责的原则",
+              "translation_ja": "公衆参加、損害者責任負担の原則",
+              "verified": true
+            },
+            {
+              "article": "JP:405AC0000000091:art37",
+              "quote": "その事業の必要を生じさせた者にその事業の必要を生じさせた限度においてその事業の実施に要する費用の全部又は一部を適正かつ公平に負担させるために必要な措置を講ずるものとする",
+              "verified": true
+            }
+          ],
+          "confidence": 0.85
+        }
+      ],
+      "review_status": "needs_review"
+    },
+    {
+      "pair_id": "P05",
+      "dimension": "international",
+      "topic_ja": "国際協調",
+      "jp_articles": [
+        "JP:405AC0000000091:art5"
+      ],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art14"
+      ],
+      "relation": "equivalent",
+      "alignment_confidence": 0.9,
+      "summary_ja": "どちらも国際協調・国際協力を総則に置く。中国は条約義務の履行と国際ルール形成への参加まで書き込む。",
+      "differences": [
+        {
+          "diff_id": "P05-D1",
+          "type": "共通",
+          "summary_ja": "国際的な協調・協力の推進を国の基本方針とする点は共通。",
+          "evidence": [
+            {
+              "article": "JP:405AC0000000091:art5",
+              "quote": "国際的協調の下に積極的に推進されなければならない",
+              "verified": true
+            },
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art14",
+              "quote": "国家加强生态环境领域的国际合作",
+              "translation_ja": "国は生態環境分野の国際協力を強化する",
+              "verified": true
+            }
+          ],
+          "confidence": 0.95
+        },
+        {
+          "diff_id": "P05-D2",
+          "type": "理念",
+          "summary_ja": "中国は条約上の義務の履行と、国際ルールの研究・制定への積極的参加を明記する。日本は「我が国の能力」「国際社会において我が国の占める地位に応じて」推進するとする。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art14",
+              "quote": "积极参与生态环境国际规则的研究与制定",
+              "translation_ja": "生態環境に関する国際ルールの研究と制定に積極的に参加し",
+              "verified": true
+            },
+            {
+              "article": "JP:405AC0000000091:art5",
+              "quote": "国際社会において我が国の占める地位に応じて",
+              "verified": true
+            }
+          ],
+          "confidence": 0.9
+        }
+      ],
+      "review_status": "confirmed"
+    },
+    {
+      "pair_id": "P06",
+      "dimension": "state_duty",
+      "topic_ja": "国(政府)の責務",
+      "jp_articles": [
+        "JP:405AC0000000091:art6"
+      ],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art5",
+        "CN:96630961659b4d87a65b7b1c595097fa:art8"
+      ],
+      "relation": "partial",
+      "alignment_confidence": 0.85,
+      "summary_ja": "日本は「国」の施策策定・実施の責務を定める。中国は資源節約と生態環境保護を「基本国策」と位置づけ、各級人民政府(中央を含む)に保護強化と環境質の改善を求める。",
+      "differences": [
+        {
+          "diff_id": "P06-D1",
+          "type": "主体",
+          "summary_ja": "日本は国と地方公共団体の責務を条文で分ける(第6条・第7条)。中国は「各级人民政府」としてまとめて規定し、そのうえで地方政府の責任を別項で定める。",
+          "evidence": [
+            {
+              "article": "JP:405AC0000000091:art6",
+              "quote": "環境の保全に関する基本的かつ総合的な施策を策定し、及び実施する責務を有する",
+              "verified": true
+            },
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art8",
+              "quote": "各级人民政府应当加强生态环境保护工作",
+              "translation_ja": "各級人民政府は生態環境保護活動を強化しなければならない",
+              "verified": true
+            }
+          ],
+          "confidence": 0.85
+        },
+        {
+          "diff_id": "P06-D2",
+          "type": "理念",
+          "summary_ja": "中国は「基本国策」という位置づけを明記する。日本の環境基本法に同様の文言はない。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art5",
+              "quote": "节约资源和保护生态环境是国家的基本国策",
+              "translation_ja": "資源の節約と生態環境の保護は国の基本国策である",
+              "verified": true
+            },
+            {
+              "article": "JP:405AC0000000091:art6",
+              "quote": "国は、前三条に定める環境の保全についての基本理念",
+              "verified": true
+            }
+          ],
+          "confidence": 0.9
+        }
+      ],
+      "review_status": "needs_review"
+    },
+    {
+      "pair_id": "P07",
+      "dimension": "local_gov_duty",
+      "topic_ja": "地方政府の責務",
+      "jp_articles": [
+        "JP:405AC0000000091:art7"
+      ],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art8"
+      ],
+      "relation": "partial",
+      "alignment_confidence": 0.9,
+      "summary_ja": "日本の地方公共団体は施策を策定・実施する責務を負う。中国の地方各級人民政府は区域の生態環境保護活動と「生態環境の質」について責任を負う。",
+      "differences": [
+        {
+          "diff_id": "P07-D1",
+          "type": "規律の強度",
+          "direction": "cn_stricter",
+          "baseline": "地方政府が負う責任の対象(施策の策定・実施か、区域の環境の質という結果か)",
+          "summary_ja": "中国は地方政府に区域の環境の質そのものへの責任を課し、日本は施策の策定・実施の責務にとどまる。結果に対する責任を条文に書いている点で中国の方が重い。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art8",
+              "quote": "地方各级人民政府应当对本行政区域及其管理的海域的生态环境保护工作和生态环境质量负责",
+              "translation_ja": "地方各級人民政府は、その行政区域及び管理する海域の生態環境保護活動及び生態環境の質について責任を負わなければならない",
+              "verified": true
+            },
+            {
+              "article": "JP:405AC0000000091:art7",
+              "quote": "その地方公共団体の区域の自然的社会的条件に応じた施策を策定し、及び実施する責務を有する",
+              "verified": true
+            }
+          ],
+          "confidence": 0.85
+        }
+      ],
+      "review_status": "needs_review"
+    },
+    {
+      "pair_id": "P08",
+      "dimension": "business_duty",
+      "topic_ja": "事業者の責務",
+      "jp_articles": [
+        "JP:405AC0000000091:art8"
+      ],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art9"
+      ],
+      "relation": "partial",
+      "alignment_confidence": 0.95,
+      "summary_ja": "どちらも事業者に汚染防止の措置を求める。中国は温室効果ガスの排出抑制と損害に対する法的責任を明記し、日本は製品が廃棄物になった後の適正処理など製品のライフサイクルに関する責務を置く。",
+      "differences": [
+        {
+          "diff_id": "P08-D1",
+          "type": "共通",
+          "summary_ja": "事業活動に伴う汚染を防止する措置義務は共通。",
+          "evidence": [
+            {
+              "article": "JP:405AC0000000091:art8",
+              "quote": "公害を防止し、又は自然環境を適正に保全するために必要な措置を講ずる責務を有する",
+              "verified": true
+            },
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art9",
+              "quote": "应当采取有效措施，防止、减少环境污染和生态破坏",
+              "translation_ja": "有効な措置を講じ、環境汚染及び生態破壊を防止・削減しなければならない",
+              "verified": true
+            }
+          ],
+          "confidence": 0.95
+        },
+        {
+          "diff_id": "P08-D2",
+          "type": "片方のみ",
+          "summary_ja": "温室効果ガスの排出抑制を事業者の一般的義務として総則に書くのは中国のみ。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art9",
+              "quote": "控制温室气体排放，履行绿色低碳发展义务",
+              "translation_ja": "温室効果ガスの排出を抑制し、グリーン・低炭素発展の義務を履行し",
+              "verified": true
+            }
+          ],
+          "confidence": 0.9
+        },
+        {
+          "diff_id": "P08-D3",
+          "type": "片方のみ",
+          "summary_ja": "製品が廃棄物となった場合の適正処理への配慮(拡大生産者責任に近い考え方)を総則の責務に置くのは日本のみ。",
+          "evidence": [
+            {
+              "article": "JP:405AC0000000091:art8",
+              "quote": "その事業活動に係る製品その他の物が廃棄物となった場合にその適正な処理が図られることとなるように必要な措置を講ずる責務を有する",
+              "verified": true
+            }
+          ],
+          "confidence": 0.9
+        },
+        {
+          "diff_id": "P08-D4",
+          "type": "法的効果",
+          "summary_ja": "中国は総則で「造成した損害について法に従い責任を負う」と明記する。日本の第8条は責務規定で、損害責任には触れない。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art9",
+              "quote": "并对所造成的损害依法承担责任",
+              "translation_ja": "かつ、もたらした損害について法に従い責任を負う",
+              "verified": true
+            },
+            {
+              "article": "JP:405AC0000000091:art8",
+              "quote": "国又は地方公共団体が実施する環境の保全に関する施策に協力する責務を有する",
+              "verified": true
+            }
+          ],
+          "confidence": 0.9
+        }
+      ],
+      "review_status": "confirmed"
+    },
+    {
+      "pair_id": "P09",
+      "dimension": "citizen_duty",
+      "topic_ja": "国民(公民)の責務",
+      "jp_articles": [
+        "JP:405AC0000000091:art9"
+      ],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art7",
+        "CN:96630961659b4d87a65b7b1c595097fa:art10"
+      ],
+      "relation": "partial",
+      "alignment_confidence": 0.9,
+      "summary_ja": "日本は国民に環境負荷の低減の努力と施策への協力を求める。中国は「いかなる単位及び個人も」保護義務を負うとし、公民に法令遵守と措置への協力を求める。",
+      "differences": [
+        {
+          "diff_id": "P09-D1",
+          "type": "規律の強度",
+          "direction": "cn_stricter",
+          "baseline": "条文上の義務の書き方(努力義務か、「应当」「义务」による義務づけか)。法的な強制力の差までは示さない",
+          "summary_ja": "日本は「努めなければならない」という努力義務の形。中国は「义务」「应当」で書き、法令の遵守まで明記する。文言上は中国の方が強い。ただし両国とも直接の制裁は伴わない宣言的規定と見られ、実際の効果の差は要確認。",
+          "evidence": [
+            {
+              "article": "JP:405AC0000000091:art9",
+              "quote": "その日常生活に伴う環境への負荷の低減に努めなければならない",
+              "verified": true
+            },
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art7",
+              "quote": "任何单位和个人都有保护生态环境的义务",
+              "translation_ja": "いかなる単位及び個人も生態環境を保護する義務を負う",
+              "verified": true
+            },
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art10",
+              "quote": "遵守生态环境法律法规，配合实施生态环境保护措施",
+              "translation_ja": "生態環境に関する法律法規を遵守し、生態環境保護措置の実施に協力しなければならない",
+              "verified": true
+            }
+          ],
+          "confidence": 0.75
+        }
+      ],
+      "review_status": "needs_review"
+    },
+    {
+      "pair_id": "P10",
+      "dimension": "information",
+      "topic_ja": "環境の日/全国生態日",
+      "jp_articles": [
+        "JP:405AC0000000091:art10"
+      ],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art15"
+      ],
+      "relation": "equivalent",
+      "alignment_confidence": 0.95,
+      "summary_ja": "どちらも記念日を法定する。日本は6月5日の「環境の日」、中国は8月15日の「全国生態日」。",
+      "differences": [
+        {
+          "diff_id": "P10-D1",
+          "type": "共通",
+          "summary_ja": "環境に関する記念日を法律で定め、啓発活動を行う点は共通(日付は異なる)。",
+          "evidence": [
+            {
+              "article": "JP:405AC0000000091:art10",
+              "quote": "環境の日は、六月五日とする。",
+              "verified": true
+            },
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art15",
+              "quote": "每年8月15日为全国生态日",
+              "translation_ja": "毎年8月15日を全国生態日とする",
+              "verified": true
+            }
+          ],
+          "confidence": 0.95
+        }
+      ],
+      "review_status": "confirmed"
+    },
+    {
+      "pair_id": "P11",
+      "dimension": "economic_measures",
+      "topic_ja": "法制上・財政上の措置",
+      "jp_articles": [
+        "JP:405AC0000000091:art11"
+      ],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art127",
+        "CN:96630961659b4d87a65b7b1c595097fa:art128"
+      ],
+      "relation": "partial",
+      "alignment_confidence": 0.85,
+      "summary_ja": "日本は政府に法制上・財政上の措置を一般的に義務づける。中国は総則編の「保障措置」章で財政・税制・価格・金融等の政策と、経費の予算計上を具体的に定める。",
+      "differences": [
+        {
+          "diff_id": "P11-D1",
+          "type": "手続",
+          "summary_ja": "中国は経費を各級政府の予算に組み入れることまで明記する。日本は措置の種類を限定しない一般条項。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art128",
+              "quote": "将生态环境保护工作所需经费纳入本级政府预算",
+              "translation_ja": "生態環境保護活動に必要な経費を当該級の政府予算に組み入れ",
+              "verified": true
+            },
+            {
+              "article": "JP:405AC0000000091:art11",
+              "quote": "必要な法制上又は財政上の措置その他の措置を講じなければならない",
+              "verified": true
+            }
+          ],
+          "confidence": 0.85
+        }
+      ],
+      "review_status": "needs_review"
+    },
+    {
+      "pair_id": "P12",
+      "dimension": "report_to_legislature",
+      "topic_ja": "議会への年次報告",
+      "jp_articles": [
+        "JP:405AC0000000091:art12"
+      ],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art30"
+      ],
+      "relation": "partial",
+      "alignment_confidence": 0.9,
+      "summary_ja": "どちらも政府に毎年の議会報告を義務づける。報告する政府の範囲と報告内容が異なる。",
+      "differences": [
+        {
+          "diff_id": "P12-D1",
+          "type": "主体",
+          "summary_ja": "日本は中央政府が国会に報告する。中国は県級以上の各級人民政府がそれぞれ同級の人民代表大会(又は常務委員会)に報告する。",
+          "evidence": [
+            {
+              "article": "JP:405AC0000000091:art12",
+              "quote": "政府は、毎年、国会に、環境の状況及び政府が環境の保全に関して講じた施策に関する報告を提出しなければならない。",
+              "verified": true
+            },
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art30",
+              "quote": "县级以上人民政府应当每年向本级人民代表大会或者人民代表大会常务委员会报告生态环境状况和生态环境保护目标完成情况",
+              "translation_ja": "県級以上の人民政府は、毎年、同級の人民代表大会又はその常務委員会に生態環境の状況及び生態環境保護目標の達成状況を報告しなければならない",
+              "verified": true
+            }
+          ],
+          "confidence": 0.95
+        },
+        {
+          "diff_id": "P12-D2",
+          "type": "手続",
+          "summary_ja": "中国は目標の達成状況の報告と、重大な生態環境事件の随時報告を求める。日本は講じた施策の報告に加え、これから講じようとする施策の文書の提出を求める。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art30",
+              "quote": "对发生的重大生态环境事件应当及时向本级人民代表大会常务委员会报告",
+              "translation_ja": "発生した重大な生態環境事件については、速やかに同級の人民代表大会常務委員会に報告しなければならない",
+              "verified": true
+            },
+            {
+              "article": "JP:405AC0000000091:art12",
+              "quote": "講じようとする施策を明らかにした文書を作成し、これを国会に提出しなければならない",
+              "verified": true
+            }
+          ],
+          "confidence": 0.9
+        }
+      ],
+      "review_status": "confirmed"
+    },
+    {
+      "pair_id": "P13",
+      "dimension": "monitoring",
+      "topic_ja": "科学技術の振興",
+      "jp_articles": [
+        "JP:405AC0000000091:art30"
+      ],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art11"
+      ],
+      "relation": "equivalent",
+      "alignment_confidence": 0.9,
+      "summary_ja": "中国は総則に、日本は基本的施策の章に置く。中国は情報技術・デジタル技術・AIの応用を明記する。",
+      "differences": [
+        {
+          "diff_id": "P13-D1",
+          "type": "片方のみ",
+          "summary_ja": "AI等のデジタル技術の応用を明記するのは中国のみ。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art11",
+              "quote": "促进信息技术、数字技术、人工智能技术等的应用",
+              "translation_ja": "情報技術、デジタル技術、人工知能技術等の応用を促進し",
+              "verified": true
+            }
+          ],
+          "confidence": 0.9
+        }
+      ],
+      "review_status": "confirmed"
+    },
+    {
+      "pair_id": "P14",
+      "dimension": "information",
+      "topic_ja": "教育・広報",
+      "jp_articles": [
+        "JP:405AC0000000091:art25"
+      ],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art12"
+      ],
+      "relation": "broader_cn",
+      "alignment_confidence": 0.9,
+      "summary_ja": "日本は国の措置として教育・学習・広報を定める。中国は政府に加えて学校、報道機関、社会組織にも役割を割り当てる。",
+      "differences": [
+        {
+          "diff_id": "P14-D1",
+          "type": "主体",
+          "summary_ja": "中国は報道機関に宣伝と違法行為の世論監督を求める。日本の第25条の主体は国のみ。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art12",
+              "quote": "新闻媒体应当开展生态环境法律法规和生态环境保护知识的宣传，对生态环境违法行为进行舆论监督",
+              "translation_ja": "報道機関は生態環境の法律法規と保護の知識を宣伝し、生態環境に関する違法行為について世論による監督を行わなければならない",
+              "verified": true
+            },
+            {
+              "article": "JP:405AC0000000091:art25",
+              "quote": "国は、環境の保全に関する教育及び学習の振興並びに環境の保全に関する広報活動の充実により",
+              "verified": true
+            }
+          ],
+          "confidence": 0.9
+        }
+      ],
+      "review_status": "confirmed"
+    },
+    {
+      "pair_id": "P15",
+      "dimension": "participation",
+      "topic_ja": "表彰・奨励",
+      "jp_articles": [],
+      "cn_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art13"
+      ],
+      "relation": "cn_only",
+      "alignment_confidence": 0.9,
+      "summary_ja": "顕著な成績をあげた単位・個人の表彰を中国は法律で定める。環境基本法に表彰の規定はない。",
+      "differences": [
+        {
+          "diff_id": "P15-D1",
+          "type": "片方のみ",
+          "summary_ja": "表彰・奨励の規定は中国のみ。",
+          "evidence": [
+            {
+              "article": "CN:96630961659b4d87a65b7b1c595097fa:art13",
+              "quote": "按照国家规定给予表彰和奖励",
+              "translation_ja": "国の規定に従い表彰及び奨励を与える",
+              "verified": true
+            }
+          ],
+          "confidence": 0.95
+        }
+      ],
+      "review_status": "confirmed"
+    }
+  ],
+  "absences": [
+    {
+      "side": "CN",
+      "claim": "生态环境法典には「公害」の定義規定が見当たらない(第1条で語を用いるのみ)",
+      "search_terms": [
+        "所称公害",
+        "公害是指",
+        "公害，是指"
+      ],
+      "related_articles": [
+        "JP:405AC0000000091:art2"
+      ],
+      "search_hits": [],
+      "verified": true
+    },
+    {
+      "side": "JP",
+      "claim": "環境基本法には地理的な適用範囲・域外適用の規定が見当たらない",
+      "search_terms": [
+        "域外",
+        "国外",
+        "領域",
+        "適用する"
+      ],
+      "related_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art3"
+      ],
+      "search_hits": [],
+      "verified": true
+    },
+    {
+      "side": "JP",
+      "claim": "環境基本法には表彰・奨励の規定が見当たらない",
+      "search_terms": [
+        "表彰",
+        "顕彰",
+        "褒賞"
+      ],
+      "related_articles": [
+        "CN:96630961659b4d87a65b7b1c595097fa:art13"
+      ],
+      "search_hits": [],
+      "verified": true
+    }
+  ],
+  "conclusions": [
+    "総則レベルでは、目的・定義・理念・国際協調・主体別の責務・記念日・議会報告のほぼすべてに相手側の対応規定がある。2026年8月施行の生态环境法典は、日本の環境基本法と同じく「基本法+責務規定」の骨格を持つ。",
+    "大きな違いは3点。(1) 中国は党の指導などの政治的指導原理と「基本国策」を総則に明記する。(2) 中国は地方政府に区域の環境の質そのものへの責任を課し、事業者の損害責任も総則に書く。日本は施策の策定・実施の責務と努力義務が中心。(3) 中国は気候変動(温室効果ガス抑制)やAI応用、域外適用など新しい要素を総則に取り込んでいる。",
+    "日本にしかない要素は、「公害」を典型7公害で限定定義すること、製品が廃棄物になった後の処理まで事業者の責務に含めることなど。"
+  ],
+  "limitations": [
+    "比較範囲は環境基本法の総則と生态环境法典の第一编第一章が中心で、法典の汚染防治編・生態保護編・法的責任編は対象外。",
+    "中国側は2026-08-15施行の生态环境法典(取得時点で有效)。旧环境保护法(2014年改正、已废止)とは比較していない。",
+    "強度の比較(P07, P09)は条文の文言に基づく。実際の執行や司法での扱いは調べていない。"
+  ],
+  "coverage": {
+    "JP": {
+      "in_scope": 12,
+      "referenced": 12,
+      "not_referenced": []
+    },
+    "CN": {
+      "in_scope": 15,
+      "referenced": 15,
+      "not_referenced": []
+    }
+  },
+  "verification": {
+    "tool": "jcl-compare/verify.py 0.1.0",
+    "verified_at": "2026-11-28T22:22:42+00:00",
+    "errors": 0,
+    "warnings": 0,
+    "quotes_total": 48,
+    "quotes_verified": 48,
+    "results": []
+  }
+}

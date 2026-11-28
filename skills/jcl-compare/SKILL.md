@@ -1,0 +1,64 @@
+---
+name: jcl-compare
+description: 日本と中国の法令を条文レベルで比較する。jp-egov-law / cn-flk-law で取得した jcl-law/0.1 形式の法令を正規化し、機能に基づいて条文の対応関係を見つけ、差異を原文引用つきで整理し、引用の原文照合と「規定なし」の裏付け検索で機械的に検証してから、日本語の比較報告を作る。「日本の○○法と中国の△△法を比べて」「日中で□□の規制はどう違う?」のような依頼で使う。
+---
+
+# 日中法令比較 (jcl-compare)
+
+取得スキルの後段。**取得 → 正規化 → 対応付け → 差異の整理 → 検証 → 報告** の順に進める。各段の詳細は `references/workflow.md` にある。最初に一度読むこと。
+
+## 前提
+
+- 入力は 1法令=1ファイルの jcl-law/0.1 JSON(仕様: リポジトリの `docs/jcl-law-0.1.md`)。
+  - 日本: `skills/jp-egov-law/scripts/fetch_articles.py` の出力
+  - 中国: `skills/cn-flk-law/scripts/flk.py` の出力
+  - e-Gov API v2 の生 JSON / XML、中国法令のプレーンテキストも `normalize.py` で変換できる
+- Python 3.10 以上、標準ライブラリのみ。スクリプトはすべて `scripts/` にある。
+
+## 手順(概要)
+
+1. **問いと対象を決める。** ユーザーの問いを一文にし、比較する法令の組と範囲(全体か、特定の章か)を決める。
+   中国法は改廃が速い。取得結果の `law.status` が `in_force` でなければ、後継法を探す(例: 环境保护法は 2026-08-15 に生态环境法典へ統合され已废止)。過去法と比べるのは、ユーザーが望んだときだけ。
+2. **取得して正規化する。** 取得スキルで両国の法令を取り、`normalize.py` に通す。warnings(欠番、版の日付なし、現行でない等)は報告の留意事項に必ず載せる。
+   ```bash
+   python3 scripts/normalize.py JP_RAW.json -o work/jp.json
+   python3 scripts/normalize.py CN_RAW.json -o work/cn.json
+   ```
+3. **対応候補を出す。** `align.py` は観点・用語・漢字の重なりで候補を並べるだけで、確定はしない。
+   ```bash
+   python3 scripts/align.py work/jp.json work/cn.json --chapter-cn 总则 -o work/cand.json --md work/cand.md
+   ```
+   候補表を読み、`lawtool.py show/range` で両側の条文を実際に読んで対応を決める。候補に出ない対応もある(例: 環境の日 ↔ 全国生态日 は候補上位に出なかった)。対象範囲の章は通読すること。
+4. **比較 JSON を書く。** 形式は `references/comparison-schema.md`。対応の組ごとに関係(ほぼ同等/一部対応/片方のみ…)と差異を書き、差異には**両側の原文を逐語で引用**する。中国側の引用には参考訳を付ける。「より厳しい/緩い」と書くときは基準を必ず書く。「相手側に規定がない」と言うときは探した語を `absences` に書く。
+5. **検証する。** エラーが 0 になるまで直す。
+   ```bash
+   python3 scripts/verify.py work/comparison.json   # -> work/comparison.verified.json
+   ```
+   引用が原文に無い、存在しない条文、基準のない強度比較、検索語がヒットするのに「規定なし」、現行でない法令、などをエラーにする。確信度 0.9 未満の組は自動で「要確認」になる。
+6. **報告する。**
+   ```bash
+   python3 scripts/report.py work/comparison.verified.json -o work/report.md
+   ```
+   ユーザーへの返答では、要旨と大きな違い3点程度を先に述べ、報告ファイルを添える。要確認の組と、比較範囲外にしたものは必ず伝える。
+
+## 守ること
+
+- 原文に無いことを書かない。差異の主張には必ず引用を付け、検証を通す。
+- 条番号や訳語が同じだけで対応させない。条文の機能(誰に何を求め、どんな効果があるか)で対応させる。
+- 中国法の訳はすべて「参考訳(非公式)」と明示する。法的助言ではないことを報告に入れる(report.py が自動で入れる)。
+- 版を明示する。報告の冒頭に両法令の施行日・状態・取得日時・出典 URL を載せる(report.py が自動で入れる)。
+- 下位法令(施行令・条例など)、判例、運用は、ユーザーが求めない限り範囲外とし、そう書く。
+
+## ファイル
+
+| パス | 内容 |
+|---|---|
+| `scripts/normalize.py` | 正規化と検査(jcl-law / e-Gov v2 JSON・XML / 中国法令テキスト) |
+| `scripts/align.py` | 条文対応の候補生成 |
+| `scripts/lawtool.py` | 条文の表示・検索(簡体字と日本の字体を同一視して検索) |
+| `scripts/verify.py` | 比較 JSON の機械的検証 |
+| `scripts/report.py` | 日本語 Markdown 報告の生成 |
+| `references/workflow.md` | 手順の詳細と判断基準 |
+| `references/comparison-schema.md` | 比較 JSON (jcl-comparison/0.1) の仕様 |
+| `references/dimensions.json` / `terms.json` | 比較の観点と日中の用語対応(候補生成用、追記してよい) |
+| `examples/kihon_x_code/` | 環境基本法 × 生态环境法典(総則)の実行例 |

@@ -1,0 +1,60 @@
+# 比較 JSON jcl-comparison/0.1
+
+エージェントが書き、`verify.py` が検証し、`report.py` が報告にする。実例は `examples/kihon_x_code/comparison.json`。
+
+```jsonc
+{
+  "schema": "jcl-comparison/0.1",
+  "question": "比較の問い(一文)",
+  "historical": false,              // 現行でない版を意図して比べるときだけ true
+  "laws": {
+    "JP": {"file": "jp.json"},      // この JSON からの相対パスか絶対パス
+    "CN": {"file": "cn.json"}       // verify.py が title, 版, 取得日時, 出典URL, content_sha256 を書き足す
+  },
+  "scope": {                        // 省略可。V9(未検討の条)の判定に使う
+    "JP": {"label": "報告に出す範囲の説明", "chapter": "総則"},          // path の title に含まれる文字列
+    "CN": {"label": "...", "chapter": "基本规定", "articles": ["CN:...:art1"]}  // articles で明示してもよい
+  },
+  "pairs": [
+    {
+      "pair_id": "P01",
+      "dimension": "purpose",       // references/dimensions.json の id
+      "topic_ja": "立法目的",        // 報告に出す見出し
+      "jp_articles": ["JP:405AC0000000091:art1"],
+      "cn_articles": ["CN:96630961659b4d87a65b7b1c595097fa:art1"],
+      "relation": "equivalent | partial | broader_jp | broader_cn | jp_only | cn_only | not_comparable",
+      "alignment_confidence": 0.95,
+      "summary_ja": "組全体の要約",
+      "differences": [
+        {
+          "diff_id": "P01-D1",
+          "type": "共通 | 理念 | 主体 | 適用範囲 | 規律の強度 | 手続 | 法的効果 | 救済 | 定義 | 片方のみ | 比較不能 | 要確認",
+          "direction": "jp_stricter | cn_stricter",   // 規律の強度のとき必須
+          "baseline": "何を基準に比べたか",             // 規律の強度のとき必須
+          "summary_ja": "差異の説明",
+          "evidence": [
+            {"article": "JP:...:art1", "quote": "原文の逐語引用(省略は…)"},
+            {"article": "CN:...:art1", "quote": "原文", "translation_ja": "参考訳(非公式)"}
+          ],
+          "confidence": 0.9
+        }
+      ],
+      "review_status": "confirmed | needs_review"   // 0.9 未満があれば verify が needs_review にする
+    }
+  ],
+  "absences": [
+    {
+      "side": "CN",                                  // 規定が「無い」側
+      "claim": "生态环境法典には「公害」の定義規定が見当たらない",
+      "search_terms": ["所称公害", "公害是指"],       // 必須。全文を検索する(字体の違いは吸収)
+      "related_articles": ["JP:...:art2"],
+      "reviewed_hits": [],                           // ヒットを読んで無関係と判断した条の id
+      "note": "reviewed_hits の理由"
+    }
+  ],
+  "conclusions": ["要旨(箇条)"],
+  "limitations": ["比較範囲外にしたもの、前提、不確かな点"]
+}
+```
+
+`verify.py` が追加するフィールド: `laws.*` のメタデータ、`evidence[].verified`、`absences[].search_hits` / `verified`、`coverage`、`verification`(検査結果の一覧)。
