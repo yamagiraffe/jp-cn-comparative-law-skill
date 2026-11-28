@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+# 取得結果のキャッシュ(テスト用の固定データは tests/fixtures/ に置く)
+out/
+cache/
