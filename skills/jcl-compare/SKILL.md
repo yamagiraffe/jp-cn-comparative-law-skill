@@ -60,6 +60,7 @@ description: 日本と中国の法令を条文レベルで比較する。jp-egov
 | `scripts/lawtool.py` | 条文の表示・検索(簡体字と日本の字体を同一視して検索) |
 | `scripts/verify.py` | 比較 JSON の機械的検証 |
 | `scripts/report.py` | 日本語 Markdown 報告の生成 |
+| `scripts/evaluate.py` | 正解表(`references/gold/`)による対応候補スコアの評価と重みの学習。結果は `references/evaluation.md` |
 | `references/workflow.md` | 手順の詳細と判断基準 |
 | `references/approaches.md` / `approaches.json` | 比較のアプローチの一覧、選び方、三つの軸での位置、目的と重点、アプローチごとの検証条件 |
 | `references/methodology.md` | 比較法の方法論の要約(滝沢『比較法』、『比較法ハンドブック』)と、スキルへの当てはめ |
