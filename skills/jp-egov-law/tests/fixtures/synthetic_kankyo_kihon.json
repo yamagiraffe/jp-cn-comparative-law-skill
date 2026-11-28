@@ -1,0 +1,750 @@
+{
+ "attached_files_info": null,
+ "law_info": {
+  "law_type": "Act",
+  "law_id": "405AC0000000091",
+  "law_num": "平成五年法律第九十一号",
+  "law_num_era": "Heisei",
+  "law_num_year": 5,
+  "law_num_type": "Act",
+  "law_num_num": "091",
+  "promulgation_date": "1993-11-19"
+ },
+ "revision_info": {
+  "law_revision_id": "405AC0000000091_20261102_508AC0000000062",
+  "law_type": "Act",
+  "law_title": "環境基本法",
+  "law_title_kana": "かんきょうきほんほう",
+  "abbrev": null,
+  "category": "環境保全",
+  "updated": "2026-11-02T00:44:32+09:00",
+  "amendment_enforcement_date": "2026-11-02",
+  "amendment_law_title": "防災庁設置法の施行に伴う関係法律の整備等に関する法律",
+  "amendment_law_num": "令和八年法律第六十二号",
+  "repeal_status": "None",
+  "current_revision_status": "CurrentEnforced"
+ },
+ "law_full_text": {
+  "tag": "Law",
+  "attr": {
+   "Lang": "ja",
+   "Era": "Heisei",
+   "Year": "5",
+   "Num": "091",
+   "LawType": "Act"
+  },
+  "children": [
+   {
+    "tag": "LawNum",
+    "attr": {},
+    "children": [
+     "平成五年法律第九十一号"
+    ]
+   },
+   {
+    "tag": "LawBody",
+    "attr": {},
+    "children": [
+     {
+      "tag": "LawTitle",
+      "attr": {
+       "Kana": "かんきょうきほんほう"
+      },
+      "children": [
+       "環境基本法"
+      ]
+     },
+     {
+      "tag": "TOC",
+      "attr": {},
+      "children": [
+       {
+        "tag": "TOCLabel",
+        "attr": {},
+        "children": [
+         "目次"
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "MainProvision",
+      "attr": {},
+      "children": [
+       {
+        "tag": "Chapter",
+        "attr": {
+         "Num": "1"
+        },
+        "children": [
+         {
+          "tag": "ChapterTitle",
+          "attr": {},
+          "children": [
+           "第一章　総則"
+          ]
+         },
+         {
+          "tag": "Article",
+          "attr": {
+           "Num": "1"
+          },
+          "children": [
+           {
+            "tag": "ArticleCaption",
+            "attr": {},
+            "children": [
+             "（目的）"
+            ]
+           },
+           {
+            "tag": "ArticleTitle",
+            "attr": {},
+            "children": [
+             "第一条"
+            ]
+           },
+           {
+            "tag": "Paragraph",
+            "attr": {
+             "Num": "1"
+            },
+            "children": [
+             {
+              "tag": "ParagraphNum",
+              "attr": {},
+              "children": []
+             },
+             {
+              "tag": "ParagraphSentence",
+              "attr": {},
+              "children": [
+               {
+                "tag": "Sentence",
+                "attr": {
+                 "Num": "1",
+                 "WritingMode": "vertical"
+                },
+                "children": [
+                 "この法律は、テスト用の目的規定である。"
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "Article",
+          "attr": {
+           "Num": "2"
+          },
+          "children": [
+           {
+            "tag": "ArticleCaption",
+            "attr": {},
+            "children": [
+             "（定義）"
+            ]
+           },
+           {
+            "tag": "ArticleTitle",
+            "attr": {},
+            "children": [
+             "第二条"
+            ]
+           },
+           {
+            "tag": "Paragraph",
+            "attr": {
+             "Num": "1"
+            },
+            "children": [
+             {
+              "tag": "ParagraphNum",
+              "attr": {},
+              "children": []
+             },
+             {
+              "tag": "ParagraphSentence",
+              "attr": {},
+              "children": [
+               {
+                "tag": "Sentence",
+                "attr": {
+                 "Num": "1",
+                 "WritingMode": "vertical"
+                },
+                "children": [
+                 "この法律において「環境への負荷」とは、テスト定義をいう。"
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "Paragraph",
+            "attr": {
+             "Num": "2"
+            },
+            "children": [
+             {
+              "tag": "ParagraphNum",
+              "attr": {},
+              "children": [
+               "２"
+              ]
+             },
+             {
+              "tag": "ParagraphSentence",
+              "attr": {},
+              "children": [
+               {
+                "tag": "Sentence",
+                "attr": {
+                 "Num": "1",
+                 "WritingMode": "vertical"
+                },
+                "children": [
+                 "この法律において「地球環境保全」とは、テスト定義二をいう。"
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "Paragraph",
+            "attr": {
+             "Num": "3"
+            },
+            "children": [
+             {
+              "tag": "ParagraphNum",
+              "attr": {},
+              "children": [
+               "３"
+              ]
+             },
+             {
+              "tag": "ParagraphSentence",
+              "attr": {},
+              "children": [
+               {
+                "tag": "Sentence",
+                "attr": {
+                 "Num": "1",
+                 "WritingMode": "vertical"
+                },
+                "children": [
+                 "この法律において「公害」とは、次に掲げるものをいう。"
+                ]
+               },
+               {
+                "tag": "Sentence",
+                "attr": {
+                 "Num": "1",
+                 "WritingMode": "vertical",
+                 "Function": "proviso"
+                },
+                "children": [
+                 "ただし、テストの例外を除く。"
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "Chapter",
+        "attr": {
+         "Num": "2"
+        },
+        "children": [
+         {
+          "tag": "ChapterTitle",
+          "attr": {},
+          "children": [
+           "第二章　基本的施策"
+          ]
+         },
+         {
+          "tag": "Section",
+          "attr": {
+           "Num": "1"
+          },
+          "children": [
+           {
+            "tag": "SectionTitle",
+            "attr": {},
+            "children": [
+             "第一節　テスト節"
+            ]
+           },
+           {
+            "tag": "Article",
+            "attr": {
+             "Num": "16"
+            },
+            "children": [
+             {
+              "tag": "ArticleCaption",
+              "attr": {},
+              "children": [
+               "（環境基準）"
+              ]
+             },
+             {
+              "tag": "ArticleTitle",
+              "attr": {},
+              "children": [
+               "第十六条"
+              ]
+             },
+             {
+              "tag": "Paragraph",
+              "attr": {
+               "Num": "1"
+              },
+              "children": [
+               {
+                "tag": "ParagraphNum",
+                "attr": {},
+                "children": []
+               },
+               {
+                "tag": "ParagraphSentence",
+                "attr": {},
+                "children": [
+                 {
+                  "tag": "Sentence",
+                  "attr": {
+                   "Num": "1",
+                   "WritingMode": "vertical"
+                  },
+                  "children": [
+                   "政府は、テスト基準を定めるものとする。"
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "tag": "Paragraph",
+              "attr": {
+               "Num": "2"
+              },
+              "children": [
+               {
+                "tag": "ParagraphNum",
+                "attr": {},
+                "children": [
+                 "２"
+                ]
+               },
+               {
+                "tag": "ParagraphSentence",
+                "attr": {},
+                "children": [
+                 {
+                  "tag": "Sentence",
+                  "attr": {
+                   "Num": "1",
+                   "WritingMode": "vertical"
+                  },
+                  "children": [
+                   "前項の基準は、次の各号に定める。"
+                  ]
+                 }
+                ]
+               },
+               {
+                "tag": "Item",
+                "attr": {
+                 "Num": "1"
+                },
+                "children": [
+                 {
+                  "tag": "ItemTitle",
+                  "attr": {},
+                  "children": [
+                   "一"
+                  ]
+                 },
+                 {
+                  "tag": "ItemSentence",
+                  "attr": {},
+                  "children": [
+                   {
+                    "tag": "Sentence",
+                    "attr": {
+                     "Num": "1",
+                     "WritingMode": "vertical"
+                    },
+                    "children": [
+                     "第一号のテキスト"
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "tag": "Item",
+                "attr": {
+                 "Num": "2"
+                },
+                "children": [
+                 {
+                  "tag": "ItemTitle",
+                  "attr": {},
+                  "children": [
+                   "二"
+                  ]
+                 },
+                 {
+                  "tag": "ItemSentence",
+                  "attr": {},
+                  "children": [
+                   {
+                    "tag": "Column",
+                    "attr": {
+                     "Num": "1"
+                    },
+                    "children": [
+                     {
+                      "tag": "Sentence",
+                      "attr": {
+                       "Num": "1",
+                       "WritingMode": "vertical"
+                      },
+                      "children": [
+                       "地域の類型"
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "tag": "Column",
+                    "attr": {
+                     "Num": "2"
+                    },
+                    "children": [
+                     {
+                      "tag": "Sentence",
+                      "attr": {
+                       "Num": "1",
+                       "WritingMode": "vertical"
+                      },
+                      "children": [
+                       "環境大臣"
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "tag": "Subitem1",
+                  "attr": {
+                   "Num": "1"
+                  },
+                  "children": [
+                   {
+                    "tag": "Subitem1Title",
+                    "attr": {},
+                    "children": [
+                     "イ"
+                    ]
+                   },
+                   {
+                    "tag": "Subitem1Sentence",
+                    "attr": {},
+                    "children": [
+                     {
+                      "tag": "Sentence",
+                      "attr": {
+                       "Num": "1",
+                       "WritingMode": "vertical"
+                      },
+                      "children": [
+                       "細分イのテキスト"
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "tag": "Subitem1",
+                  "attr": {
+                   "Num": "2"
+                  },
+                  "children": [
+                   {
+                    "tag": "Subitem1Title",
+                    "attr": {},
+                    "children": [
+                     "ロ"
+                    ]
+                   },
+                   {
+                    "tag": "Subitem1Sentence",
+                    "attr": {},
+                    "children": [
+                     {
+                      "tag": "Sentence",
+                      "attr": {
+                       "Num": "1",
+                       "WritingMode": "vertical"
+                      },
+                      "children": [
+                       "細分ロのテキスト"
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "Article",
+            "attr": {
+             "Num": "16_2"
+            },
+            "children": [
+             {
+              "tag": "ArticleCaption",
+              "attr": {},
+              "children": [
+               "（枝番号の条）"
+              ]
+             },
+             {
+              "tag": "ArticleTitle",
+              "attr": {},
+              "children": [
+               "第十六条の二"
+              ]
+             },
+             {
+              "tag": "Paragraph",
+              "attr": {
+               "Num": "1"
+              },
+              "children": [
+               {
+                "tag": "ParagraphNum",
+                "attr": {},
+                "children": []
+               },
+               {
+                "tag": "ParagraphSentence",
+                "attr": {},
+                "children": [
+                 {
+                  "tag": "Sentence",
+                  "attr": {
+                   "Num": "1",
+                   "WritingMode": "vertical"
+                  },
+                  "children": [
+                   "枝番号テスト。"
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "Article",
+            "attr": {
+             "Num": "17"
+            },
+            "children": [
+             {
+              "tag": "ArticleTitle",
+              "attr": {},
+              "children": [
+               "第十七条"
+              ]
+             },
+             {
+              "tag": "Paragraph",
+              "attr": {
+               "Num": "1"
+              },
+              "children": [
+               {
+                "tag": "ParagraphNum",
+                "attr": {},
+                "children": []
+               },
+               {
+                "tag": "ParagraphSentence",
+                "attr": {},
+                "children": [
+                 {
+                  "tag": "Sentence",
+                  "attr": {
+                   "Num": "1",
+                   "WritingMode": "vertical"
+                  },
+                  "children": [
+                   "削除"
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "Article",
+            "attr": {
+             "Num": "18"
+            },
+            "children": [
+             {
+              "tag": "ArticleCaption",
+              "attr": {},
+              "children": [
+               "（失",
+               {
+                "tag": "Ruby",
+                "attr": {},
+                "children": [
+                 "踪",
+                 {
+                  "tag": "Rt",
+                  "attr": {},
+                  "children": [
+                   "そう"
+                  ]
+                 }
+                ]
+               },
+               "）"
+              ]
+             },
+             {
+              "tag": "ArticleTitle",
+              "attr": {},
+              "children": [
+               "第十八条"
+              ]
+             },
+             {
+              "tag": "Paragraph",
+              "attr": {
+               "Num": "1"
+              },
+              "children": [
+               {
+                "tag": "ParagraphNum",
+                "attr": {},
+                "children": []
+               },
+               {
+                "tag": "ParagraphSentence",
+                "attr": {},
+                "children": [
+                 {
+                  "tag": "Sentence",
+                  "attr": {
+                   "Num": "1",
+                   "WritingMode": "vertical"
+                  },
+                  "children": [
+                   "ルビのテスト。"
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "SupplProvision",
+      "attr": {},
+      "children": [
+       {
+        "tag": "SupplProvisionLabel",
+        "attr": {},
+        "children": [
+         "附　則"
+        ]
+       },
+       {
+        "tag": "Article",
+        "attr": {
+         "Num": "1"
+        },
+        "children": [
+         {
+          "tag": "ArticleTitle",
+          "attr": {},
+          "children": [
+           "第一条"
+          ]
+         },
+         {
+          "tag": "Paragraph",
+          "attr": {
+           "Num": "1"
+          },
+          "children": [
+           {
+            "tag": "ParagraphNum",
+            "attr": {},
+            "children": []
+           },
+           {
+            "tag": "ParagraphSentence",
+            "attr": {},
+            "children": [
+             {
+              "tag": "Sentence",
+              "attr": {
+               "Num": "1",
+               "WritingMode": "vertical"
+              },
+              "children": [
+               "附則は本則と混ざらないこと。"
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}
