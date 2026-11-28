@@ -41,4 +41,6 @@ ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
 
 ## ライセンス
 
-`skills/jp-egov-law/` は [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)をフォークしたもので、元の著作権表示とライセンス文を同ディレクトリの `LICENSE` に残しています。詳しくは [`NOTICE.md`](NOTICE.md) を参照してください。
+このリポジトリ全体は GNU General Public License v3.0 です(ルートの [`LICENSE`](LICENSE))。
+
+`skills/jp-egov-law/` は [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)をフォークしたもので、元の著作権表示とMITライセンス文を同ディレクトリの `LICENSE` に残しています(MITのコードはGPLv3のプロジェクトに含められます)。詳しくは [`NOTICE.md`](NOTICE.md) を参照してください。
