@@ -183,5 +183,27 @@ class Approaches(unittest.TestCase):
             self.assertEqual(c["structure_outline"]["CN"][0]["first"], "第一条")
 
 
+class Evaluation(unittest.TestCase):
+    def test_hungarian(self):
+        from evaluate import hungarian
+        self.assertEqual(hungarian([[4, 1, 3], [2, 0, 5], [3, 2, 2]]), [1, 0, 2])
+
+    def test_metrics(self):
+        from evaluate import ranking_metrics
+        rows = [{"gold": {"b"}, "cands": [("a", [0.9]), ("b", [0.5])]},
+                {"gold": {"a"}, "cands": [("a", [0.8]), ("b", [0.1])]},
+                {"gold": set(), "cands": [("a", [0.3])]}]
+        m = ranking_metrics(rows, lambda x: x[0])
+        self.assertAlmostEqual(m["P@1"], 0.5)
+        self.assertAlmostEqual(m["MRR"], 0.75)
+
+    def test_gold_files_valid(self):
+        for p in (SKILL / "references" / "gold").glob("*.json"):
+            g = json.loads(p.read_text(encoding="utf-8"))
+            self.assertEqual(g["schema"], "jcl-gold/0.1")
+            self.assertTrue((p.parent / g["jp"]).exists(), p)
+            self.assertTrue((p.parent / g["cn"]).exists(), p)
+
+
 if __name__ == "__main__":
     unittest.main()
