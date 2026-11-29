@@ -33,7 +33,7 @@ from xml.etree import ElementTree as ET
 
 BASE = "https://flk.npc.gov.cn"
 ALLOWED_FILE_HOSTS = {"flk.npc.gov.cn", "flkoss.obs-bj2.cucloud.cn"}
-UA = "Mozilla/5.0 (compatible; cn-flk-law-skill/0.1)"
+UA = "Mozilla/5.0 (compatible; jcl-cn-skill/0.1)"
 SCHEMA = "jcl-law/0.1"
 
 # 时效性 codes, verified from the site's own front-end bundle (2026-11-28):
@@ -153,7 +153,7 @@ def api(path: str, body: dict | None = None) -> dict:
 
 def cache_dir() -> str:
     d = os.environ.get("FLK_CACHE_DIR") or os.path.join(
-        os.path.expanduser("~"), ".cache", "cn-flk-law")
+        os.path.expanduser("~"), ".cache", "jcl-cn")
     os.makedirs(d, exist_ok=True)
     return d
 

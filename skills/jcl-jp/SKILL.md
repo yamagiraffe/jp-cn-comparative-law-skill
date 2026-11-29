@@ -1,5 +1,5 @@
 ---
-name: jp-egov-law
+name: jcl-jp
 description: 日本の法令を公式の e-Gov 法令API v2 から最新版（または指定時点の版）で取得し、法令名・略称・law_id と条番号（第十四条の二 等）で条文を取り出して、日中比較用の共通JSON（jcl-law/0.1）で返す。環境法など分野を問わず使える。Use when fetching Japanese statutes or articles from e-Gov, citing current Japanese law text, or preparing Japanese law for comparison with Chinese law.
 license: MIT
 metadata:

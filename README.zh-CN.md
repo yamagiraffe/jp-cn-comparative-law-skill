@@ -54,8 +54,8 @@
 ```sh
 git clone https://github.com/yamagiraffe/jp-cn-comparative-law-skill.git
 cd jp-cn-comparative-law-skill
-ln -s "$PWD/skills/jp-egov-law" ~/.claude/skills/jp-egov-law
-ln -s "$PWD/skills/cn-flk-law"  ~/.claude/skills/cn-flk-law
+ln -s "$PWD/skills/jcl-jp" ~/.claude/skills/jcl-jp
+ln -s "$PWD/skills/jcl-cn"  ~/.claude/skills/jcl-cn
 ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
 ```
 
@@ -85,16 +85,16 @@ ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
 
 | 技能 | 作用 | 数据来源 |
 |---|---|---|
-| [`jp-egov-law`](skills/jp-egov-law/) | 检索、获取、提取日本法律条文 | e-Gov 法令 API v2 |
-| [`cn-flk-law`](skills/cn-flk-law/) | 检索、获取、提取中国法律条文 | 国家法律法规数据库 |
+| [`jcl-jp`](skills/jcl-jp/) | 检索、获取、提取日本法律条文 | e-Gov 法令 API v2 |
+| [`jcl-cn`](skills/jcl-cn/) | 检索、获取、提取中国法律条文 | 国家法律法规数据库 |
 | [`jcl-compare`](skills/jcl-compare/) | 规范化、条文对应、差异核验、报告 | 上述两者的输出 |
 
 两个获取技能都输出通用格式 `jcl-law/0.1`(一部法律 = 一个 JSON 文件),由比较技能读取。规范:[`jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md)
 
 ```
 skills/
-  jp-egov-law/     SKILL.md, scripts/, LICENSE(上游 fork 的 MIT 声明)
-  cn-flk-law/      SKILL.md, scripts/
+  jcl-jp/          SKILL.md, scripts/, LICENSE(上游 fork 的 MIT 声明)
+  jcl-cn/          SKILL.md, scripts/
   jcl-compare/     SKILL.md, scripts/, references/(通用 schema、流程、方法论、评估), examples/, tests/
 tests/
   fixtures/env-law/{jp,cn}/   测试用的已获取数据(环境法)
@@ -187,7 +187,7 @@ claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit
 ### 已知限制
 
 - 尚未确认:安装 fastembed 后,`embed.py --check` 能否正确识别已缓存的模型;比较过程中的进度提示能否在 claude.ai 上显示。
-- 国家法律法规数据库(flk.npc.gov.cn)的 API 没有公开文档,可能随时变更。如果获取中国法律失败,请先检查 cn-flk-law。
+- 国家法律法规数据库(flk.npc.gov.cn)的 API 没有公开文档,可能随时变更。如果获取中国法律失败,请先检查 jcl-cn。
 - 主要在环境法(环境基本法 × 生态环境法典)上测试过,其他领域测试较少。
 
 ### 关于测试用例
@@ -198,7 +198,7 @@ claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit
 
 作者:Kosei Yamada([@yamagiraffe](https://github.com/yamagiraffe))。本仓库整体采用 [GNU General Public License v3.0](LICENSE)。
 
-`skills/jp-egov-law/` fork 自 [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License),原版权声明和 MIT 许可证文本保留在该目录的 `LICENSE` 中(MIT 代码可以包含在 GPLv3 项目中)。详见 [`NOTICE.md`](NOTICE.md)。
+`skills/jcl-jp/` fork 自 [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License),原版权声明和 MIT 许可证文本保留在该目录的 `LICENSE` 中(MIT 代码可以包含在 GPLv3 项目中)。详见 [`NOTICE.md`](NOTICE.md)。
 
 > [!IMPORTANT]
 > 本工具的输出不构成法律意见。中文译文为非官方参考译文。重要判断请务必核对原文并咨询专业人士。

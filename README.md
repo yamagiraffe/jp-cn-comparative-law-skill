@@ -54,8 +54,8 @@ Compares Japanese and Chinese statutes article by article and reports the differ
 ```sh
 git clone https://github.com/yamagiraffe/jp-cn-comparative-law-skill.git
 cd jp-cn-comparative-law-skill
-ln -s "$PWD/skills/jp-egov-law" ~/.claude/skills/jp-egov-law
-ln -s "$PWD/skills/cn-flk-law"  ~/.claude/skills/cn-flk-law
+ln -s "$PWD/skills/jcl-jp" ~/.claude/skills/jcl-jp
+ln -s "$PWD/skills/jcl-cn"  ~/.claude/skills/jcl-cn
 ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
 ```
 
@@ -85,16 +85,16 @@ Each report states the version, effective date, retrieval time and source URL of
 
 | Skill | Role | Source |
 |---|---|---|
-| [`jp-egov-law`](skills/jp-egov-law/) | Search, fetch and extract Japanese statutes | e-Gov Law API v2 |
-| [`cn-flk-law`](skills/cn-flk-law/) | Search, fetch and extract Chinese statutes | National Database of Laws and Regulations |
+| [`jcl-jp`](skills/jcl-jp/) | Search, fetch and extract Japanese statutes | e-Gov Law API v2 |
+| [`jcl-cn`](skills/jcl-cn/) | Search, fetch and extract Chinese statutes | National Database of Laws and Regulations |
 | [`jcl-compare`](skills/jcl-compare/) | Normalize, align, verify, report | Output of the two above |
 
 Both fetchers emit the shared `jcl-law/0.1` format (one law = one JSON file), which the comparer reads. Spec: [`jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md)
 
 ```
 skills/
-  jp-egov-law/     SKILL.md, scripts/, LICENSE (MIT notice of the upstream fork)
-  cn-flk-law/      SKILL.md, scripts/
+  jcl-jp/          SKILL.md, scripts/, LICENSE (MIT notice of the upstream fork)
+  jcl-cn/          SKILL.md, scripts/
   jcl-compare/     SKILL.md, scripts/, references/ (schemas, workflow, methodology, evaluation), examples/, tests/
 tests/
   fixtures/env-law/{jp,cn}/   pre-fetched test data (environmental law)
@@ -187,7 +187,7 @@ claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit
 ### Known limitations
 
 - Not yet confirmed: whether `embed.py --check` correctly detects a cached model when fastembed is installed, and whether the progress updates during a comparison appear on claude.ai.
-- The flk.npc.gov.cn API is undocumented and may change without notice. If fetching Chinese law fails, check the cn-flk-law skill first.
+- The flk.npc.gov.cn API is undocumented and may change without notice. If fetching Chinese law fails, check the jcl-cn skill first.
 - Tested mainly on environmental law (Basic Environment Act Ã— Ecological Environment Code). Other fields have had little testing.
 
 ### About the test case
@@ -198,7 +198,7 @@ The test case is environmental law. In China, the Ecological Environment Code (ã
 
 Copyright (C) 2026 Kosei Yamada ([@yamagiraffe](https://github.com/yamagiraffe)). This repository is licensed under the [GNU General Public License v3.0](LICENSE).
 
-`skills/jp-egov-law/` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License); the original copyright notice and MIT license text are kept in that directory's `LICENSE` (MIT code may be included in a GPLv3 project). See [`NOTICE.md`](NOTICE.md) for details.
+`skills/jcl-jp/` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License); the original copyright notice and MIT license text are kept in that directory's `LICENSE` (MIT code may be included in a GPLv3 project). See [`NOTICE.md`](NOTICE.md) for details.
 
 > [!IMPORTANT]
 > The output of these tools is not legal advice. Translations of Chinese text are unofficial. Always confirm important conclusions against the original text and with a qualified professional.

@@ -10,8 +10,8 @@ Pipeline: **fetch → normalize → align → write comparison JSON → verify �
 
 | Skill | Role | Source |
 |---|---|---|
-| `skills/jp-egov-law/` | Fetch JP law (`scripts/fetch_articles.py`, plus upstream bash/curl scripts) | e-Gov法令API v2 (`laws.e-gov.go.jp`) |
-| `skills/cn-flk-law/` | Fetch CN law (`scripts/flk.py`) | 国家法律法规数据库 (`flk.npc.gov.cn`, undocumented JSON API + official DOCX) |
+| `skills/jcl-jp/` | Fetch JP law (`scripts/fetch_articles.py`, plus upstream bash/curl scripts) | e-Gov法令API v2 (`laws.e-gov.go.jp`) |
+| `skills/jcl-cn/` | Fetch CN law (`scripts/flk.py`) | 国家法律法规数据库 (`flk.npc.gov.cn`, undocumented JSON API + official DOCX) |
 | `skills/jcl-compare/` | normalize / align / embed / verify / report | outputs of the two above |
 
 The contract between fetchers and the comparer is **`jcl-law/0.1`** (one law = one JSON file), specified in `skills/jcl-compare/references/jcl-law-0.1.md`. Comparison output is `jcl-comparison/0.1` (`skills/jcl-compare/references/comparison-schema.md`). If you change a fetcher's output or the comparer's input handling, keep both sides consistent with the spec; readers must ignore unknown fields.
@@ -25,12 +25,12 @@ All scripts are Python 3.10+ stdlib only (fetchers 3.9+). Embeddings optionally 
 python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
 python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py -k test_align_runs   # single test
 
-# cn-flk-law (plain asserts, no unittest)
-cd skills/cn-flk-law && python3 tests/test_parse.py
+# jcl-cn (plain asserts, no unittest)
+cd skills/jcl-cn && python3 tests/test_parse.py
 
-# jp-egov-law
-cd skills/jp-egov-law && python3 -m unittest discover -s tests -p 'test_*.py'
-cd skills/jp-egov-law && bash tests/test-law-text.sh && bash tests/test-source-url.sh
+# jcl-jp
+cd skills/jcl-jp && python3 -m unittest discover -s tests -p 'test_*.py'
+cd skills/jcl-jp && bash tests/test-law-text.sh && bash tests/test-source-url.sh
 ```
 
 All tests are offline (fixtures / synthetic data). Typical jcl-compare run (from `skills/jcl-compare/`):
@@ -53,11 +53,21 @@ python3 scripts/evaluate.py                        # scores align.py against ref
 - **Article numbering**: `num` is Arabic; JP 枝番 `14の2` → `14-2`, CN `第X条之一` → `X-1`, bulk-deleted ranges `30:31`. CN 款 corresponds to JP 項 (not 款).
 - **`align.py` only proposes candidates** (dimension/term/kanji overlap + optional embedding similarity, weights tuned by `evaluate.py`, results in `references/evaluation.md`). The agent decides correspondences after reading articles with `lawtool.py`.
 - **`verify.py` is the guardrail**: quotes must exist verbatim in the source, articles must exist, "stricter/looser" claims need a stated basis, "no provision" claims are checked against `absences` search terms, non-current laws and per-approach requirements (`references/approaches.json`) are enforced, false friends (`terms.json`) produce warnings, confidence < 0.9 → 要確認. `examples/kihon_x_code/` must keep verifying (tested).
-- **jp-egov-law** fetches the whole law once via `/law_data/{law_id}` and slices locally, because `elm`-scoped fetches lose the chapter `path`. Exit codes are meaningful (`2` = ambiguous name → candidates on stdout, `3` = some articles missing); same pattern in `flk.py` (`2` choose, `3` not found, `4` article missing).
-- **cn-flk-law**: article text is never in the API — it parses the DOCX. Version selection prefers 有效 → 尚未生效 → 已修改 → 已废止. Many CN environmental laws were repealed by 生态环境法典 (effective 2026-08-15, Art. 1242); use `flk.py successor` and the 法典 for comparisons. The API is undocumented and may change; confirmed vs. guessed facts are listed in its SKILL.md.
+- **jcl-jp** fetches the whole law once via `/law_data/{law_id}` and slices locally, because `elm`-scoped fetches lose the chapter `path`. Exit codes are meaningful (`2` = ambiguous name → candidates on stdout, `3` = some articles missing); same pattern in `flk.py` (`2` choose, `3` not found, `4` article missing).
+- **jcl-cn**: article text is never in the API — it parses the DOCX. Version selection prefers 有效 → 尚未生效 → 已修改 → 已废止. Many CN environmental laws were repealed by 生态环境法典 (effective 2026-08-15, Art. 1242); use `flk.py successor` and the 法典 for comparisons. The API is undocumented and may change; confirmed vs. guessed facts are listed in its SKILL.md.
+
+## Development loop
+
+Humans decide two things: what to build (an approved plan) and whether it ships (merge). Agents run everything in between.
+
+- **Plans**: multi-step work starts from a plan in `docs/superpowers/plans/` (gitignored). Only work on a plan that has a `**承認:**` line; never add that line yourself.
+- **Done** = all four test commands above pass. A Stop/SubagentStop hook (`.claude/hooks/stop-tests.sh`) runs them whenever `skills/` has uncommitted changes and sends you back on failure; after 3 consecutive failures it lets you stop — report the failure instead of weakening tests.
+- **Branches**: work on `agent/<plan-name>`, commit per task, never push, merge, release or publish without being asked.
+- **Review**: before reporting a task done, have a separate agent review the diff and fix or explain each finding.
+- **Recurring**: `/loop /next-task` advances an approved plan one task per iteration; `/loop 12h /api-watch` checks that the live e-Gov and flk APIs still fetch and parse (the flk API is undocumented).
 
 ## Conventions
 
 - Domain rules in `skills/jcl-compare/SKILL.md` ("守ること") are enforced by `verify.py`/`report.py`: never assert anything not in the source text, label CN translations 参考訳(非公式), state versions/dates/sources.
-- Licensing: repo is GPLv3; `skills/jp-egov-law/` is an MIT fork of HighBridgeDragon/jp-law-skill — keep its `LICENSE` and `NOTICE.md` intact.
+- Licensing: repo is GPLv3; `skills/jcl-jp/` is an MIT fork of HighBridgeDragon/jp-law-skill — keep its `LICENSE` and `NOTICE.md` intact.
 - The repo will be published as-is. Dev-only files are gitignored: caches/outputs (`out/`, `cache/`, `work/`, `*.emb.json`) and `.claude/` (its `skills/` holds symlinks to `skills/*` so the in-development skills load in this project). Fixed test data goes in `tests/fixtures/`.
