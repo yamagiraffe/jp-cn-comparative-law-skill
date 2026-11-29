@@ -1,45 +1,153 @@
+<div align="center">
+
 # jp-cn-comparative-law-skill
 
-日本と中国の法令を、それぞれの公式データベースから最新版で取得し、条文単位で比較するためのAIエージェント向けスキル集です。
+AI agent skills that fetch current Japanese and Chinese statutes from the official databases, compare them article by article, and check every quote against the source text.
 
-| スキル | 役割 | データ源 |
+**English** | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
+
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#requirements)
+[![Version](https://img.shields.io/badge/version-0.4.0-green.svg)](.claude-plugin/plugin.json)
+[![Claude Skills](https://img.shields.io/badge/Claude-Skills-D97757?logo=anthropic&logoColor=white)](#quick-start)
+
+[Quick start](#quick-start) · [Features](#features) · [Sample output](#sample-output) · [Skills](#skills) · [Advanced usage](#advanced-usage) · [License](#license)
+
+</div>
+
+Compares Japanese and Chinese statutes article by article and reports the differences with verbatim quotes. Name the laws you want to compare, and Claude handles everything from fetching the text to writing the report.
+
+<p align="center">
+  <img src="assets/pipeline.en.svg" alt="Flow: fetch the current official text of Japanese and Chinese law, put both in the same format, match articles, note the differences, check them against the source (fixing and re-checking as needed), and write the report" width="100%">
+</p>
+
+> [!NOTE]
+> Reports are written in Japanese. Chinese text is quoted in the original, and Chinese→Japanese translations are labelled as unofficial reference translations (参考訳(非公式)).
+
+## Features
+
+- **Official, current text**: Japanese law comes from the e-Gov Law API v2 and Chinese law from the National Database of Laws and Regulations (flk.npc.gov.cn). You can also request the version in force on a given date, or check whether a law has been repealed.
+- **Every quote checked against the source**: a "no corresponding provision" claim needs supporting search terms, and a "stricter" or "looser" claim needs a stated basis. Low-confidence matches are marked for review (要確認).
+- **An approach that fits the question**: functional, textual, structural, regulatory intensity, historical or contextual. A functional comparison matches articles by what they do rather than by number, so a standalone act can be compared with a code that is organized differently.
+- **Simplified and Japanese kanji unified**: character forms are normalized before matching, so 环境 and 環境 count as the same term. Translations of Chinese text are labelled 参考訳(非公式) (unofficial).
+- **Nothing extra to install**: the scripts need only Python 3.10+ and its standard library. Optional multilingual sentence embeddings make the alignment candidates more accurate.
+
+## Quick start
+
+### claude.ai (web / desktop)
+
+1. Download `jp-cn-comparative-law.plugin` from [Releases](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/releases).
+2. In claude.ai, open **Plugins** in the sidebar → **Add** (top right) → **Upload plugin**, choose the file and upload.
+3. In **Settings → Capabilities**, enable code execution and add these to the network allowlist (additional allowed domains):
+   - `laws.e-gov.go.jp` (Japanese law)
+   - `flk.npc.gov.cn`, `flkoss.obs-bj2.cucloud.cn` (Chinese law)
+   - Only for embeddings: `huggingface.co`, `us.aws.cdn.hf.co`, `pypi.org`, `files.pythonhosted.org`
+4. Ask:
+
+   > 日本の環境基本法と中国の生态环境法典の総則を比べて
+
+### Claude Code
+
+```sh
+git clone https://github.com/yamagiraffe/jp-cn-comparative-law-skill.git
+cd jp-cn-comparative-law-skill
+ln -s "$PWD/skills/jp-egov-law" ~/.claude/skills/jp-egov-law
+ln -s "$PWD/skills/cn-flk-law"  ~/.claude/skills/cn-flk-law
+ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
+```
+
+To use the skills in a single project, link them into that project's `.claude/skills/` instead.
+
+### Things you can ask
+
+- "Compare Japan's X Act with China's Y Law"
+- "How do Japan and China differ in regulating Z?" (no law names needed; Claude finds the relevant laws)
+- "Which Chinese article corresponds to Article 10 of the Basic Environment Act?"
+- "Is China's Environmental Protection Law still in force?"
+
+## Sample output
+
+From [`skills/jcl-compare/examples/kihon_x_code/report.md`](skills/jcl-compare/examples/kihon_x_code/report.md) (Basic Environment Act × Ecological Environment Code, general provisions; translated here from the Japanese report):
+
+| # | Topic | Japan | China | Relation | Key difference | Check |
+|---|---|---|---|---|---|---|
+| P03 | Territorial scope (extraterritoriality) | — | 第三条 | China only | Only China has an express extraterritorial provision. | ✓ |
+| P05 | International cooperation | 第五条 | 第十四条 | Nearly equivalent | China expressly requires fulfilling treaty obligations and active participation in shaping international rules. | ✓ |
+| P07 | Duties of local government | 第七条 | 第八条 | Partial | China makes local governments responsible for the environmental quality of their area; Japan only requires them to formulate and implement measures. | Review |
+| P10 | Environment Day / National Ecology Day | 第十条 | 第十五条 | Nearly equivalent | Both designate a commemorative day by statute and run awareness activities (dates differ). | ✓ |
+
+Each report states the version, effective date, retrieval time and source URL of each law, the chosen approach and its limits, and the verbatim quotes and confidence for each match.
+
+## Skills
+
+| Skill | Role | Source |
 |---|---|---|
-| [`skills/jp-egov-law/`](skills/jp-egov-law/) | 日本の法令の検索・取得・条文抽出 | e-Gov法令API v2 |
-| [`skills/cn-flk-law/`](skills/cn-flk-law/) | 中国の法令の検索・取得・条文抽出 | 国家法律法规数据库 (flk.npc.gov.cn) |
-| [`skills/jcl-compare/`](skills/jcl-compare/) | 正規化・条文対応付け・差異検証・報告 | 上の2つの出力 |
+| [`jp-egov-law`](skills/jp-egov-law/) | Search, fetch and extract Japanese statutes | e-Gov Law API v2 |
+| [`cn-flk-law`](skills/cn-flk-law/) | Search, fetch and extract Chinese statutes | National Database of Laws and Regulations |
+| [`jcl-compare`](skills/jcl-compare/) | Normalize, align, verify, report | Output of the two above |
 
-取得スキルはどちらも共通フォーマット `jcl-law/0.1`(1法令=1 JSONファイル)を出力し、比較スキルがそれを読み込みます。仕様は [`skills/jcl-compare/references/jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md) にあります。
-
-## ディレクトリ構成
+Both fetchers emit the shared `jcl-law/0.1` format (one law = one JSON file), which the comparer reads. Spec: [`jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md)
 
 ```
 skills/
-  jp-egov-law/     SKILL.md, scripts/, LICENSE(フォーク元のMIT表記)
+  jp-egov-law/     SKILL.md, scripts/, LICENSE (MIT notice of the upstream fork)
   cn-flk-law/      SKILL.md, scripts/
-  jcl-compare/     SKILL.md, scripts/, references/(共通スキーマ・手順・方法論・評価), examples/, tests/
+  jcl-compare/     SKILL.md, scripts/, references/ (schemas, workflow, methodology, evaluation), examples/, tests/
 tests/
-  fixtures/env-law/jp/   テスト用の取得済みデータ(環境法・日本)
-  fixtures/env-law/cn/   テスト用の取得済みデータ(環境法・中国)
+  fixtures/env-law/{jp,cn}/   pre-fetched test data (environmental law)
 ```
 
-## 使い方(Claude Web版・デスクトップ版)
+## Advanced usage
 
-3つのスキルをまとめたプラグイン `jp-cn-comparative-law.plugin` を配布しています。
+### Requirements
 
-1. claude.ai の左の一覧から「プラグイン」を開き、右上の「追加」→「プラグインをアップロード」で `jp-cn-comparative-law.plugin` を選んで「アップロード」を押す。
-2. 設定の「機能」でコード実行を有効にし、ネットワークの許可リスト(追加の許可ドメイン)に次を加える。
-   - `laws.e-gov.go.jp`(日本の法令)
-   - `flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn`(中国の法令)
-   - 埋め込みを使うときだけ: `huggingface.co`、`us.aws.cdn.hf.co`、`pypi.org`、`files.pythonhosted.org`
-3. 「日本の環境基本法と中国の生态环境法典の総則を比べて」のように頼む。
+- Python 3.10+. Fetching, normalizing, alignment, verification and reporting use only the standard library.
+- Network access to the e-Gov Law API (`laws.e-gov.go.jp`) and the National Database (`flk.npc.gov.cn`, `flkoss.obs-bj2.cucloud.cn`) when fetching.
 
-パッケージの作り直し(リポジトリのルートで):
+<details>
+<summary><b>Semantic similarity with embeddings (optional, recommended)</b></summary>
+
+<br>
+
+`jcl-compare` can measure how close two articles are in meaning with multilingual sentence embeddings and use it to rank alignment candidates. On the gold sets, top-1 accuracy rose from 0.24–0.37 to 0.55–0.69 ([`evaluation.md`](skills/jcl-compare/references/evaluation.md)). Everything else works without it.
+
+At the start of a comparison, Claude runs `python3 scripts/embed.py --check` to see within seconds whether embeddings are usable right now (library and model already present). If not, it installs and downloads nothing, proceeds cosine-only, and tells you. If you ask for embeddings, it explains what is needed and asks for your consent.
+
+1. Install one library (fastembed is lighter and does not need PyTorch):
+
+   ```sh
+   pip install fastembed
+   # or: pip install sentence-transformers
+   ```
+
+2. The first run downloads the model from Hugging Face (default `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, ~0.22 GB, Apache-2.0); later runs use the local cache (e.g. `~/.cache/huggingface`).
+   On restricted networks, allow `huggingface.co` and `us.aws.cdn.hf.co` (depending on the CDN, also `cdn-lfs.hf.co` and `cas-bridge.xethub.hf.co`).
+
+3. Embed both laws and pass them to `align.py`:
+
+   ```sh
+   cd skills/jcl-compare
+   python3 scripts/embed.py work/jp.json work/cn.json --out-dir work/emb
+   python3 scripts/align.py work/jp.json work/cn.json --chapter-cn 总则 \
+       --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
+   ```
+
+   Embeddings are cached per law in `*.emb.json` (not tracked by git); after an amendment only changed articles are re-embedded. For higher accuracy use `--model intfloat/multilingual-e5-large` (~2.2 GB), with the same model on both sides.
+
+</details>
+
+<details>
+<summary><b>Rebuilding the plugin package</b></summary>
+
+<br>
+
+Run from the repository root:
 
 ```sh
 python3 - <<'EOF'
-# macOS の zip コマンドはファイル名の UTF-8 フラグを付けず、日本語・中国語のファイル名があると claude.ai がアップロードを拒否する。
-# Python の zipfile は非ASCIIのファイル名にフラグを付けるので、こちらで作る。
-# 各スキルはフォルダ内で完結させる。テスト用のデータ(tests/)と依頼文テスト(evals/)は入れない。
+# macOS zip does not set the UTF-8 filename flag, and claude.ai rejects uploads with Japanese/Chinese filenames.
+# Python's zipfile sets the flag for non-ASCII names, so build the package with it.
+# Each skill is self-contained. Test data (tests/) and prompt tests (evals/) are excluded.
 import fnmatch, os, zipfile
 src = ['.claude-plugin', 'skills', 'README.md', 'LICENSE', 'NOTICE.md']
 exclude = ['*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
@@ -52,62 +160,30 @@ with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) 
 EOF
 ```
 
-## 使い方(Claude Code)
+</details>
 
-`skills/` 以下の各ディレクトリを `~/.claude/skills/`(またはプロジェクトの `.claude/skills/`)にコピーかシンボリックリンクすると、Claude Code からスキルとして使えます。
+<details>
+<summary><b>Tests</b></summary>
 
-```sh
-ln -s "$PWD/skills/jp-egov-law" ~/.claude/skills/jp-egov-law
-ln -s "$PWD/skills/cn-flk-law"  ~/.claude/skills/cn-flk-law
-ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
-```
-
-### 必要なもの
-
-- Python 3.10 以上。取得・正規化・対応候補・検証・報告のスクリプトは標準ライブラリだけで動きます。
-- 取得時に、e-Gov法令API(`laws.e-gov.go.jp`)と国家法律法规数据库(`flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn`)への接続が必要です。
-
-### 埋め込みによる意味の類似(任意、推奨)
-
-`jcl-compare` は、多言語の文埋め込みで条文どうしの意味の近さを測り、対応候補の並べ替えに使えます。正解表での評価では、最上位の候補が正解である割合が 0.24〜0.37 から 0.55〜0.69 に上がりました([`evaluation.md`](skills/jcl-compare/references/evaluation.md))。使わなくても他の機能はすべて動きます。
-
-比較を始めるとき、Claude は `python3 scripts/embed.py --check` で埋め込みがすぐ使えるか(ライブラリとモデルが手元にあるか)を数秒で確かめます。使えなければ、インストールやモデルの取得はせず、埋め込みなし(コサインのみ)で進めて、その旨を伝えます。クラウド環境でモデルの取得に時間がかかる場合や、通信が許可されていない場合も、待たずに比較できます。埋め込みを使うよう頼めば、必要な準備を説明して了承を求めます。
-
-1. ライブラリを入れる(どちらか一方。fastembed は PyTorch 不要で軽い)。
-
-   ```sh
-   pip install fastembed
-   # または pip install sentence-transformers
-   ```
-
-2. 初回の実行時に、Hugging Face からモデルを取得します(既定は `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`、約0.22GB、Apache-2.0)。2回目以降はローカルのキャッシュ(`~/.cache/huggingface` など)を使います。
-   通信を制限している環境では、`huggingface.co` と、ファイル配信用の `us.aws.cdn.hf.co` を許可してください(配信の仕組みによっては `cdn-lfs.hf.co`、`cas-bridge.xethub.hf.co` も使います)。Claude Code のクラウド環境では、環境設定のネットワーク許可リストに追加します。
-
-3. 比較する両法令の埋め込みを作り、`align.py` に渡します。
-
-   ```sh
-   cd skills/jcl-compare
-   python3 scripts/embed.py work/jp.json work/cn.json --out-dir work/emb
-   python3 scripts/align.py work/jp.json work/cn.json --chapter-cn 总则 \
-       --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
-   ```
-
-   埋め込みは法令ごとに `*.emb.json` にキャッシュされ(git の管理対象外)、法令が改正されたら変わった条だけを作り直します。精度を上げたいときは `--model intfloat/multilingual-e5-large`(約2.2GB)を指定します(日中で同じモデルを使うこと)。
-
-### テスト
+<br>
 
 ```sh
 python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
 ```
 
-埋め込みのテストは合成したベクトルを使うので、モデルの取得や fastembed は不要です。
+All tests run offline. Embedding tests use synthetic vectors, so no model download or fastembed is needed.
 
-## テストケース
+</details>
 
-環境法を対象にしています。中国では2026-08-15施行の《中华人民共和国生态环境法典》により环境保护法などが廃止されているため、日本の環境基本法などとは法典側の条文を対応付けます。
+### About the test case
 
-## ライセンス
+The test case is environmental law. In China, the Ecological Environment Code (《中华人民共和国生态环境法典》, in force 2026-08-15) repealed the Environmental Protection Law and others, so Japan's Basic Environment Act and related laws are aligned with articles of the Code.
 
-このリポジトリ全体は GNU General Public License v3.0 です(ルートの [`LICENSE`](LICENSE))。
+## License
 
-`skills/jp-egov-law/` は [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)をフォークしたもので、元の著作権表示とMITライセンス文を同ディレクトリの `LICENSE` に残しています(MITのコードはGPLv3のプロジェクトに含められます)。詳しくは [`NOTICE.md`](NOTICE.md) を参照してください。
+This repository is licensed under the [GNU General Public License v3.0](LICENSE).
+
+`skills/jp-egov-law/` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License); the original copyright notice and MIT license text are kept in that directory's `LICENSE` (MIT code may be included in a GPLv3 project). See [`NOTICE.md`](NOTICE.md) for details.
+
+> [!IMPORTANT]
+> The output of these tools is not legal advice. Translations of Chinese text are unofficial. Always confirm important conclusions against the original text and with a qualified professional.
