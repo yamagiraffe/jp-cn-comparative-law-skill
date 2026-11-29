@@ -1,0 +1,61 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A set of Claude Code skills (not an app) for comparing Japanese and Chinese statutes article by article. Each directory under `skills/` is a self-contained skill (`SKILL.md` + `scripts/` + `references/` + `tests/`) meant to be symlinked into `~/.claude/skills/`. Docs and user-facing text are in Japanese.
+
+Pipeline: **fetch → normalize → align → write comparison JSON → verify → report**
+
+| Skill | Role | Source |
+|---|---|---|
+| `skills/jp-egov-law/` | Fetch JP law (`scripts/fetch_articles.py`, plus upstream bash/curl scripts) | e-Gov法令API v2 (`laws.e-gov.go.jp`) |
+| `skills/cn-flk-law/` | Fetch CN law (`scripts/flk.py`) | 国家法律法规数据库 (`flk.npc.gov.cn`, undocumented JSON API + official DOCX) |
+| `skills/jcl-compare/` | normalize / align / embed / verify / report | outputs of the two above |
+
+The contract between fetchers and the comparer is **`jcl-law/0.1`** (one law = one JSON file), specified in `docs/jcl-law-0.1.md`. Comparison output is `jcl-comparison/0.1` (`skills/jcl-compare/references/comparison-schema.md`). If you change a fetcher's output or the comparer's input handling, keep both sides consistent with the spec; readers must ignore unknown fields.
+
+## Commands
+
+All scripts are Python 3.10+ stdlib only (fetchers 3.9+). Embeddings optionally need `pip install fastembed` (or sentence-transformers); tests don't.
+
+```sh
+# jcl-compare (run from repo root; uses tests/fixtures/env-law/)
+python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
+python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py -k test_align_runs   # single test
+
+# cn-flk-law (plain asserts, no unittest)
+cd skills/cn-flk-law && python3 tests/test_parse.py
+
+# jp-egov-law
+cd skills/jp-egov-law && python3 -m unittest discover -s tests -p 'test_*.py'
+cd skills/jp-egov-law && bash tests/test-law-text.sh && bash tests/test-source-url.sh
+```
+
+All tests are offline (fixtures / synthetic data). Typical jcl-compare run (from `skills/jcl-compare/`):
+
+```sh
+python3 scripts/normalize.py RAW.json -o work/jp.json
+python3 scripts/embed.py work/jp.json work/cn.json --out-dir work/emb        # optional
+python3 scripts/align.py work/jp.json work/cn.json --chapter-cn 总则 \
+    --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
+python3 scripts/verify.py work/comparison.json     # -> comparison.verified.json; fix until 0 errors
+python3 scripts/report.py work/comparison.verified.json -o work/report.md
+python3 scripts/evaluate.py                        # scores align.py against references/gold/
+```
+
+## Architecture notes
+
+- **Fetchers keep source text verbatim** (only e-Gov ruby readings dropped). All comparison-oriented normalization (ids, plain text, hashes, 簡体字↔日本字体 unification via `kanji_map.py`) belongs in `jcl-compare/scripts/normalize.py`, not in the fetchers. Shared helpers (numerals, label→num, `load_law`, schema constants) live in `jcl_common.py`.
+- **Article numbering**: `num` is Arabic; JP 枝番 `14の2` → `14-2`, CN `第X条之一` → `X-1`, bulk-deleted ranges `30:31`. CN 款 corresponds to JP 項 (not 款).
+- **`align.py` only proposes candidates** (dimension/term/kanji overlap + optional embedding similarity, weights tuned by `evaluate.py`, results in `references/evaluation.md`). The agent decides correspondences after reading articles with `lawtool.py`.
+- **`verify.py` is the guardrail**: quotes must exist verbatim in the source, articles must exist, "stricter/looser" claims need a stated basis, "no provision" claims are checked against `absences` search terms, non-current laws and per-approach requirements (`references/approaches.json`) are enforced, false friends (`terms.json`) produce warnings, confidence < 0.9 → 要確認. `examples/kihon_x_code/` must keep verifying (tested).
+- **jp-egov-law** fetches the whole law once via `/law_data/{law_id}` and slices locally, because `elm`-scoped fetches lose the chapter `path`. Exit codes are meaningful (`2` = ambiguous name → candidates on stdout, `3` = some articles missing); same pattern in `flk.py` (`2` choose, `3` not found, `4` article missing).
+- **cn-flk-law**: article text is never in the API — it parses the DOCX. Version selection prefers 有效 → 尚未生效 → 已修改 → 已废止. Many CN environmental laws were repealed by 生态环境法典 (effective 2026-08-15, Art. 1242); use `flk.py successor` and the 法典 for comparisons. The API is undocumented and may change; confirmed vs. guessed facts are listed in its SKILL.md.
+
+## Conventions
+
+- Domain rules in `skills/jcl-compare/SKILL.md` ("守ること") are enforced by `verify.py`/`report.py`: never assert anything not in the source text, label CN translations 参考訳(非公式), state versions/dates/sources.
+- Licensing: repo is GPLv3; `skills/jp-egov-law/` is an MIT fork of HighBridgeDragon/jp-law-skill — keep its `LICENSE` and `NOTICE.md` intact.
+- `out/`, `cache/`, `*.emb.json` are gitignored caches; fixed test data goes in `tests/fixtures/`.
