@@ -13,7 +13,7 @@ description: 日本と中国の法令を条文レベルで比較する。jcl-jp 
   - 日本: `skills/jcl-jp/scripts/fetch_articles.py` の出力
   - 中国: `skills/jcl-cn/scripts/flk.py` の出力
   - e-Gov API v2 の生 JSON / XML、中国法令のプレーンテキストも `normalize.py` で変換できる
-- Python 3.10 以上。スクリプトはすべて `scripts/` にあり、標準ライブラリだけで動く。
+- Python 3.10 以上。スクリプトはすべて `scripts/` にあり、標準ライブラリだけで動く。`python3` が見つからない環境(Windows など)では `python` で実行する。
 - `scripts/` はこのスキルのフォルダからの相対パス。`work/` などの出力は、スキルのフォルダではなく書き込める作業フォルダ(ユーザーの作業ディレクトリや出力先)に作る。スキルのフォルダは読み取り専用のことがある。
 - 任意: 埋め込みによる意味の類似を使うときだけ `pip install fastembed`(または sentence-transformers)。初回はモデル(既定 0.22GB)を Hugging Face から取得する。クラウド環境では取得に時間がかかったり、通信が許可されていなかったりするので、使えるかは手順0の `embed.py --check` で確かめる。
 
