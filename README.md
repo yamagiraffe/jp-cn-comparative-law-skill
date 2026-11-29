@@ -8,7 +8,7 @@
 | [`skills/cn-flk-law/`](skills/cn-flk-law/) | 中国の法令の検索・取得・条文抽出 | 国家法律法规数据库 (flk.npc.gov.cn) |
 | [`skills/jcl-compare/`](skills/jcl-compare/) | 正規化・条文対応付け・差異検証・報告 | 上の2つの出力 |
 
-取得スキルはどちらも共通フォーマット `jcl-law/0.1`(1法令=1 JSONファイル)を出力し、比較スキルがそれを読み込みます。仕様は [`docs/jcl-law-0.1.md`](docs/jcl-law-0.1.md) にあります。
+取得スキルはどちらも共通フォーマット `jcl-law/0.1`(1法令=1 JSONファイル)を出力し、比較スキルがそれを読み込みます。仕様は [`skills/jcl-compare/references/jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md) にあります。
 
 ## ディレクトリ構成
 
@@ -16,8 +16,7 @@
 skills/
   jp-egov-law/     SKILL.md, scripts/, LICENSE(フォーク元のMIT表記)
   cn-flk-law/      SKILL.md, scripts/
-  jcl-compare/     SKILL.md, scripts/, references/(手順・方法論・評価), examples/, tests/
-docs/              共通スキーマなどの設計文書
+  jcl-compare/     SKILL.md, scripts/, references/(共通スキーマ・手順・方法論・評価), examples/, tests/
 tests/
   fixtures/env-law/jp/   テスト用の取得済みデータ(環境法・日本)
   fixtures/env-law/cn/   テスト用の取得済みデータ(環境法・中国)
@@ -37,8 +36,20 @@ tests/
 パッケージの作り直し(リポジトリのルートで):
 
 ```sh
-zip -r jp-cn-comparative-law.plugin .claude-plugin skills docs tests/fixtures/env-law README.md LICENSE NOTICE.md \
-    -x '*/tests/*' '*__pycache__*' '*.DS_Store' '*.emb.json'
+python3 - <<'EOF'
+# macOS の zip コマンドはファイル名の UTF-8 フラグを付けず、日本語・中国語のファイル名があると claude.ai がアップロードを拒否する。
+# Python の zipfile は非ASCIIのファイル名にフラグを付けるので、こちらで作る。
+# 各スキルはフォルダ内で完結させる。テスト用のデータ(tests/)は入れない。
+import fnmatch, os, zipfile
+src = ['.claude-plugin', 'skills', 'README.md', 'LICENSE', 'NOTICE.md']
+exclude = ['*/tests/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
+with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
+    for s in src:
+        paths = [s] if os.path.isfile(s) else [os.path.join(d, f) for d, _, fs in os.walk(s) for f in fs]
+        for p in sorted(paths):
+            if not any(fnmatch.fnmatch(p, e) for e in exclude):
+                z.write(p)
+EOF
 ```
 
 ## 使い方(Claude Code)

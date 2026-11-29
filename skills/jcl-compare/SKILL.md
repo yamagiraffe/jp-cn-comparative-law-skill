@@ -9,7 +9,7 @@ description: 日本と中国の法令を条文レベルで比較する。jp-egov
 
 ## 前提
 
-- 入力は 1法令=1ファイルの jcl-law/0.1 JSON(仕様: リポジトリの `docs/jcl-law-0.1.md`)。
+- 入力は 1法令=1ファイルの jcl-law/0.1 JSON(仕様: `references/jcl-law-0.1.md`)。
   - 日本: `skills/jp-egov-law/scripts/fetch_articles.py` の出力
   - 中国: `skills/cn-flk-law/scripts/flk.py` の出力
   - e-Gov API v2 の生 JSON / XML、中国法令のプレーンテキストも `normalize.py` で変換できる

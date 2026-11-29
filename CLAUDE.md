@@ -14,7 +14,7 @@ Pipeline: **fetch → normalize → align → write comparison JSON → verify �
 | `skills/cn-flk-law/` | Fetch CN law (`scripts/flk.py`) | 国家法律法规数据库 (`flk.npc.gov.cn`, undocumented JSON API + official DOCX) |
 | `skills/jcl-compare/` | normalize / align / embed / verify / report | outputs of the two above |
 
-The contract between fetchers and the comparer is **`jcl-law/0.1`** (one law = one JSON file), specified in `docs/jcl-law-0.1.md`. Comparison output is `jcl-comparison/0.1` (`skills/jcl-compare/references/comparison-schema.md`). If you change a fetcher's output or the comparer's input handling, keep both sides consistent with the spec; readers must ignore unknown fields.
+The contract between fetchers and the comparer is **`jcl-law/0.1`** (one law = one JSON file), specified in `skills/jcl-compare/references/jcl-law-0.1.md`. Comparison output is `jcl-comparison/0.1` (`skills/jcl-compare/references/comparison-schema.md`). If you change a fetcher's output or the comparer's input handling, keep both sides consistent with the spec; readers must ignore unknown fields.
 
 ## Commands
 
