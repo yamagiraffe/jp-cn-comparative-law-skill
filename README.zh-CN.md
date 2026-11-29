@@ -184,7 +184,7 @@ python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
 
 ## 许可证
 
-本仓库整体采用 [GNU General Public License v3.0](LICENSE)。
+作者:Kosei Yamada([@yamagiraffe](https://github.com/yamagiraffe))。本仓库整体采用 [GNU General Public License v3.0](LICENSE)。
 
 `skills/jp-egov-law/` fork 自 [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License),原版权声明和 MIT 许可证文本保留在该目录的 `LICENSE` 中(MIT 代码可以包含在 GPLv3 项目中)。详见 [`NOTICE.md`](NOTICE.md)。
 

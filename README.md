@@ -184,7 +184,7 @@ The test case is environmental law. In China, the Ecological Environment Code (ã
 
 ## License
 
-This repository is licensed under the [GNU General Public License v3.0](LICENSE).
+Copyright (C) 2026 Kosei Yamada ([@yamagiraffe](https://github.com/yamagiraffe)). This repository is licensed under the [GNU General Public License v3.0](LICENSE).
 
 `skills/jp-egov-law/` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License); the original copyright notice and MIT license text are kept in that directory's `LICENSE` (MIT code may be included in a GPLv3 project). See [`NOTICE.md`](NOTICE.md) for details.
 
