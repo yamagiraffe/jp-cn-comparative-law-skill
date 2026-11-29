@@ -173,7 +173,19 @@ python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
 
 テストはすべてオフラインで動きます。埋め込みのテストは合成したベクトルを使うので、モデルの取得や fastembed は不要です。
 
+依頼文テスト(`evals/`)は、Claude Code でスキルを最初から最後まで動かします。モデルを呼ぶので費用がかかり、15分ほどかかります。埋め込みのケースは、fastembed と sentence-transformers が入っていない環境を前提にしています。
+
+```sh
+claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit
+```
+
 </details>
+
+### 既知の制限
+
+- まだ確かめていないこと: fastembed を入れた環境で `embed.py --check` が取得済みのモデルを正しく見分けるか。比較の途中経過の表示が claude.ai で出るか。
+- 国家法律法规数据库(flk.npc.gov.cn)の API は公開仕様がなく、予告なく変わることがあります。中国法の取得に失敗したら、まず cn-flk-law を確認してください。
+- 主に環境法(環境基本法×生态环境法典)で試しています。ほかの分野ではあまり試していません。
 
 ### テストケースについて
 

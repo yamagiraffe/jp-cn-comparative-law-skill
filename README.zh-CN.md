@@ -176,7 +176,19 @@ python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
 
 所有测试均可离线运行。embedding 测试使用合成向量,无需下载模型或安装 fastembed。
 
+提示词测试(`evals/`)会用 Claude Code 端到端运行技能。由于需要调用模型,会产生费用,耗时约 15 分钟。embedding 相关用例假定环境中未安装 fastembed 和 sentence-transformers。
+
+```sh
+claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit
+```
+
 </details>
+
+### 已知限制
+
+- 尚未确认:安装 fastembed 后,`embed.py --check` 能否正确识别已缓存的模型;比较过程中的进度提示能否在 claude.ai 上显示。
+- 国家法律法规数据库(flk.npc.gov.cn)的 API 没有公开文档,可能随时变更。如果获取中国法律失败,请先检查 cn-flk-law。
+- 主要在环境法(环境基本法 × 生态环境法典)上测试过,其他领域测试较少。
 
 ### 关于测试用例
 
