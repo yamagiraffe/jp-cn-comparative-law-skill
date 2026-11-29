@@ -16,7 +16,7 @@
 skills/
   jp-egov-law/     SKILL.md, scripts/, LICENSE(フォーク元のMIT表記)
   cn-flk-law/      SKILL.md, scripts/
-  jcl-compare/     SKILL.md, scripts/
+  jcl-compare/     SKILL.md, scripts/, references/(手順・方法論・評価), examples/, tests/
 docs/              共通スキーマなどの設計文書
 tests/
   fixtures/env-law/jp/   テスト用の取得済みデータ(環境法・日本)
@@ -33,7 +33,43 @@ ln -s "$PWD/skills/cn-flk-law"  ~/.claude/skills/cn-flk-law
 ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
 ```
 
-スクリプトは Python 3.9 以上の標準ライブラリのみで動く方針です。
+### 必要なもの
+
+- Python 3.10 以上。取得・正規化・対応候補・検証・報告のスクリプトは標準ライブラリだけで動きます。
+- 取得時に、e-Gov法令API(`laws.e-gov.go.jp`)と国家法律法规数据库(`flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn`)への接続が必要です。
+
+### 埋め込みによる意味の類似(任意、推奨)
+
+`jcl-compare` は、多言語の文埋め込みで条文どうしの意味の近さを測り、対応候補の並べ替えに使えます。正解表での評価では、最上位の候補が正解である割合が 0.24〜0.37 から 0.55〜0.69 に上がりました([`evaluation.md`](skills/jcl-compare/references/evaluation.md))。使わなくても他の機能はすべて動きます。
+
+1. ライブラリを入れる(どちらか一方。fastembed は PyTorch 不要で軽い)。
+
+   ```sh
+   pip install fastembed
+   # または pip install sentence-transformers
+   ```
+
+2. 初回の実行時に、Hugging Face からモデルを取得します(既定は `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`、約0.22GB、Apache-2.0)。2回目以降はローカルのキャッシュ(`~/.cache/huggingface` など)を使います。
+   通信を制限している環境では、`huggingface.co` と、ファイル配信用の `us.aws.cdn.hf.co` を許可してください(配信の仕組みによっては `cdn-lfs.hf.co`、`cas-bridge.xethub.hf.co` も使います)。Claude Code のクラウド環境では、環境設定のネットワーク許可リストに追加します。
+
+3. 比較する両法令の埋め込みを作り、`align.py` に渡します。
+
+   ```sh
+   cd skills/jcl-compare
+   python3 scripts/embed.py work/jp.json work/cn.json --out-dir work/emb
+   python3 scripts/align.py work/jp.json work/cn.json --chapter-cn 总则 \
+       --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
+   ```
+
+   埋め込みは法令ごとに `*.emb.json` にキャッシュされ(git の管理対象外)、法令が改正されたら変わった条だけを作り直します。精度を上げたいときは `--model intfloat/multilingual-e5-large`(約2.2GB)を指定します(日中で同じモデルを使うこと)。
+
+### テスト
+
+```sh
+python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
+```
+
+埋め込みのテストは合成したベクトルを使うので、モデルの取得や fastembed は不要です。
 
 ## テストケース
 
