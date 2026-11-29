@@ -5,3 +5,5 @@ __pycache__/
 # 取得結果のキャッシュ(テスト用の固定データは tests/fixtures/ に置く)
 out/
 cache/
+# 埋め込みのキャッシュ(embed.py の出力。再生成できる)
+*.emb.json

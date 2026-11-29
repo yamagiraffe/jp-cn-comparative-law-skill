@@ -173,6 +173,40 @@ class Approaches(unittest.TestCase):
         self.assertIn("purpose", r.stderr)
         self.assertIn("emphasis", r.stderr)
 
+    def test_align_with_embeddings(self):
+        """Synthetic vectors: JP art10 and CN art15 identical, everything else orthogonal-ish."""
+        import embed
+        from jcl_common import load_law
+        jp, cn = load_law(JP_KIHON), load_law(CN_CODE)
+        with tempfile.TemporaryDirectory() as t:
+            def write(law, path, special):
+                vecs = {}
+                for i, a in enumerate(a for a in law["articles"] if a.get("id")):
+                    v = [0.0] * 8
+                    v[i % 7] = 1.0
+                    if a["id"] == special:
+                        v = [0.0] * 7 + [1.0]
+                    vecs[a["id"]] = {"sha": "x", "v": v}
+                Path(path).write_text(json.dumps({"schema": embed.SCHEMA, "model": "test", "law": {
+                    "jurisdiction": law["jurisdiction"]}, "vectors": vecs}), encoding="utf-8")
+            jid, cid = "JP:405AC0000000091:art10", "CN:96630961659b4d87a65b7b1c595097fa:art15"
+            write(jp, Path(t) / "j.json", jid)
+            write(cn, Path(t) / "c.json", cid)
+            r = run(SKILL / "scripts" / "align.py", JP_KIHON, CN_CODE, "--chapter-cn", "总则",
+                    "--embeddings", Path(t) / "j.json", Path(t) / "c.json", "-o", Path(t) / "out.json")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = json.loads((Path(t) / "out.json").read_text(encoding="utf-8"))
+            row = next(x for x in out["jp_to_cn"] if x["id"] == jid)
+            self.assertEqual(row["candidates"][0]["id"], cid)
+            self.assertEqual(row["candidates"][0]["detail"]["semantic"], 1.0)
+            self.assertEqual(out["embedding_model"], "test")
+
+    def test_zscores(self):
+        import align
+        z = align.zscores([1.0, 2.0, 3.0])
+        self.assertAlmostEqual(sum(z), 0.0)
+        self.assertEqual(align.zscores([5.0, 5.0]), [0.0, 0.0])
+
     def test_structural_align_outline(self):
         with tempfile.TemporaryDirectory() as t:
             r = run(SKILL / "scripts" / "align.py", JP_KIHON, CN_CODE, "--approach", "structural",

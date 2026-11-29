@@ -22,8 +22,13 @@ What it does
   5. Compares independent top-1 choice with a global 1:1 assignment (Hungarian
      algorithm with a "no counterpart" option), measured as assignment accuracy.
 
+  6. With --embeddings-dir (caches from embed.py), adds the semantic feature
+     (multilingual embedding cosine) alone and mixed with the hand score as
+     align.py does: (1-s) z(hand) + s z(semantic), for several s.
+
 Usage:
   evaluate.py [GOLD.json ...] [--write-weights references/learned_weights.json] [--md report.md]
+              [--embeddings-dir DIR] [--model NAME]
 Defaults to every file in references/gold/.
 """
 from __future__ import annotations
@@ -45,7 +50,10 @@ FEATURES = ["dimension", "concept", "concept_available", "lexical", "position"]
 
 
 # ------------------------------------------------------------------ data
-def build(gold_path: Path):
+SEM_WEIGHTS = (0.5, 0.7, 0.85)
+
+
+def build(gold_path: Path, emb_dir=None, model=None):
     g = load_json(gold_path)
     base = gold_path.parent
     jp, cn = load_law(base / g["jp"]), load_law(base / g["cn"])
@@ -55,6 +63,13 @@ def build(gold_path: Path):
     align.vectorize(J, C)
     num = lambda pid: pid.rsplit(":art", 1)[-1]  # noqa: E731
     gold = g["gold"]
+    sem = None
+    if emb_dir:
+        import embed
+        f = lambda law_rel: Path(emb_dir) / f"{Path(law_rel).stem}.{embed.slug(model)}.emb.json"  # noqa: E731
+        ej = align.load_embeddings(f(g["jp"]), jp, [x["id"] for x in J])
+        ec = align.load_embeddings(f(g["cn"]), cn, [x["id"] for x in C])
+        sem = lambda a, b: align.semantic(ej, ec, a, b)  # noqa: E731
     rows = []  # one per JP article with a gold entry
     for j in J:
         jn = num(j["id"])
@@ -66,13 +81,20 @@ def build(gold_path: Path):
             avail = 1.0 if (j["concepts"] and c["concepts"]) else 0.0
             p = 1 - abs(j["pos"] - c["pos"])
             feats.append((num(c["id"]), [d, k * avail, avail, b, p]))
+        if sem:  # extra columns after FEATURES: semantic cosine, then z-mixes (row-wise, as in align.py)
+            sv = [sem(j["id"], c["id"]) for c in C]
+            zh = align.zscores([hand(x) for _, x in feats])
+            zs = align.zscores(sv)
+            for (_, x), s_, a, b_ in zip(feats, sv, zh, zs):
+                x.append(s_)
+                x.extend((1 - w) * a + w * b_ for w in SEM_WEIGHTS)
         rows.append({"set": gold_path.stem, "jp": jn, "gold": set(gold[jn]), "cands": feats})
     return rows, len(C)
 
 
 # ------------------------------------------------------------------ scorers
 def hand(x):
-    d, k, avail, b, p = x
+    d, k, avail, b, p = x[:5]
     wd, wk = (0.35, 0.25) if avail else (0.60, 0.0)
     return wd * d + wk * k + 0.30 * b + 0.10 * p
 
@@ -218,18 +240,24 @@ def main():
     ap.add_argument("gold", nargs="*")
     ap.add_argument("--write-weights")
     ap.add_argument("--md")
+    ap.add_argument("--embeddings-dir")
+    ap.add_argument("--model", default="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
     args = ap.parse_args()
     paths = [Path(p) for p in args.gold] or sorted((SKILL / "references" / "gold").glob("*.json"))
     sets = {}
     for p in paths:
-        rows, ncn = build(p)
+        rows, ncn = build(p, args.embeddings_dir, args.model)
         sets[p.stem] = rows
         print(f"[info] {p.stem}: JP {len(rows)} 条 (対応あり {sum(1 for r in rows if r['gold'])}) × CN {ncn} 条", file=sys.stderr)
 
     out = {"evaluated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
            "gold_sets": list(sets), "features": FEATURES, "results": {}}
     L = ["# 対応候補スコアの評価", "",
-         f"正解表: {', '.join(sets)}(作成者はエージェント、専門家レビュー前)", "",
+         f"正解表: {', '.join(sets)}(作成者はエージェント、専門家レビュー前)", ""]
+    if args.embeddings_dir:
+        L += [f"埋め込みモデル: {args.model}。「手の重み + 埋め込み(s)」は align.py --embeddings と同じく、"
+              "各条の候補ごとに標準化した (1-s)×手の重みのスコア + s×埋め込みの類似。", ""]
+    L += [
          "指標は「対応のある日本の条」について、P@1 = 最上位の候補が正解、R@k = 上位k件に正解あり、MRR = 最初の正解の順位の逆数の平均。", ""]
 
     for name, rows in sets.items():
@@ -238,6 +266,11 @@ def main():
             if f != "concept_available":
                 res[f"単一特徴: {f}"] = ranking_metrics(rows, single(i))
         res["手で決めた重み(現行)"] = ranking_metrics(rows, hand)
+        if args.embeddings_dir:
+            n0 = len(FEATURES)
+            res["単一特徴: semantic(埋め込み)"] = ranking_metrics(rows, single(n0))
+            for t, w_ in enumerate(SEM_WEIGHTS):
+                res[f"手の重み + 埋め込み(s={w_})"] = ranking_metrics(rows, single(n0 + 1 + t))
         # 5-fold by JP article
         rnd = random.Random(42)
         order = rows[:]
@@ -301,7 +334,10 @@ def main():
     L.append("")
     print(json.dumps(out, ensure_ascii=False, indent=1))
     if args.md:
-        Path(args.md).write_text("\n".join(L) + "\n", encoding="utf-8")
+        mark = "<!-- 以下は手で書いた節(evaluate.py は上書きしない) -->"
+        old = Path(args.md).read_text(encoding="utf-8") if Path(args.md).exists() else ""
+        tail = old[old.index(mark):] if mark in old else ""
+        Path(args.md).write_text("\n".join(L) + "\n" + tail, encoding="utf-8")
     if args.write_weights:
         Path(args.write_weights).write_text(json.dumps(out["learned"], ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     for line in L:
