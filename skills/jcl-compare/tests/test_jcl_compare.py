@@ -295,5 +295,41 @@ class Evaluation(unittest.TestCase):
             self.assertTrue((p.parent / g["cn"]).exists(), p)
 
 
+class Packaging(unittest.TestCase):
+    """各エージェント向けのマニフェストとスキルが共通仕様に沿い、互いにずれていないこと。"""
+
+    AGENT_PLUGINS_KEYS = {"$schema", "name", "version", "description", "author", "homepage",
+                          "repository", "license", "keywords", "extensions"}
+
+    def test_manifests_agree(self):
+        claude = json.loads((REPO / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        portable = json.loads((REPO / "plugin.json").read_text(encoding="utf-8"))
+        gemini = json.loads((REPO / "gemini-extension.json").read_text(encoding="utf-8"))
+        for m in (portable, gemini):
+            for k in ("name", "version", "description"):
+                self.assertEqual(m[k], claude[k], k)
+        self.assertEqual(portable["$schema"], "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json")
+        self.assertLessEqual(set(portable), self.AGENT_PLUGINS_KEYS)  # スキーマは additionalProperties: false
+        market = json.loads((REPO / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+        self.assertEqual([p["name"] for p in market["plugins"]], [claude["name"]])
+        entry = market["plugins"][0]  # Codex が必須とする項目と、直下のプラグインを指す url
+        self.assertEqual(entry["source"], {"source": "url", "url": claude["repository"] + ".git"})
+        self.assertTrue(entry["category"] and entry["policy"]["installation"] and entry["policy"]["authentication"])
+
+    def test_skills_follow_agent_skills_spec(self):
+        import re
+        dirs = sorted(p.parent for p in (REPO / "skills").glob("*/SKILL.md"))
+        self.assertEqual([d.name for d in dirs], ["jcl-cn", "jcl-compare", "jcl-jp"])
+        for d in dirs:
+            fm = (d / "SKILL.md").read_text(encoding="utf-8").split("---", 2)[1]
+            name = re.search(r"^name:\s*(\S+)", fm, re.M).group(1)
+            desc = re.search(r"^description:\s*(.+)$", fm, re.M).group(1)
+            self.assertEqual(name, d.name)
+            self.assertRegex(name, r"^[a-z0-9]+(-[a-z0-9]+)*$")
+            self.assertLessEqual(len(name), 64)
+            self.assertNotIn(desc.strip(), (">", "|", ">-", "|-"))  # 1行で書く(複数行だと長さを測れない)
+            self.assertLessEqual(len(desc), 1024)
+
+
 if __name__ == "__main__":
     unittest.main()

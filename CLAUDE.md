@@ -4,7 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A set of Claude Code skills (not an app) for comparing Japanese and Chinese statutes article by article. Each directory under `skills/` is a self-contained skill (`SKILL.md` + `scripts/` + `references/` + `tests/`) meant to be symlinked into `~/.claude/skills/`. Docs and user-facing text are in Japanese.
+A set of Agent Skills (not an app) for comparing Japanese and Chinese statutes article by article. Each directory under `skills/` is a self-contained skill (`SKILL.md` + `scripts/` + `references/` + `tests/`). Docs and user-facing text are in Japanese.
+
+The same `skills/` is shipped to several agents through manifests at the repo root; keep `name`/`version`/`description` in sync (tested in `test_jcl_compare.py`, class `Packaging`):
+
+| Manifest | Read by |
+|---|---|
+| `.claude-plugin/plugin.json` (version source of truth) | Claude Code, claude.ai (`.plugin` upload) |
+| `.claude-plugin/marketplace.json` | Claude Code and Codex marketplaces (one entry, `url` source = this repo) |
+| `plugin.json` (Agent Plugins 1.0, `additionalProperties: false`) | Codex, Cursor |
+| `gemini-extension.json` | Gemini CLI |
+
+Other agents install the skills with `npx skills add`. Keep SKILL.md agent-neutral: agent-specific instructions (e.g. network allowlisting) go in short per-agent bullets.
 
 Pipeline: **fetch → normalize → align → write comparison JSON → verify → report**
 
