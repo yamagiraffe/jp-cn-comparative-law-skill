@@ -11,11 +11,11 @@
 [![Version](https://img.shields.io/badge/version-0.4.1-green.svg)](.claude-plugin/plugin.json)
 [![Claude Skills](https://img.shields.io/badge/Claude-Skills-D97757?logo=anthropic&logoColor=white)](#快速开始)
 
-[快速开始](#快速开始) · [特点](#特点) · [输出示例](#输出示例) · [技能一览](#技能一览) · [进阶用法](#进阶用法) · [许可证](#许可证)
+[特点](#特点) · [快速开始](#快速开始) · [输出示例](#输出示例) · [技能一览](#技能一览) · [进阶用法](#进阶用法) · [开发者指南](#开发者指南) · [许可证](#许可证)
 
 </div>
 
-逐条对照中日法律法规,附原文引用总结差异。只需说出要比较的法律,从获取条文到撰写报告都由 Claude 完成。
+目前可在 Claude(网页版、桌面版、Claude Code)中使用,对其他 AI 智能体的支持正在推进。
 
 > [!WARNING]
 > **测试版(Beta)。** 命令、输出格式以及 `jcl-law` / `jcl-comparison` 规范可能随时变更,恕不另行通知。如遇问题,请在 [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues) 中反馈。
@@ -29,11 +29,12 @@
 
 ## 特点
 
-- **从官方数据库获取最新版**:日本法取自 e-Gov 法令 API v2,中国法取自国家法律法规数据库(flk.npc.gov.cn)。也可以获取指定时点的版本,或确认某部法律现行有效还是已经废止。
-- **所有引用都与原文比对**:写"无对应规定"须有检索词佐证,写"更严/更宽"须写明依据。置信度低的对应会标记为"要確認"(需确认)。
-- **按问题选择比较方法**:可选功能比较、文本对照、结构比较、规制强度比较、沿革比较、语境比较。功能比较按条文的作用而不是条号来对应,因此单行法与结构不同的法典也能比较。
-- **统一简体字与日本汉字**:比对前会统一字形,"环境"与"環境"视为同一词。中文译文标注"参考訳(非公式)"(非官方参考译文)。
-- **无需额外安装**:脚本只需 Python 3.10 以上及其标准库。可选的多语言句向量(embedding)能提高对应候选的准确度。
+- **无需准备法律文本,也无需写提示词**:在 AI 对话中比较法律,通常要自己找条文、上传,再详细交代比较方法。用这套技能,只需说"比较日本的○○法和中国的△△法",从获取条文到比较步骤都可以交给它。
+- **从官方数据库获取最新版**:普通的 AI 智能体依赖记忆或网络搜索,可能引用修改前的条文或已废止的法律。本技能在提问当时获取条文:日本法取自 [e-Gov 法令 API v2](https://laws.e-gov.go.jp/apitop/),中国法取自[国家法律法规数据库](https://flk.npc.gov.cn/)。
+- **防止 AI 常犯的错误**:让 AI 比较法律时,它常会改动条文措辞后引用,或没查全就断言"没有规定"。本技能会将引文与原文核对,写"无对应规定"或"更严/更宽"须有依据。没有把握的对应会标为"要確認"(需确认)。
+- **按问题选择比较方法**:可在功能比较、文本对照、结构比较、规制强度比较等方法中选择。功能比较按条文的作用来对应,单行法与结构不同的法典也能比较。
+- **统一简体字与日本汉字**:"环境"与"環境"按同一词比对。中文译文标注"参考訳(非公式)"(非官方参考译文)。
+- **无需额外安装**:有 Python 3.10 以上即可运行。可选的句向量(embedding)能提高对应候选的准确度。
 
 ## 快速开始
 
@@ -85,20 +86,11 @@ ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
 
 | 技能 | 作用 | 数据来源 |
 |---|---|---|
-| [`jcl-jp`](skills/jcl-jp/) | 检索、获取、提取日本法律条文 | e-Gov 法令 API v2 |
-| [`jcl-cn`](skills/jcl-cn/) | 检索、获取、提取中国法律条文 | 国家法律法规数据库 |
+| [`jcl-jp`](skills/jcl-jp/) | 检索、获取、提取日本法律条文 | [e-Gov 法令 API v2](https://laws.e-gov.go.jp/apitop/) |
+| [`jcl-cn`](skills/jcl-cn/) | 检索、获取、提取中国法律条文 | [国家法律法规数据库](https://flk.npc.gov.cn/) |
 | [`jcl-compare`](skills/jcl-compare/) | 规范化、条文对应、差异核验、报告 | 上述两者的输出 |
 
-两个获取技能都输出通用格式 `jcl-law/0.1`(一部法律 = 一个 JSON 文件),由比较技能读取。规范:[`jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md)
-
-```
-skills/
-  jcl-jp/          SKILL.md, scripts/, LICENSE(上游 fork 的 MIT 声明)
-  jcl-cn/          SKILL.md, scripts/
-  jcl-compare/     SKILL.md, scripts/, references/(通用 schema、流程、方法论、评估), examples/, tests/
-tests/
-  fixtures/env-law/{jp,cn}/   测试用的已获取数据(环境法)
-```
+`jcl-jp` 是 [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)的分支(fork)。
 
 ## 进阶用法
 
@@ -138,6 +130,31 @@ tests/
    embedding 按法律缓存在 `*.emb.json` 中(不纳入 git 管理),法律修改后只重新生成有变化的条文。如需更高精度,可指定 `--model intfloat/multilingual-e5-large`(约 2.2GB),中日两侧须使用同一模型。
 
 </details>
+
+### 已知限制
+
+- 尚未确认:安装 fastembed 后,`embed.py --check` 能否正确识别已缓存的模型;比较过程中的进度提示能否在 claude.ai 上显示。
+- 国家法律法规数据库(flk.npc.gov.cn)的 API 没有公开文档,可能随时变更。如果获取中国法律失败,请先检查 jcl-cn。
+- 主要在环境法(环境基本法 × 生态环境法典)上测试过,其他领域测试较少。
+
+## 开发者指南
+
+### 目录结构
+
+两个获取技能都输出通用格式 `jcl-law/0.1`(一部法律 = 一个 JSON 文件),由比较技能读取。规范:[`jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md)
+
+```
+skills/
+  jcl-jp/          SKILL.md, scripts/, LICENSE(上游 fork 的 MIT 声明)
+  jcl-cn/          SKILL.md, scripts/
+  jcl-compare/     SKILL.md, scripts/, references/(通用 schema、流程、方法论、评估), examples/, tests/
+tests/
+  fixtures/env-law/{jp,cn}/   测试用的已获取数据(环境法)
+```
+
+### 关于测试数据
+
+测试用例以环境法为对象。在中国,2026-08-15 施行的《中华人民共和国生态环境法典》废止了《环境保护法》等法律,因此日本的《环境基本法》等与法典中的条文进行对应。
 
 <details>
 <summary><b>重新打包插件</b></summary>
@@ -183,16 +200,6 @@ claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit
 ```
 
 </details>
-
-### 已知限制
-
-- 尚未确认:安装 fastembed 后,`embed.py --check` 能否正确识别已缓存的模型;比较过程中的进度提示能否在 claude.ai 上显示。
-- 国家法律法规数据库(flk.npc.gov.cn)的 API 没有公开文档,可能随时变更。如果获取中国法律失败,请先检查 jcl-cn。
-- 主要在环境法(环境基本法 × 生态环境法典)上测试过,其他领域测试较少。
-
-### 关于测试用例
-
-测试用例以环境法为对象。在中国,2026-08-15 施行的《中华人民共和国生态环境法典》废止了《环境保护法》等法律,因此日本的《环境基本法》等与法典中的条文进行对应。
 
 ## 许可证
 
