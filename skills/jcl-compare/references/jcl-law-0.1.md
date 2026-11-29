@@ -1,6 +1,6 @@
 # 共通フォーマット jcl-law/0.1
 
-取得スキル(jp-egov-law, cn-flk-law)が出力し、比較スキル(jcl-compare)が読み込む、1法令=1 JSONファイルの形式。
+取得スキル(jcl-jp, jcl-cn)が出力し、比較スキル(jcl-compare)が読み込む、1法令=1 JSONファイルの形式。
 
 基本方針:
 

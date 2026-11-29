@@ -11,11 +11,11 @@ AI agent skills that fetch current Japanese and Chinese statutes from the offici
 [![Version](https://img.shields.io/badge/version-0.4.1-green.svg)](.claude-plugin/plugin.json)
 [![Claude Skills](https://img.shields.io/badge/Claude-Skills-D97757?logo=anthropic&logoColor=white)](#quick-start)
 
-[Quick start](#quick-start) · [Features](#features) · [Sample output](#sample-output) · [Skills](#skills) · [Advanced usage](#advanced-usage) · [License](#license)
+[Features](#features) · [Quick start](#quick-start) · [Sample output](#sample-output) · [Skills](#skills) · [Advanced usage](#advanced-usage) · [For developers](#for-developers) · [License](#license)
 
 </div>
 
-Compares Japanese and Chinese statutes article by article and reports the differences with verbatim quotes. Name the laws you want to compare, and Claude handles everything from fetching the text to writing the report.
+Works with Claude today (web, desktop and Claude Code). Support for other AI agents is in progress.
 
 > [!WARNING]
 > **Beta.** Commands, output formats and the `jcl-law` / `jcl-comparison` schemas may change without notice. Please report problems in [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues).
@@ -29,11 +29,12 @@ Compares Japanese and Chinese statutes article by article and reports the differ
 
 ## Features
 
-- **Official, current text**: Japanese law comes from the e-Gov Law API v2 and Chinese law from the National Database of Laws and Regulations (flk.npc.gov.cn). You can also request the version in force on a given date, or check whether a law has been repealed.
-- **Every quote checked against the source**: a "no corresponding provision" claim needs supporting search terms, and a "stricter" or "looser" claim needs a stated basis. Low-confidence matches are marked for review (要確認).
-- **An approach that fits the question**: functional, textual, structural, regulatory intensity, historical or contextual. A functional comparison matches articles by what they do rather than by number, so a standalone act can be compared with a code that is organized differently.
-- **Simplified and Japanese kanji unified**: character forms are normalized before matching, so 环境 and 環境 count as the same term. Translations of Chinese text are labelled 参考訳(非公式) (unofficial).
-- **Nothing extra to install**: the scripts need only Python 3.10+ and its standard library. Optional multilingual sentence embeddings make the alignment candidates more accurate.
+- **No uploading, no prompt writing**: comparing statutes in an AI chat usually means finding the texts, uploading them and writing detailed instructions. With this skill you just ask, for example, "Compare Japan's X Act with China's Y Law", and it takes care of fetching the articles and running the comparison.
+- **Official, current text**: a plain AI agent relies on memory or web search, so it may quote superseded wording or a repealed law. This skill fetches the text at the time you ask, from the [e-Gov Law API v2](https://laws.e-gov.go.jp/apitop/) for Japan and the [National Database of Laws and Regulations](https://flk.npc.gov.cn/) for China.
+- **Catches the usual AI mistakes**: when AI compares statutes, it tends to paraphrase quotes or declare that a provision is missing without checking. This skill checks every quote against the source and requires evidence for "no provision" and "stricter/looser" claims. Uncertain matches are marked 要確認 (needs review).
+- **An approach that fits the question**: functional, textual, structural, regulatory intensity and more. A functional comparison matches articles by what they do, so a standalone act can be compared with a differently organized code.
+- **Simplified and Japanese kanji unified**: 环境 and 環境 are matched as the same term. Translations of Chinese text are labelled 参考訳(非公式) (unofficial).
+- **Nothing extra to install**: Python 3.10+ is all you need. Optional sentence embeddings improve the alignment candidates.
 
 ## Quick start
 
@@ -54,8 +55,8 @@ Compares Japanese and Chinese statutes article by article and reports the differ
 ```sh
 git clone https://github.com/yamagiraffe/jp-cn-comparative-law-skill.git
 cd jp-cn-comparative-law-skill
-ln -s "$PWD/skills/jp-egov-law" ~/.claude/skills/jp-egov-law
-ln -s "$PWD/skills/cn-flk-law"  ~/.claude/skills/cn-flk-law
+ln -s "$PWD/skills/jcl-jp" ~/.claude/skills/jcl-jp
+ln -s "$PWD/skills/jcl-cn"  ~/.claude/skills/jcl-cn
 ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
 ```
 
@@ -85,20 +86,11 @@ Each report states the version, effective date, retrieval time and source URL of
 
 | Skill | Role | Source |
 |---|---|---|
-| [`jp-egov-law`](skills/jp-egov-law/) | Search, fetch and extract Japanese statutes | e-Gov Law API v2 |
-| [`cn-flk-law`](skills/cn-flk-law/) | Search, fetch and extract Chinese statutes | National Database of Laws and Regulations |
+| [`jcl-jp`](skills/jcl-jp/) | Search, fetch and extract Japanese statutes | [e-Gov Law API v2](https://laws.e-gov.go.jp/apitop/) |
+| [`jcl-cn`](skills/jcl-cn/) | Search, fetch and extract Chinese statutes | [National Database of Laws and Regulations](https://flk.npc.gov.cn/) |
 | [`jcl-compare`](skills/jcl-compare/) | Normalize, align, verify, report | Output of the two above |
 
-Both fetchers emit the shared `jcl-law/0.1` format (one law = one JSON file), which the comparer reads. Spec: [`jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md)
-
-```
-skills/
-  jp-egov-law/     SKILL.md, scripts/, LICENSE (MIT notice of the upstream fork)
-  cn-flk-law/      SKILL.md, scripts/
-  jcl-compare/     SKILL.md, scripts/, references/ (schemas, workflow, methodology, evaluation), examples/, tests/
-tests/
-  fixtures/env-law/{jp,cn}/   pre-fetched test data (environmental law)
-```
+`jcl-jp` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License).
 
 ## Advanced usage
 
@@ -138,6 +130,31 @@ At the start of a comparison, Claude runs `python3 scripts/embed.py --check` to 
    Embeddings are cached per law in `*.emb.json` (not tracked by git); after an amendment only changed articles are re-embedded. For higher accuracy use `--model intfloat/multilingual-e5-large` (~2.2 GB), with the same model on both sides.
 
 </details>
+
+### Known limitations
+
+- Not yet confirmed: whether `embed.py --check` correctly detects a cached model when fastembed is installed, and whether the progress updates during a comparison appear on claude.ai.
+- The flk.npc.gov.cn API is undocumented and may change without notice. If fetching Chinese law fails, check the jcl-cn skill first.
+- Tested mainly on environmental law (Basic Environment Act × Ecological Environment Code). Other fields have had little testing.
+
+## For developers
+
+### Layout
+
+Both fetchers emit the shared `jcl-law/0.1` format (one law = one JSON file), which the comparer reads. Spec: [`jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md)
+
+```
+skills/
+  jcl-jp/          SKILL.md, scripts/, LICENSE (MIT notice of the upstream fork)
+  jcl-cn/          SKILL.md, scripts/
+  jcl-compare/     SKILL.md, scripts/, references/ (schemas, workflow, methodology, evaluation), examples/, tests/
+tests/
+  fixtures/env-law/{jp,cn}/   pre-fetched test data (environmental law)
+```
+
+### About the test data
+
+The test case is environmental law. In China, the Ecological Environment Code (《中华人民共和国生态环境法典》, in force 2026-08-15) repealed the Environmental Protection Law and others, so Japan's Basic Environment Act and related laws are aligned with articles of the Code.
 
 <details>
 <summary><b>Rebuilding the plugin package</b></summary>
@@ -184,21 +201,11 @@ claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit
 
 </details>
 
-### Known limitations
-
-- Not yet confirmed: whether `embed.py --check` correctly detects a cached model when fastembed is installed, and whether the progress updates during a comparison appear on claude.ai.
-- The flk.npc.gov.cn API is undocumented and may change without notice. If fetching Chinese law fails, check the cn-flk-law skill first.
-- Tested mainly on environmental law (Basic Environment Act × Ecological Environment Code). Other fields have had little testing.
-
-### About the test case
-
-The test case is environmental law. In China, the Ecological Environment Code (《中华人民共和国生态环境法典》, in force 2026-08-15) repealed the Environmental Protection Law and others, so Japan's Basic Environment Act and related laws are aligned with articles of the Code.
-
 ## License
 
 Copyright (C) 2026 Kosei Yamada ([@yamagiraffe](https://github.com/yamagiraffe)). This repository is licensed under the [GNU General Public License v3.0](LICENSE).
 
-`skills/jp-egov-law/` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License); the original copyright notice and MIT license text are kept in that directory's `LICENSE` (MIT code may be included in a GPLv3 project). See [`NOTICE.md`](NOTICE.md) for details.
+`skills/jcl-jp/` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License); the original copyright notice and MIT license text are kept in that directory's `LICENSE` (MIT code may be included in a GPLv3 project). See [`NOTICE.md`](NOTICE.md) for details.
 
 > [!IMPORTANT]
 > The output of these tools is not legal advice. Translations of Chinese text are unofficial. Always confirm important conclusions against the original text and with a qualified professional.

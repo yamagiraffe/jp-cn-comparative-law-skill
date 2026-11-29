@@ -11,11 +11,11 @@
 [![Version](https://img.shields.io/badge/version-0.4.1-green.svg)](.claude-plugin/plugin.json)
 [![Claude Skills](https://img.shields.io/badge/Claude-Skills-D97757?logo=anthropic&logoColor=white)](#クイックスタート)
 
-[クイックスタート](#クイックスタート) · [特長](#特長) · [出力例](#出力例) · [スキル一覧](#スキル一覧) · [詳しい使い方](#詳しい使い方) · [ライセンス](#ライセンス)
+[特長](#特長) · [クイックスタート](#クイックスタート) · [出力例](#出力例) · [スキル一覧](#スキル一覧) · [詳しい使い方](#詳しい使い方) · [開発者向け](#開発者向け) · [ライセンス](#ライセンス)
 
 </div>
 
-日中の法令を条文ごとに突き合わせ、違いを原文の引用つきでまとめるスキルです。比べたい法令を伝えるだけで、条文の取得から報告まで Claude が進めます。
+いまは Claude(Web版・デスクトップ版・Claude Code)で使えます。ほかのAIエージェントへの対応も進めています。
 
 > [!WARNING]
 > **ベータ版です。** コマンド、出力形式、`jcl-law` / `jcl-comparison` の仕様は予告なく変わることがあります。不具合は [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues) で知らせてください。
@@ -26,11 +26,12 @@
 
 ## 特長
 
-- **公式データベースから最新版を取得**: 日本の法令は e-Gov法令API v2 から、中国の法令は国家法律法规数据库(flk.npc.gov.cn)から取得します。時点を指定した版の取得や、現行か廃止済みかの確認もできます。
-- **引用はすべて原文と照合**: 「規定なし」と書くには検索語での裏付けが、「厳しい/緩い」と書くには根拠の明記が必要です。確信度の低い対応には「要確認」が付きます。
-- **問いに合わせて比較方法を選択**: 機能的比較・文言対照・構造比較・規制強度比較などから選びます。機能的比較では、条番号ではなく条文の働きで対応させるので、単行法と法典のように構成が違う法令どうしでも比べられます。
-- **簡体字と日本の字体の違いを吸収**: 照合の前に字体をそろえるので、「环境」と「環境」は同じ語として扱われます。中国語の訳には「参考訳(非公式)」と明記します。
-- **追加のインストールは不要**: スクリプトは Python 3.10 以上の標準ライブラリだけで動きます。多言語の文埋め込みを入れると対応候補の精度が上がりますが、なくても使えます。
+- **法令の準備も指示書きも要らない**: AIチャットで法令を比べようとすると、条文を探してアップロードし、比べ方を細かく指示する手間がかかります。このスキルなら「日本の○○法と中国の△△法を比べて」と頼むだけで、条文の取得から比較の進め方まで任せられます。
+- **公式データベースから最新版を取得**: 素のAIエージェントは記憶やWeb検索に頼るため、改正前の条文や廃止された法令を引いてしまうことがあります。このスキルは日本の法令を [e-Gov法令API v2](https://laws.e-gov.go.jp/apitop/) から、中国の法令を[国家法律法规数据库](https://flk.npc.gov.cn/)から、その場で取得します。
+- **AIがやりがちな誤りを防ぐ**: AIに法令を比べさせると、条文の文言を変えて引いたり、調べきらずに「規定がない」と言い切ったりしがちです。このスキルは引用を原文と突き合わせ、「規定なし」や「厳しい/緩い」と書くには根拠を求めます。自信のない対応には「要確認」が付きます。
+- **問いに合わせて比較方法を選ぶ**: 機能的比較・文言対照・構造比較・規制強度比較などから選びます。機能的比較なら条文の働きで対応させるので、単行法と法典のように構成の違う法令も比べられます。
+- **簡体字と日本の字体の違いを吸収**: 「环境」と「環境」を同じ語として照合します。中国語の訳には「参考訳(非公式)」と明記します。
+- **追加のインストールは不要**: Python 3.10 以上があれば動きます。文埋め込みを入れると対応候補の精度が上がります(任意)。
 
 ## クイックスタート
 
@@ -51,8 +52,8 @@
 ```sh
 git clone https://github.com/yamagiraffe/jp-cn-comparative-law-skill.git
 cd jp-cn-comparative-law-skill
-ln -s "$PWD/skills/jp-egov-law" ~/.claude/skills/jp-egov-law
-ln -s "$PWD/skills/cn-flk-law"  ~/.claude/skills/cn-flk-law
+ln -s "$PWD/skills/jcl-jp" ~/.claude/skills/jcl-jp
+ln -s "$PWD/skills/jcl-cn"  ~/.claude/skills/jcl-cn
 ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
 ```
 
@@ -82,20 +83,11 @@ ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
 
 | スキル | 役割 | データ源 |
 |---|---|---|
-| [`jp-egov-law`](skills/jp-egov-law/) | 日本の法令の検索・取得・条文抽出 | e-Gov法令API v2 |
-| [`cn-flk-law`](skills/cn-flk-law/) | 中国の法令の検索・取得・条文抽出 | 国家法律法规数据库 |
+| [`jcl-jp`](skills/jcl-jp/) | 日本の法令の検索・取得・条文抽出 | [e-Gov法令API v2](https://laws.e-gov.go.jp/apitop/) |
+| [`jcl-cn`](skills/jcl-cn/) | 中国の法令の検索・取得・条文抽出 | [国家法律法规数据库](https://flk.npc.gov.cn/) |
 | [`jcl-compare`](skills/jcl-compare/) | 正規化・条文対応付け・差異検証・報告 | 上の2つの出力 |
 
-取得スキルはどちらも共通フォーマット `jcl-law/0.1`(1法令=1 JSONファイル)を出力し、比較スキルがそれを読み込みます。仕様: [`jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md)
-
-```
-skills/
-  jp-egov-law/     SKILL.md, scripts/, LICENSE(フォーク元のMIT表記)
-  cn-flk-law/      SKILL.md, scripts/
-  jcl-compare/     SKILL.md, scripts/, references/(共通スキーマ・手順・方法論・評価), examples/, tests/
-tests/
-  fixtures/env-law/{jp,cn}/   テスト用の取得済みデータ(環境法)
-```
+`jcl-jp` は [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)をフォークしたものです。
 
 ## 詳しい使い方
 
@@ -135,6 +127,31 @@ tests/
    埋め込みは法令ごとに `*.emb.json` にキャッシュされ(git の管理対象外)、法令が改正されたら変わった条だけを作り直します。精度を上げたいときは `--model intfloat/multilingual-e5-large`(約2.2GB)を指定します(日中で同じモデルを使うこと)。
 
 </details>
+
+### 既知の制限
+
+- まだ確かめていないこと: fastembed を入れた環境で `embed.py --check` が取得済みのモデルを正しく見分けるか。比較の途中経過の表示が claude.ai で出るか。
+- 国家法律法规数据库(flk.npc.gov.cn)の API は公開仕様がなく、予告なく変わることがあります。中国法の取得に失敗したら、まず jcl-cn を確認してください。
+- 主に環境法(環境基本法×生态环境法典)で試しています。ほかの分野ではあまり試していません。
+
+## 開発者向け
+
+### 構成
+
+取得スキルはどちらも共通フォーマット `jcl-law/0.1`(1法令=1 JSONファイル)を出力し、比較スキルがそれを読み込みます。仕様: [`jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md)
+
+```
+skills/
+  jcl-jp/          SKILL.md, scripts/, LICENSE(フォーク元のMIT表記)
+  jcl-cn/          SKILL.md, scripts/
+  jcl-compare/     SKILL.md, scripts/, references/(共通スキーマ・手順・方法論・評価), examples/, tests/
+tests/
+  fixtures/env-law/{jp,cn}/   テスト用の取得済みデータ(環境法)
+```
+
+### テストデータについて
+
+環境法を対象にしています。中国では2026-08-15施行の《中华人民共和国生态环境法典》により环境保护法などが廃止されているため、日本の環境基本法などとは法典側の条文を対応付けます。
 
 <details>
 <summary><b>プラグインパッケージの作り直し</b></summary>
@@ -181,21 +198,11 @@ claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit
 
 </details>
 
-### 既知の制限
-
-- まだ確かめていないこと: fastembed を入れた環境で `embed.py --check` が取得済みのモデルを正しく見分けるか。比較の途中経過の表示が claude.ai で出るか。
-- 国家法律法规数据库(flk.npc.gov.cn)の API は公開仕様がなく、予告なく変わることがあります。中国法の取得に失敗したら、まず cn-flk-law を確認してください。
-- 主に環境法(環境基本法×生态环境法典)で試しています。ほかの分野ではあまり試していません。
-
-### テストケースについて
-
-環境法を対象にしています。中国では2026-08-15施行の《中华人民共和国生态环境法典》により环境保护法などが廃止されているため、日本の環境基本法などとは法典側の条文を対応付けます。
-
 ## ライセンス
 
 著作者: 山田浩成(Kosei Yamada, [@yamagiraffe](https://github.com/yamagiraffe))。このリポジトリ全体は [GNU General Public License v3.0](LICENSE) です。
 
-`skills/jp-egov-law/` は [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)をフォークしたもので、元の著作権表示とMITライセンス文を同ディレクトリの `LICENSE` に残しています(MITのコードはGPLv3のプロジェクトに含められます)。詳しくは [`NOTICE.md`](NOTICE.md) を参照してください。
+`skills/jcl-jp/` は [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)をフォークしたもので、元の著作権表示とMITライセンス文を同ディレクトリの `LICENSE` に残しています(MITのコードはGPLv3のプロジェクトに含められます)。詳しくは [`NOTICE.md`](NOTICE.md) を参照してください。
 
 > [!NOTE]
 > このツールの出力は法的助言ではありません。中国語の訳は参考訳(非公式)です。重要な判断には、必ず原文と専門家の確認をとってください。
