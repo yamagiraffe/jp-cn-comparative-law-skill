@@ -40,6 +40,7 @@ python3 scripts/normalize.py RAW.json -o work/jp.json
 python3 scripts/embed.py work/jp.json work/cn.json --out-dir work/emb        # optional
 python3 scripts/align.py work/jp.json work/cn.json --chapter-cn 总则 \
     --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
+python3 scripts/assemble.py work/parts -o work/comparison.json   # agent writes comparison JSON in parts
 python3 scripts/verify.py work/comparison.json     # -> comparison.verified.json; fix until 0 errors
 python3 scripts/report.py work/comparison.verified.json -o work/report.md
 python3 scripts/evaluate.py                        # scores align.py against references/gold/
