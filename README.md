@@ -158,6 +158,7 @@ At the start of a comparison, Claude runs `python3 scripts/embed.py --check` to 
 
 - Not yet confirmed: whether `embed.py --check` correctly detects a cached model when fastembed is installed, and whether the progress updates during a comparison appear on claude.ai.
 - The flk.npc.gov.cn API is undocumented and may change without notice. If fetching Chinese law fails, check the jcl-cn skill first.
+- Installation has been checked on Claude Code, Codex and Gemini CLI (the plugin loads and all three skills are found). Cursor and GitHub Copilot have not been checked yet, and full comparisons have so far been run only with Claude.
 - Tested mainly on environmental law (Basic Environment Act × Ecological Environment Code). Other fields have had little testing.
 
 ## For developers

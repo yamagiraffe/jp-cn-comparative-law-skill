@@ -319,7 +319,7 @@ class Packaging(unittest.TestCase):
     def test_skills_follow_agent_skills_spec(self):
         import re
         dirs = sorted(p.parent for p in (REPO / "skills").glob("*/SKILL.md"))
-        self.assertEqual([d.name for d in dirs], ["cn-flk-law", "jcl-compare", "jp-egov-law"])
+        self.assertEqual([d.name for d in dirs], ["jcl-cn", "jcl-compare", "jcl-jp"])
         for d in dirs:
             fm = (d / "SKILL.md").read_text(encoding="utf-8").split("---", 2)[1]
             name = re.search(r"^name:\s*(\S+)", fm, re.M).group(1)

@@ -1,11 +1,11 @@
 {
-  "name": "jp-cn-comparative-law",
-  "owner": { "name": "yamagiraffe" },
-  "description": "日中法令比較スキル集(jp-cn-comparative-law)の配布元",
+  "name": "jcl",
+  "owner": { "name": "Kosei Yamada (yamagiraffe)", "url": "https://github.com/yamagiraffe" },
+  "description": "日中法令比較スキル集(jcl)の配布元",
   "interface": { "displayName": "JP-CN Comparative Law" },
   "plugins": [
     {
-      "name": "jp-cn-comparative-law",
+      "name": "jcl",
       "source": { "source": "url", "url": "https://github.com/yamagiraffe/jp-cn-comparative-law-skill.git" },
       "description": "日本と中国の法令を公式データベースから最新版で取得し、条文単位で比較・検証して日本語の比較報告を作るスキル集",
       "category": "research",

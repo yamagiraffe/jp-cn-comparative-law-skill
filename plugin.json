@@ -1,9 +1,9 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "jp-cn-comparative-law",
+  "name": "jcl",
   "version": "0.4.1",
   "description": "日本と中国の法令を公式データベース(e-Gov法令API・国家法律法规数据库)から最新版で取得し、条文単位で比較・検証して日本語の比較報告を作るスキル集",
-  "author": { "name": "yamagiraffe" },
+  "author": { "name": "Kosei Yamada (yamagiraffe)", "url": "https://github.com/yamagiraffe" },
   "repository": "https://github.com/yamagiraffe/jp-cn-comparative-law-skill",
   "license": "GPL-3.0",
   "keywords": ["law", "comparative-law", "japan", "china", "e-gov", "statutes"]
