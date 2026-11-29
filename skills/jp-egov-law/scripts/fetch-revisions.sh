@@ -30,7 +30,9 @@ if [ -z "$LAW_ID" ]; then
 fi
 
 source "$SCRIPT_DIR/lib/source-url.sh"
+source "$SCRIPT_DIR/lib/egov-curl.sh"
 
-curl -s --max-time "$MAX_TIME" --connect-timeout 10 "https://laws.e-gov.go.jp/api/2/law_revisions/${LAW_ID}"
+RESPONSE="$(egov_curl "$MAX_TIME" "https://laws.e-gov.go.jp/api/2/law_revisions/${LAW_ID}")"
+printf '%s\n' "$RESPONSE"
 
 emit_source_url "$LAW_ID"

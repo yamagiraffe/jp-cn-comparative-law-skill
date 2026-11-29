@@ -46,6 +46,7 @@ if ! curl -s --max-time 5 "https://laws.e-gov.go.jp/api/2/" > /dev/null 2>&1; th
   echo "  - ファイアウォールでブロックされていないか"
   echo ""
   echo "詳細: docs/validate-law-ids.md を参照"
+  echo "STOP: 公式の取得元 e-Gov 法令API に届かない。Web検索や他サイトで代替せず、ユーザーに警告すること(ネットワーク許可に laws.e-gov.go.jp が必要な可能性)。" >&2
   exit 1
 fi
 echo -e "${GREEN}✓ ネットワーク接続OK${NC}"

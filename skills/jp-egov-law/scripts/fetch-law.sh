@@ -67,10 +67,11 @@ fi
 URL="https://laws.e-gov.go.jp/api/2/law_data/${LAW_ID}${QUERY:+?${QUERY}}"
 
 source "$SCRIPT_DIR/lib/source-url.sh"
+source "$SCRIPT_DIR/lib/egov-curl.sh"
 
 if [ -n "$TEXT_MODE" ]; then
   source "$SCRIPT_DIR/lib/law-text.sh"
-  RESPONSE="$(curl -s --max-time "$MAX_TIME" --connect-timeout 10 "$URL")"
+  RESPONSE="$(egov_curl "$MAX_TIME" "$URL")"
   TEXT="$(printf '%s' "$RESPONSE" | law_full_text_to_text)"
   if [ -n "$TEXT" ]; then
     printf '%s\n' "$TEXT"
@@ -80,7 +81,8 @@ if [ -n "$TEXT_MODE" ]; then
     printf '%s' "$RESPONSE"
   fi
 else
-  curl -s --max-time "$MAX_TIME" --connect-timeout 10 "$URL"
+  RESPONSE="$(egov_curl "$MAX_TIME" "$URL")"
+  printf '%s\n' "$RESPONSE"
 fi
 
 # 出典 URL はスクリプトが出す。SKILL.md はこれをそのまま転記する（LLM に組み立てさせない）
