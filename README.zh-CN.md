@@ -17,6 +17,9 @@
 
 逐条对照中日法律法规,附原文引用总结差异。只需说出要比较的法律,从获取条文到撰写报告都由 Claude 完成。
 
+> [!WARNING]
+> **测试版(Beta)。** 命令、输出格式以及 `jcl-law` / `jcl-comparison` 规范可能随时变更,恕不另行通知。如遇问题,请在 [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues) 中反馈。
+
 <p align="center">
   <img src="assets/pipeline.zh-CN.svg" alt="流程:从官方数据库获取中日法律,统一格式,查找对应条文,整理差异,对照原文核验(如有错误或不足则修正后再核验),生成比较报告" width="100%">
 </p>
