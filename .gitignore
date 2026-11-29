@@ -18,3 +18,5 @@ CLAUDE.local.md
 claude_web_interface/
 # claude.ai 用のパッケージ(README の手順で作り、リリースに添付する)
 *.plugin
+# superpowers の設計メモ・実装計画(開発時だけ使う)
+docs/superpowers/

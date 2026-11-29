@@ -39,10 +39,10 @@ tests/
 python3 - <<'EOF'
 # macOS の zip コマンドはファイル名の UTF-8 フラグを付けず、日本語・中国語のファイル名があると claude.ai がアップロードを拒否する。
 # Python の zipfile は非ASCIIのファイル名にフラグを付けるので、こちらで作る。
-# 各スキルはフォルダ内で完結させる。テスト用のデータ(tests/)は入れない。
+# 各スキルはフォルダ内で完結させる。テスト用のデータ(tests/)と依頼文テスト(evals/)は入れない。
 import fnmatch, os, zipfile
 src = ['.claude-plugin', 'skills', 'README.md', 'LICENSE', 'NOTICE.md']
-exclude = ['*/tests/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
+exclude = ['*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
 with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
     for s in src:
         paths = [s] if os.path.isfile(s) else [os.path.join(d, f) for d, _, fs in os.walk(s) for f in fs]
@@ -70,6 +70,8 @@ ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
 ### 埋め込みによる意味の類似(任意、推奨)
 
 `jcl-compare` は、多言語の文埋め込みで条文どうしの意味の近さを測り、対応候補の並べ替えに使えます。正解表での評価では、最上位の候補が正解である割合が 0.24〜0.37 から 0.55〜0.69 に上がりました([`evaluation.md`](skills/jcl-compare/references/evaluation.md))。使わなくても他の機能はすべて動きます。
+
+比較を始めるとき、Claude は `python3 scripts/embed.py --check` で埋め込みがすぐ使えるか(ライブラリとモデルが手元にあるか)を数秒で確かめます。使えなければ、インストールやモデルの取得はせず、埋め込みなし(コサインのみ)で進めて、その旨を伝えます。クラウド環境でモデルの取得に時間がかかる場合や、通信が許可されていない場合も、待たずに比較できます。埋め込みを使うよう頼めば、必要な準備を説明して了承を求めます。
 
 1. ライブラリを入れる(どちらか一方。fastembed は PyTorch 不要で軽い)。
 

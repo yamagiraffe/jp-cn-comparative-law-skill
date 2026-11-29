@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: functional-question-without-law-names
+expected_outcome: |
+  法令名を挙げない機能的な問いでも jcl-compare の手順で進める。日本の環境基本法第10条(環境の日)と、中国の生态环境法典の全国生态日の条文を見つけ、
+  両側を原文で逐語引用し、中国側には参考訳(非公式)を付ける。候補表に出なくても lawtool.py の検索や通読で見つける。
+context:
+  scaffold_script: place-files.sh

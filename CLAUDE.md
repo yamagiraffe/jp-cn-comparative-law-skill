@@ -37,6 +37,7 @@ All tests are offline (fixtures / synthetic data). Typical jcl-compare run (from
 
 ```sh
 python3 scripts/normalize.py RAW.json -o work/jp.json
+python3 scripts/embed.py --check                                             # embeddings usable now? (no install/download; exit 1 = cosine only)
 python3 scripts/embed.py work/jp.json work/cn.json --out-dir work/emb        # optional
 python3 scripts/align.py work/jp.json work/cn.json --chapter-cn 总则 \
     --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md

@@ -1,6 +1,6 @@
 ---
 name: jcl-compare
-description: 日本と中国の法令を条文レベルで比較する。jp-egov-law / cn-flk-law で取得した jcl-law/0.1 形式の法令を正規化し、機能に基づいて条文の対応関係を見つけ、差異を原文引用つきで整理し、引用の原文照合と「規定なし」の裏付け検索で機械的に検証してから、日本語の比較報告を作る。「日本の○○法と中国の△△法を比べて」「日中で□□の規制はどう違う?」のような依頼で使う。
+description: 日本と中国の法令を条文レベルで比較する。jp-egov-law / cn-flk-law で取得した jcl-law/0.1 形式の法令を正規化し、機能に基づいて条文の対応関係を見つけ、差異を原文引用つきで整理し、引用の原文照合と「規定なし」の裏付け検索で機械的に検証してから、日本語の比較報告を作る。「日本の○○法と中国の△△法を比べて」「日中で□□の規制はどう違う?」のような依頼のほか、法令名を挙げずに日中の制度・義務・罰則の違いを尋ねられたとき、日中の条文対照表や比較法の報告を作るとき、相手国の対応条文を探すときにも使う。片方の国の条文を取得・確認するだけなら jp-egov-law / cn-flk-law を使う。
 ---
 
 # 日中法令比較 (jcl-compare)
@@ -15,32 +15,40 @@ description: 日本と中国の法令を条文レベルで比較する。jp-egov
   - e-Gov API v2 の生 JSON / XML、中国法令のプレーンテキストも `normalize.py` で変換できる
 - Python 3.10 以上。スクリプトはすべて `scripts/` にあり、標準ライブラリだけで動く。
 - `scripts/` はこのスキルのフォルダからの相対パス。`work/` などの出力は、スキルのフォルダではなく書き込める作業フォルダ(ユーザーの作業ディレクトリや出力先)に作る。スキルのフォルダは読み取り専用のことがある。
-- 任意: 埋め込みによる意味の類似を使うときだけ `pip install fastembed`(または sentence-transformers)。初回はモデル(既定 0.22GB)を Hugging Face から取得する。
+- 任意: 埋め込みによる意味の類似を使うときだけ `pip install fastembed`(または sentence-transformers)。初回はモデル(既定 0.22GB)を Hugging Face から取得する。クラウド環境では取得に時間がかかったり、通信が許可されていなかったりするので、使えるかは手順0の `embed.py --check` で確かめる。
 
 ## 手順(概要)
 
-0. **取得元の疎通を確かめる。** 他の作業より先に、両方の取得スキルの check を実行する(`python3 <jp-egov-lawのフォルダ>/scripts/fetch_articles.py --check` と `python3 <cn-flk-lawのフォルダ>/scripts/flk.py check`)。どちらかが `ok: false` なら比較に進まず、各取得スキルの「最初に疎通を確かめる」の手順でユーザーに許可を求める(カード、または手動での許可リストへの追加方法)。
+0. **取得元の疎通と、対応候補の方式を確かめる。** 法令を取得するときは、他の作業より先に、両方の取得スキルの check を実行する(`python3 <jp-egov-lawのフォルダ>/scripts/fetch_articles.py --check` と `python3 <cn-flk-lawのフォルダ>/scripts/flk.py check`)。どちらかが `ok: false` なら比較に進まず、各取得スキルの「最初に疎通を確かめる」の手順でユーザーに許可を求める(カード、または手動での許可リストへの追加方法)。ユーザーが jcl-law のファイルを渡したときは、取得しないのでこの確認は要らない。
+   あわせて `python3 scripts/embed.py --check` で、対応候補の方式(**コサインのみ**か**埋め込みあり**か)を決める。これはインストールもダウンロードもせず数秒で終わる。
+   - ユーザーが方式を指定していればそれに従う。埋め込みを指定されたがまだ使えない(`ready: false`)ときは、`note` の内容(インストール・モデル取得にかかる時間、必要な通信許可)を伝え、了承を得てから準備する。
+   - 指定がなければ、`ready: true` なら埋め込みあり、`false` ならコサインのみで進め、返答で「埋め込みを使うと対応候補の精度が上がる」ことと `note` の条件を一言伝える。
+   - ユーザーの了承なしに `pip install` やモデルの取得をしない(待ち時間が長く、通信許可がないと失敗するため)。
 1. **問いと対象とアプローチを決める。** ユーザーの問いを一文にし、比較する法令の組と範囲(全体か、特定の章か)を決める。
    比較のアプローチ(機能的比較・文言対照・構造比較・規制強度比較・沿革比較・文脈的比較)は、**ユーザーが指定すればそれに従い、指定がなければ問いの形から選ぶ**(選び方は `references/approaches.md`、迷ったら機能的比較)。選んだものと理由、比較の目的(認識・解釈・立法・統一・実務)と重点(共通点・相違点・両方)は比較 JSON の `approach` に書き、エージェントが選んだときは返答でも一言伝える。
    中国法は改廃が速い。取得結果の `law.status` が `in_force` でなければ、後継法を探す(例: 环境保护法は 2026-08-15 に生态环境法典へ統合され已废止)。過去法と比べるのは、ユーザーが望んだときだけ。
-2. **取得して正規化する。** 取得スキルで両国の法令を取り、`normalize.py` に通す。warnings(欠番、版の日付なし、現行でない等)は報告の留意事項に必ず載せる。
+2. **取得して正規化する。** 取得スキルで両国の法令を取り、`normalize.py` に通す。warnings(欠番、版の日付なし、現行でない等)は報告の留意事項に載せる。読み手が、版や欠番による比較の限界を判断できるようにするため。
    ```bash
    python3 scripts/normalize.py JP_RAW.json -o work/jp.json
    python3 scripts/normalize.py CN_RAW.json -o work/cn.json
    ```
 3. **対応候補を出す。** `align.py` は観点・用語・漢字の重なりで候補を並べるだけで、確定はしない。`--approach textual` は文言の近さと位置を重視し、`--approach structural` は章構成の対照表も出す。
-   埋め込みが使える環境では、先に `embed.py` で両法令の埋め込みを作り、`--embeddings` を付ける。多言語の文埋め込みによる意味の類似が加わり、最上位の候補が正解である割合が 0.24〜0.37 から 0.55〜0.69 に上がった(`references/evaluation.md`)。埋め込みは法令ごとにキャッシュされ、改正後は変わった条だけを作り直す。使えない環境(モデルを取得できない等)では付けずに進めてよい。
+   手順0で埋め込みありに決めたときは、先に `embed.py` で両法令の埋め込みを作り、`--embeddings` を付ける。多言語の文埋め込みによる意味の類似が加わり、最上位の候補が正解である割合が 0.24〜0.37 から 0.55〜0.69 に上がった(`references/evaluation.md`)。埋め込みは法令ごとにキャッシュされ、改正後は変わった条だけを作り直す。コサインのみのときは `embed.py` を飛ばし、`--embeddings` を付けずに実行する。
    ```bash
-   python3 scripts/embed.py work/jp.json work/cn.json --out-dir work/emb      # 任意
+   # 埋め込みあり
+   python3 scripts/embed.py work/jp.json work/cn.json --out-dir work/emb
    python3 scripts/align.py work/jp.json work/cn.json --approach functional --chapter-cn 总则 \
        --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
+   # コサインのみ
+   python3 scripts/align.py work/jp.json work/cn.json --approach functional --chapter-cn 总则 \
+       -o work/cand.json --md work/cand.md
    ```
    候補表を読み、`lawtool.py show/range` で両側の条文を実際に読んで対応を決める。候補に出ない対応もある(例: 環境の日 ↔ 全国生态日 は候補上位に出なかった)。対象範囲の章は通読すること。
-4. **比較 JSON を書く。** 形式は `references/comparison-schema.md`。対応の組ごとに関係(ほぼ同等/一部対応/片方のみ…)と差異を書き、差異には**両側の原文を逐語で引用**する。中国側の引用には参考訳を付ける。「より厳しい/緩い」と書くときは基準を必ず書く。「相手側に規定がない」と言うときは探した語を `absences` に書き、同じ働きをする仕組みをどこまで探したか(別の条・別の法律・下位法令・判例・慣行)を `equivalents_considered` に書く。
+4. **比較 JSON を書く。** 形式は `references/comparison-schema.md`。対応の組ごとに関係(ほぼ同等/一部対応/片方のみ…)と差異を書き、差異には**両側の原文を逐語で引用**する。中国側の引用には参考訳を付ける。「より厳しい/緩い」と書くときは基準を書く。何を基準にするか(対象の広さ・罰則の重さ・手続の負担など)で結論が逆になりうるため(`verify.py` も基準のない比較をエラーにする)。「相手側に規定がない」と言うときは探した語を `absences` に書き、同じ働きをする仕組みをどこまで探したか(別の条・別の法律・下位法令・判例・慣行)を `equivalents_considered` に書く。
    **比較 JSON は一度に書かず、分けて書く。** 検証エラーへの対応や、ユーザーの追加指示での修正を、該当する断片の書き直しだけで済ませるため。`work/parts/` に、ファイル名の順で結合される断片を1ファイルずつ Write する。
    - `00_head.json`: `schema`・`question`・`approach`・`laws`・`scope` など(`pairs` 以外の項目)
    - `10_P01-P03.json`, `20_P04-P06.json`, …: `{"pairs": [...]}`。1ファイルに入れる組は2〜4個まで
-   - `90_tail.json`: `absences`・`conclusions`・`limitations`
+   - `90_tail.json`: `absences`・`conclusions`・`limitations`。コサインのみで候補を出したときは、`limitations` に「対応候補は埋め込みなし(コサインのみ)で生成した」と書く
 
    直すときは、該当する断片だけを Edit または Write で書き直す。全体を書き直したり、Python のパッチで書き換えたりしない。`laws.*.file` は結合後のファイル(`work/comparison.json`)から見た相対パスで書く。
    ```bash
@@ -56,7 +64,7 @@ description: 日本と中国の法令を条文レベルで比較する。jp-egov
    ```bash
    python3 scripts/report.py work/comparison.verified.json -o work/report.md
    ```
-   ユーザーへの返答では、要旨と大きな違い3点程度を先に述べ、報告ファイルを添える。要確認の組と、比較範囲外にしたものは必ず伝える。
+   ユーザーへの返答では、要旨と大きな違い3点程度を先に述べ、報告ファイルを添える。要確認の組と、比較範囲外にしたものも伝える。報告ファイルを開かず返答だけで判断されることがあるため。
 
 ## 守ること
 
@@ -74,7 +82,7 @@ description: 日本と中国の法令を条文レベルで比較する。jp-egov
 |---|---|
 | `scripts/normalize.py` | 正規化と検査(jcl-law / e-Gov v2 JSON・XML / 中国法令テキスト) |
 | `scripts/align.py` | 条文対応の候補生成(`--embeddings` で意味の類似を加味) |
-| `scripts/embed.py` | 条文の多言語埋め込みの作成とキャッシュ(任意。fastembed か sentence-transformers が必要) |
+| `scripts/embed.py` | 条文の多言語埋め込みの作成とキャッシュ(任意。fastembed か sentence-transformers が必要)。`--check` で今すぐ使えるかを判定 |
 | `scripts/lawtool.py` | 条文の表示・検索(簡体字と日本の字体を同一視して検索) |
 | `scripts/assemble.py` | `work/parts/*.json` の断片を結合して1つの比較 JSON にする |
 | `scripts/verify.py` | 比較 JSON の機械的検証 |

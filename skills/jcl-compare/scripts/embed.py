@@ -22,6 +22,7 @@ Backends (the first one installed is used):
 The model is downloaded from Hugging Face on first use (network access needed).
 
 Usage:
+  embed.py --check [--model NAME]   # usable right now? JSON; exit 0 = ready, 1 = use cosine only
   embed.py LAW.json [LAW2.json ...] [--model NAME] [--out-dir DIR] [--max-chars 400]
            [--descriptions desc.json]
 Output: DIR/<law file stem>.<model slug>.emb.json (default DIR: next to each law)
@@ -88,6 +89,75 @@ class Encoder:
         return out
 
 
+def cache_roots() -> list[Path]:
+    import os
+    import tempfile
+    e = os.environ.get
+    hub = e("HF_HUB_CACHE") or os.path.join(e("HF_HOME") or os.path.expanduser("~/.cache/huggingface"), "hub")
+    return [Path(x) for x in (hub, e("SENTENCE_TRANSFORMERS_HOME"),
+                              e("FASTEMBED_CACHE_PATH") or os.path.join(tempfile.gettempdir(), "fastembed_cache")) if x]
+
+
+def model_cached(model: str, roots: list[Path]) -> bool:
+    """Weights for the model are on disk. Looks at files only: never imports a backend or touches the network.
+    ponytail: matches cache folder names by the model's last path segment (fastembed renames repos, e.g.
+    qdrant/...-onnx-Q); a false positive surfaces later as a loud embed.py error, not a silent download."""
+    name = model.split("/")[-1].lower()
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for d in root.iterdir():
+            if d.is_dir() and name in d.name.lower() and any(
+                    f.suffix in (".onnx", ".safetensors", ".bin") for f in d.rglob("*")):
+                return True
+    return False
+
+
+def reachable(url: str, seconds: float = 3.0) -> bool:
+    """One HEAD-ish request with a hard total deadline (urlopen's timeout does not cover DNS)."""
+    import threading
+    import urllib.request
+    ok = []
+
+    def go():
+        try:
+            urllib.request.urlopen(url, timeout=seconds)
+            ok.append(True)
+        except Exception:
+            pass
+    t = threading.Thread(target=go, daemon=True)
+    t.start()
+    t.join(seconds)
+    return bool(ok)
+
+
+def check(model: str) -> dict:
+    """Can embeddings be used right now? Never installs, downloads or loads a model; at most one 3 s probe."""
+    import importlib.util
+    import os
+    backend = next((b for m, b in (("sentence_transformers", "sentence-transformers"), ("fastembed", "fastembed"))
+                    if importlib.util.find_spec(m)), None)
+    endpoint = os.environ.get("HF_ENDPOINT") or "https://huggingface.co"
+    cached = hub = None
+    if backend:
+        cached = model_cached(model, cache_roots())
+        if not cached:
+            hub = reachable(endpoint)
+    ready = bool(cached)
+    if ready:
+        note = "埋め込みをすぐ使えます。"
+    elif not backend:
+        note = ("埋め込み用のパッケージがありません。コサインのみで進めます。使うには pip install fastembed "
+                "(PyPI への通信許可が必要)のあと、初回にモデル(既定 0.22GB)を Hugging Face から取得します(数分)。")
+    elif hub:
+        note = "モデルが手元にありません。初回取得(既定 0.22GB、数分)をすれば使えます。それまではコサインのみで進めます。"
+    else:
+        note = (f"モデルが手元になく、{endpoint} に接続できません。コサインのみで進めます。"
+                f"使うには {endpoint} への通信を許可してからモデルを取得します。")
+    return {"ready": ready, "recommend": "embedding" if ready else "cosine", "backend": backend, "model": model,
+            "model_cached": cached, "hub_reachable": hub, "hub_endpoint": endpoint, "note": note}
+
+
 def embed_law(law_path: Path, enc: Encoder, out_path: Path, max_chars: int, descriptions: dict) -> dict:
     law = load_law(law_path)
     old = {}
@@ -125,12 +195,22 @@ def embed_law(law_path: Path, enc: Encoder, out_path: Path, max_chars: int, desc
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("laws", nargs="+")
+    ap.add_argument("laws", nargs="*")
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--out-dir")
     ap.add_argument("--max-chars", type=int, default=400)
     ap.add_argument("--descriptions", help='JSON {"<article id>": "neutral functional description"}')
+    ap.add_argument("--check", action="store_true",
+                    help="埋め込みをすぐ使えるかだけを確かめる(インストールもダウンロードもしない)")
     args = ap.parse_args()
+    if args.check:
+        if args.laws:
+            ap.error("--check は法令ファイルと一緒に指定できません(確認だけを行い、埋め込みは作りません)")
+        out = check(args.model)
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+        sys.exit(0 if out["ready"] else 1)
+    if not args.laws:
+        ap.error("法令ファイルを指定してください(または --check)")
     desc = json.loads(Path(args.descriptions).read_text(encoding="utf-8")) if args.descriptions else {}
     enc = Encoder(args.model)
     for lp in map(Path, args.laws):
