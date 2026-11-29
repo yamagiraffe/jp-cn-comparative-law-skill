@@ -181,7 +181,7 @@ python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
 
 ## ライセンス
 
-このリポジトリ全体は [GNU General Public License v3.0](LICENSE) です。
+著作者: Kosei Yamada([@yamagiraffe](https://github.com/yamagiraffe))。このリポジトリ全体は [GNU General Public License v3.0](LICENSE) です。
 
 `skills/jp-egov-law/` は [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)をフォークしたもので、元の著作権表示とMITライセンス文を同ディレクトリの `LICENSE` に残しています(MITのコードはGPLv3のプロジェクトに含められます)。詳しくは [`NOTICE.md`](NOTICE.md) を参照してください。
 
