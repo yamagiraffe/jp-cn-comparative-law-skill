@@ -14,3 +14,5 @@ work/
 # .claude/skills/ は skills/ へのシンボリックリンク。開発中のスキルをこのリポジトリで試すため
 .claude/
 CLAUDE.local.md
+# 手順書づくりで撮った claude.ai のスクリーンショット(個人の情報が写っている)
+claude_web_interface/

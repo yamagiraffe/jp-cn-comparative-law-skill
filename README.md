@@ -23,6 +23,24 @@ tests/
   fixtures/env-law/cn/   テスト用の取得済みデータ(環境法・中国)
 ```
 
+## 使い方(Claude Web版・デスクトップ版)
+
+3つのスキルをまとめたプラグイン `jp-cn-comparative-law.plugin` を配布しています。
+
+1. claude.ai の左の一覧から「プラグイン」を開き、右上の「追加」→「プラグインをアップロード」で `jp-cn-comparative-law.plugin` を選んで「アップロード」を押す。
+2. 設定の「機能」でコード実行を有効にし、ネットワークの許可リスト(追加の許可ドメイン)に次を加える。
+   - `laws.e-gov.go.jp`(日本の法令)
+   - `flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn`(中国の法令)
+   - 埋め込みを使うときだけ: `huggingface.co`、`us.aws.cdn.hf.co`、`pypi.org`、`files.pythonhosted.org`
+3. 「日本の環境基本法と中国の生态环境法典の総則を比べて」のように頼む。
+
+パッケージの作り直し(リポジトリのルートで):
+
+```sh
+zip -r jp-cn-comparative-law.plugin .claude-plugin skills docs tests/fixtures/env-law README.md LICENSE NOTICE.md \
+    -x '*/tests/*' '*__pycache__*' '*.DS_Store' '*.emb.json'
+```
+
 ## 使い方(Claude Code)
 
 `skills/` 以下の各ディレクトリを `~/.claude/skills/`(またはプロジェクトの `.claude/skills/`)にコピーかシンボリックリンクすると、Claude Code からスキルとして使えます。

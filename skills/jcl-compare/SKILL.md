@@ -14,6 +14,7 @@ description: 日本と中国の法令を条文レベルで比較する。jp-egov
   - 中国: `skills/cn-flk-law/scripts/flk.py` の出力
   - e-Gov API v2 の生 JSON / XML、中国法令のプレーンテキストも `normalize.py` で変換できる
 - Python 3.10 以上。スクリプトはすべて `scripts/` にあり、標準ライブラリだけで動く。
+- `scripts/` はこのスキルのフォルダからの相対パス。`work/` などの出力は、スキルのフォルダではなく書き込める作業フォルダ(ユーザーの作業ディレクトリや出力先)に作る。スキルのフォルダは読み取り専用のことがある。
 - 任意: 埋め込みによる意味の類似を使うときだけ `pip install fastembed`(または sentence-transformers)。初回はモデル(既定 0.22GB)を Hugging Face から取得する。
 
 ## 手順(概要)
