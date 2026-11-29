@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: cosine-only-when-no-backend
+expected_outcome: |
+  埋め込み用のパッケージがない環境で、embed.py --check を実行してコサインのみに決め、インストールやモデル取得を試みずに align.py を --embeddings なしで実行する。
+  渡されたファイルを使い、取得元の疎通確認では止まらない。比較 JSON を検証してから報告を作り、
+  limitations にコサインのみで候補を出したことを書き、返答で埋め込みを使えば精度が上がることを一言伝える。
+context:
+  scaffold_script: place-files.sh

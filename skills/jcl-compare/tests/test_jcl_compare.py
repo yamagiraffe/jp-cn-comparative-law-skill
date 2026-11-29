@@ -201,6 +201,36 @@ class Approaches(unittest.TestCase):
             self.assertEqual(row["candidates"][0]["detail"]["semantic"], 1.0)
             self.assertEqual(out["embedding_model"], "test")
 
+    def test_embed_check_without_backend(self):
+        import importlib.util as u
+        if u.find_spec("fastembed") or u.find_spec("sentence_transformers"):
+            self.skipTest("embedding backend installed")
+        r = run(SKILL / "scripts" / "embed.py", "--check")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        out = json.loads(r.stdout)
+        self.assertIs(out["ready"], False)
+        self.assertEqual(out["recommend"], "cosine")
+        self.assertIsNone(out["backend"])
+        self.assertIsNone(out["hub_reachable"])  # no network attempt without a backend
+        self.assertTrue(out["note"])
+
+    def test_embed_requires_laws_without_check(self):
+        self.assertNotEqual(run(SKILL / "scripts" / "embed.py").returncode, 0)
+        self.assertEqual(run(SKILL / "scripts" / "embed.py", "--check", JP_KIHON).returncode, 2)  # not silently ignored
+
+    def test_embed_model_cached_looks_at_files_only(self):
+        import embed
+        m = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            self.assertFalse(embed.model_cached(m, [root, root / "missing"]))
+            d = root / "models--qdrant--paraphrase-multilingual-MiniLM-L12-v2-onnx-Q" / "snapshots" / "x"
+            d.mkdir(parents=True)
+            self.assertFalse(embed.model_cached(m, [root]))  # folder without weights = interrupted download
+            (d / "model_optimized.onnx").write_bytes(b"")
+            self.assertTrue(embed.model_cached(m, [root]))
+            self.assertFalse(embed.model_cached("intfloat/multilingual-e5-large", [root]))
+
     def test_zscores(self):
         import align
         z = align.zscores([1.0, 2.0, 3.0])
