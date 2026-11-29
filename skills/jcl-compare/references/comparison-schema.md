@@ -2,6 +2,8 @@
 
 エージェントが書き、`verify.py` が検証し、`report.py` が報告にする。実例は `examples/kihon_x_code/comparison.json`。
 
+エージェントは、この JSON を `work/parts/` に断片として分けて書き(`00_head.json`、組を2〜4個ずつ入れた `10_…json`、`90_tail.json`)、`scripts/assemble.py work/parts -o work/comparison.json` で結合する。断片は下の形の一部分を持つ JSON オブジェクトで、リストの項目は結合時につなげる。リスト以外の項目が断片どうしで食い違うとエラーになる。
+
 ```jsonc
 {
   "schema": "jcl-comparison/0.1",

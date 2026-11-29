@@ -115,6 +115,10 @@ def norm_title(t: str | None) -> str:
     return re.sub(r"[《》\s　]", "", re.sub(r"<[^>]*>", "", t or ""))
 
 
+STOP_MSG = ("STOP: 公式の取得元 flk.npc.gov.cn から取得できなかった。Web検索や他サイト・記憶で代替せず、"
+            "作業を止めてユーザーに警告すること(ネットワーク許可に flk.npc.gov.cn と "
+            "flkoss.obs-bj2.cucloud.cn が必要な可能性)。")
+
 def http(url: str, data: bytes | None = None, headers: dict | None = None,
          timeout: int = 40, retries: int = 3) -> bytes:
     h = {"User-Agent": UA, "Accept": "application/json, */*"}
@@ -448,6 +452,38 @@ def emit(obj, fmt: str, out: str | None):
 
 # ----------------------------------------------------------------- CLI
 
+CHECK_BBBS = "96630961659b4d87a65b7b1c595097fa"  # any version id works; only 2 bytes of its DOCX are read
+
+
+def _probe(url: str, n: int = 2, extra: dict | None = None) -> bytes:
+    """One quick request, no retries: a blocked network should fail fast."""
+    req = urllib.request.Request(url, headers={"User-Agent": UA, **(extra or {})})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return r.read(n) if n else r.read()
+
+
+def cmd_check(a):
+    hosts = {h: "untested" for h in sorted(ALLOWED_FILE_HOSTS)}
+    try:
+        d = json.loads(_probe(f"{BASE}/law-search/download/pc?format=docx&bbbs={CHECK_BBBS}", 0))
+        url = ((d.get("data") or {}).get("url")) or ""
+        if d.get("code") != 200 or urllib.parse.urlparse(url).hostname not in ALLOWED_FILE_HOSTS:
+            raise RuntimeError(f"unexpected API response: code={d.get('code')}")
+        hosts["flk.npc.gov.cn"] = "ok"
+        if _probe(url, 2, {"Range": "bytes=0-1"}) != b"PK":
+            raise RuntimeError("file host did not return a DOCX")
+        hosts["flkoss.obs-bj2.cucloud.cn"] = "ok"
+    except (RuntimeError, ValueError, urllib.error.URLError, ConnectionError, TimeoutError) as e:
+        bad = next(h for h, v in hosts.items() if v != "ok")
+        hosts[bad] = f"error: {e}"
+    ok = all(v == "ok" for v in hosts.values())
+    out = {"ok": ok, "source": "国家法律法规数据库 (flk.npc.gov.cn)", "hosts": hosts, "checked_at": now_iso()}
+    if not ok:
+        out["action"] = STOP_MSG
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 0 if ok else 1
+
+
 def cmd_search(a):
     res = search(a.query, scope=a.scope, exact=not a.fuzzy,
                  statuses=a.status.split(",") if a.status else None,
@@ -508,6 +544,9 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
 
+    c = sub.add_parser("check", help="check that the official source is reachable (run first)")
+    c.set_defaults(fn=cmd_check)
+
     s = sub.add_parser("search", help="search titles or full text")
     s.add_argument("query")
     s.add_argument("--scope", choices=["title", "text"], default="title")
@@ -542,7 +581,10 @@ def main(argv=None):
         p.error("give a law title or --bbbs")
     try:
         return a.fn(a)
-    except (RuntimeError, ValueError) as e:
+    except RuntimeError as e:
+        print(json.dumps({"status": "error", "error": str(e), "action": STOP_MSG}, ensure_ascii=False), file=sys.stderr)
+        return 1
+    except ValueError as e:
         print(json.dumps({"status": "error", "error": str(e)}, ensure_ascii=False), file=sys.stderr)
         return 1
 

@@ -35,6 +35,8 @@ API_BASE = "https://laws.e-gov.go.jp/api/2"
 WEB_BASE = "https://laws.e-gov.go.jp/law"
 SCHEMA = "jcl-law/0.1"
 USER_AGENT = "jp-egov-law/2.0 (+jcl-law)"
+STOP_MSG = ("STOP: 公式の取得元 e-Gov 法令API から取得できなかった。Web検索や他サイト・記憶で代替せず、"
+            "作業を止めてユーザーに警告すること(ネットワーク許可に laws.e-gov.go.jp が必要な可能性)。")
 
 LAW_TYPE_JA = {
     "Constitution": "憲法", "Act": "法律", "CabinetOrder": "政令",
@@ -578,7 +580,19 @@ def main(argv=None) -> int:
     ap.add_argument("--format", choices=["json", "md"], default="json")
     ap.add_argument("--out-dir", help="JSON を <out-dir>/<law_id>[_asof].json に保存し、パスを stderr に出す")
     ap.add_argument("--timeout", type=int, default=60)
+    ap.add_argument("--check", action="store_true", help="公式の取得元に届くかだけを確かめる（最初に実行する）")
     a = ap.parse_args(argv)
+
+    if a.check:
+        out = {"ok": True, "source": "e-Gov 法令API v2", "hosts": {"laws.e-gov.go.jp": "ok"},
+               "checked_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")}
+        try:
+            http_get_json("/laws", {"law_title": "環境基本法", "limit": 1}, timeout=15)
+        except ApiError as e:
+            out.update(ok=False, hosts={"laws.e-gov.go.jp": "error: %s" % e}, action=STOP_MSG)
+        json.dump(out, sys.stdout, ensure_ascii=False, indent=2)
+        print()
+        return 0 if out["ok"] else 1
 
     if not (a.law or a.from_file):
         ap.error("--law か --from-file が必要")
@@ -618,7 +632,9 @@ def main(argv=None) -> int:
         print()
         return 2
     except ApiError as e:
-        json.dump({"error": "api_error", "message": str(e)}, sys.stdout, ensure_ascii=False, indent=2)
+        json.dump({"error": "api_error", "message": str(e),
+                   "action": STOP_MSG},
+                  sys.stdout, ensure_ascii=False, indent=2)
         print()
         return 1
 

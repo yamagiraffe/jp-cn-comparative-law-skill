@@ -217,6 +217,32 @@ class Approaches(unittest.TestCase):
             self.assertEqual(c["structure_outline"]["CN"][0]["first"], "第一条")
 
 
+class Assemble(unittest.TestCase):
+    def test_parts_roundtrip(self):
+        ex = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+        head = {k: v for k, v in ex.items() if k not in ("pairs", "absences", "conclusions", "limitations")}
+        pairs = ex["pairs"]
+        parts = {"00_head.json": head,
+                 "10_a.json": {"pairs": pairs[:2]},
+                 "20_b.json": {"pairs": pairs[2:]},
+                 "90_tail.json": {k: ex[k] for k in ("absences", "conclusions", "limitations") if k in ex}}
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t) / "parts"
+            d.mkdir()
+            for n, v in parts.items():
+                (d / n).write_text(json.dumps(v, ensure_ascii=False), encoding="utf-8")
+            out = EXAMPLE.parent / "_assembled_test.json"
+            try:
+                r = run(SKILL / "scripts" / "assemble.py", d, "-o", out)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(json.loads(out.read_text(encoding="utf-8")), ex)
+                # duplicate pair_id is rejected
+                (d / "30_dup.json").write_text(json.dumps({"pairs": pairs[:1]}), encoding="utf-8")
+                self.assertNotEqual(run(SKILL / "scripts" / "assemble.py", d, "-o", out).returncode, 0)
+            finally:
+                out.unlink(missing_ok=True)
+
+
 class Evaluation(unittest.TestCase):
     def test_hungarian(self):
         from evaluate import hungarian

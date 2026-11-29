@@ -35,10 +35,11 @@ fi
 
 source "$SCRIPT_DIR/lib/urlencode.sh"
 source "$SCRIPT_DIR/lib/source-url.sh"
+source "$SCRIPT_DIR/lib/egov-curl.sh"
 
 ENCODED=$(urlencode "$KEYWORD")
 # 出典 URL を応答から生成するため、パイプせずいったん受け取る
-RESPONSE=$(curl -s --max-time "$MAX_TIME" --connect-timeout 10 "https://laws.e-gov.go.jp/api/2/keyword?keyword=${ENCODED}&limit=${LIMIT}")
+RESPONSE=$(egov_curl "$MAX_TIME" "https://laws.e-gov.go.jp/api/2/keyword?keyword=${ENCODED}&limit=${LIMIT}")
 printf '%s\n' "$RESPONSE"
 
 # 出典 URL はスクリプトが出す。SKILL.md はこれをそのまま転記する（LLM に組み立てさせない）
