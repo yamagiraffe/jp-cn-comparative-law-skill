@@ -16,3 +16,5 @@ work/
 CLAUDE.local.md
 # 手順書づくりで撮った claude.ai のスクリーンショット(個人の情報が写っている)
 claude_web_interface/
+# claude.ai 用のパッケージ(README の手順で作り、リリースに添付する)
+*.plugin
