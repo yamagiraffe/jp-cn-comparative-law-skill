@@ -129,7 +129,7 @@ Each report states the version, effective date, retrieval time and source URL of
 
 `jcl-compare` can measure how close two articles are in meaning with multilingual sentence embeddings and use it to rank alignment candidates. On the gold sets, top-1 accuracy rose from 0.24–0.37 to 0.55–0.69 ([`evaluation.md`](skills/jcl-compare/references/evaluation.md)). Everything else works without it.
 
-At the start of a comparison, Claude runs `python3 scripts/embed.py --check` to see within seconds whether embeddings are usable right now (library and model already present). If not, it installs and downloads nothing, proceeds cosine-only, and tells you. If you ask for embeddings, it explains what is needed and asks for your consent.
+At the start of a comparison, the agent runs `python3 scripts/embed.py --check` to see within seconds whether embeddings are usable right now (library and model already present). If not, it installs and downloads nothing, proceeds cosine-only, and tells you. If you ask for embeddings, it explains what is needed and asks for your consent.
 
 1. Install one library (fastembed is lighter and does not need PyTorch):
 
@@ -174,6 +174,9 @@ skills/
   jcl-compare/     SKILL.md, scripts/, references/ (schemas, workflow, methodology, evaluation), examples/, tests/
 tests/
   fixtures/env-law/{jp,cn}/   pre-fetched test data (environmental law)
+plugin.json                     Agent Plugins manifest (Codex, Cursor)
+gemini-extension.json           Gemini CLI extension manifest
+.claude-plugin/                 plugin.json (Claude), marketplace.json (Claude Code, Codex)
 ```
 
 ### About the test data
@@ -191,7 +194,7 @@ Run from the repository root:
 python3 - <<'EOF'
 # macOS zip does not set the UTF-8 filename flag, and claude.ai rejects uploads with Japanese/Chinese filenames.
 # Python's zipfile sets the flag for non-ASCII names, so build the package with it.
-# Each skill is self-contained. Test data (tests/) and prompt tests (evals/) are excluded.
+# Each skill is self-contained. Test data (tests/), prompt tests (evals/) and the marketplace manifest are excluded.
 import fnmatch, os, zipfile
 src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
 exclude = ['*/marketplace.json', '*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']

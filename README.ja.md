@@ -126,7 +126,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 `jcl-compare` は、多言語の文埋め込みで条文どうしの意味の近さを測り、対応候補の並べ替えに使えます。正解表での評価では、最上位の候補が正解である割合が 0.24〜0.37 から 0.55〜0.69 に上がりました([`evaluation.md`](skills/jcl-compare/references/evaluation.md))。使わなくても他の機能はすべて動きます。
 
-比較を始めるとき、Claude は `python3 scripts/embed.py --check` で埋め込みがすぐ使えるか(ライブラリとモデルが手元にあるか)を数秒で確かめます。使えなければ、インストールやモデルの取得はせず、埋め込みなし(コサインのみ)で進めて、その旨を伝えます。埋め込みを使うよう頼めば、必要な準備を説明して了承を求めます。
+比較を始めるとき、エージェントは `python3 scripts/embed.py --check` で埋め込みがすぐ使えるか(ライブラリとモデルが手元にあるか)を数秒で確かめます。使えなければ、インストールやモデルの取得はせず、埋め込みなし(コサインのみ)で進めて、その旨を伝えます。埋め込みを使うよう頼めば、必要な準備を説明して了承を求めます。
 
 1. ライブラリを入れる(どちらか一方。fastembed は PyTorch 不要で軽い)。
 
@@ -171,6 +171,9 @@ skills/
   jcl-compare/     SKILL.md, scripts/, references/(共通スキーマ・手順・方法論・評価), examples/, tests/
 tests/
   fixtures/env-law/{jp,cn}/   テスト用の取得済みデータ(環境法)
+plugin.json                     Agent Plugins のマニフェスト(Codex・Cursor)
+gemini-extension.json           Gemini CLI 拡張機能のマニフェスト
+.claude-plugin/                 plugin.json(Claude)、marketplace.json(Claude Code・Codex)
 ```
 
 ### テストデータについて
@@ -188,7 +191,7 @@ tests/
 python3 - <<'EOF'
 # macOS の zip コマンドはファイル名の UTF-8 フラグを付けず、日本語・中国語のファイル名があると claude.ai がアップロードを拒否する。
 # Python の zipfile は非ASCIIのファイル名にフラグを付けるので、こちらで作る。
-# 各スキルはフォルダ内で完結させる。テスト用のデータ(tests/)と依頼文テスト(evals/)は入れない。
+# 各スキルはフォルダ内で完結させる。テスト用のデータ(tests/)、依頼文テスト(evals/)、マーケットプレイスの定義は入れない。
 import fnmatch, os, zipfile
 src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
 exclude = ['*/marketplace.json', '*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']

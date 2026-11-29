@@ -129,7 +129,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 `jcl-compare` 可以用多语言句向量衡量条文之间的语义接近程度,用于对应候选的排序。在标准答案集上的评估中,首位候选的正确率从 0.24–0.37 提升到 0.55–0.69([`evaluation.md`](skills/jcl-compare/references/evaluation.md))。不使用也不影响其他功能。
 
-开始比较时,Claude 会运行 `python3 scripts/embed.py --check`,在几秒内确认 embedding 是否立即可用(库和模型是否已在本地)。如不可用,不会安装或下载任何东西,而是仅用余弦相似度继续,并告知用户。如果你要求使用 embedding,Claude 会说明所需准备并征求同意。
+开始比较时,智能体会运行 `python3 scripts/embed.py --check`,在几秒内确认 embedding 是否立即可用(库和模型是否已在本地)。如不可用,不会安装或下载任何东西,而是仅用余弦相似度继续,并告知用户。如果你要求使用 embedding,智能体会说明所需准备并征求同意。
 
 1. 安装其中一个库(fastembed 不需要 PyTorch,更轻量):
 
@@ -174,6 +174,9 @@ skills/
   jcl-compare/     SKILL.md, scripts/, references/(通用 schema、流程、方法论、评估), examples/, tests/
 tests/
   fixtures/env-law/{jp,cn}/   测试用的已获取数据(环境法)
+plugin.json                     Agent Plugins 清单(Codex、Cursor)
+gemini-extension.json           Gemini CLI 扩展清单
+.claude-plugin/                 plugin.json(Claude)、marketplace.json(Claude Code、Codex)
 ```
 
 ### 关于测试数据
@@ -191,7 +194,7 @@ tests/
 python3 - <<'EOF'
 # macOS 的 zip 命令不会为文件名设置 UTF-8 标志,含日文/中文文件名时 claude.ai 会拒绝上传。
 # Python 的 zipfile 会为非 ASCII 文件名设置该标志,因此用它来打包。
-# 每个技能在各自文件夹内自成一体。不包含测试数据(tests/)和提示词测试(evals/)。
+# 每个技能在各自文件夹内自成一体。不包含测试数据(tests/)、提示词测试(evals/)和 marketplace 清单。
 import fnmatch, os, zipfile
 src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
 exclude = ['*/marketplace.json', '*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
