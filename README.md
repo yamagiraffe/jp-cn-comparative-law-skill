@@ -176,7 +176,19 @@ python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
 
 All tests run offline. Embedding tests use synthetic vectors, so no model download or fastembed is needed.
 
+Prompt tests (`evals/`) run the skills end to end with Claude Code. They call the model, so they cost money and take about 15 minutes; the embedding cases assume fastembed and sentence-transformers are not installed.
+
+```sh
+claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit
+```
+
 </details>
+
+### Known limitations
+
+- Not yet confirmed: whether `embed.py --check` correctly detects a cached model when fastembed is installed, and whether the progress updates during a comparison appear on claude.ai.
+- The flk.npc.gov.cn API is undocumented and may change without notice. If fetching Chinese law fails, check the cn-flk-law skill first.
+- Tested mainly on environmental law (Basic Environment Act × Ecological Environment Code). Other fields have had little testing.
 
 ### About the test case
 
