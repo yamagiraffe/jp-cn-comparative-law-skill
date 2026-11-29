@@ -146,7 +146,7 @@ python3 - <<'EOF'
 # Python の zipfile は非ASCIIのファイル名にフラグを付けるので、こちらで作る。
 # 各スキルはフォルダ内で完結させる。テスト用のデータ(tests/)と依頼文テスト(evals/)は入れない。
 import fnmatch, os, zipfile
-src = ['.claude-plugin', 'skills', 'README.md', 'LICENSE', 'NOTICE.md']
+src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
 exclude = ['*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
 with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
     for s in src:

@@ -149,7 +149,7 @@ python3 - <<'EOF'
 # Python 的 zipfile 会为非 ASCII 文件名设置该标志,因此用它来打包。
 # 每个技能在各自文件夹内自成一体。不包含测试数据(tests/)和提示词测试(evals/)。
 import fnmatch, os, zipfile
-src = ['.claude-plugin', 'skills', 'README.md', 'LICENSE', 'NOTICE.md']
+src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
 exclude = ['*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
 with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
     for s in src:

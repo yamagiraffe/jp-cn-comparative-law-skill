@@ -149,7 +149,7 @@ python3 - <<'EOF'
 # Python's zipfile sets the flag for non-ASCII names, so build the package with it.
 # Each skill is self-contained. Test data (tests/) and prompt tests (evals/) are excluded.
 import fnmatch, os, zipfile
-src = ['.claude-plugin', 'skills', 'README.md', 'LICENSE', 'NOTICE.md']
+src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
 exclude = ['*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
 with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
     for s in src:
