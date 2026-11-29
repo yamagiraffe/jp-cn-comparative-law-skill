@@ -143,6 +143,36 @@ class Approaches(unittest.TestCase):
         self.assertIn("V10 P13", r.stderr)
         self.assertNotIn("V10 P08", r.stderr)  # P08 has both sides across its differences
 
+    def test_absence_needs_equivalents(self):
+        comp = self._base()
+        comp["absences"][0].pop("equivalents_considered")
+        comp["pairs"][2].pop("equivalents_considered")  # P03, cn_only
+        r = self._verify(comp)
+        self.assertEqual(r.returncode, 1)  # functional approach: error
+        self.assertIn("V11 absences[0]", r.stderr)
+        self.assertIn("V11 P03", r.stderr)
+        comp["approach"]["primary"] = "stringency"  # other approaches: warning only
+        r = self._verify(comp)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("[warn] V11", r.stderr)
+
+    def test_false_friend_warning(self):
+        comp = self._base()
+        p = next(x for x in comp["pairs"] if x["pair_id"] == "P07")  # 地方政府の責務
+        p["relation"] = "equivalent"
+        r = self._verify(comp)
+        self.assertIn("V12 P07", r.stderr)
+        self.assertIn("地方公共団体", r.stderr)
+
+    def test_purpose_and_emphasis(self):
+        comp = self._base()
+        comp["approach"].pop("purpose")
+        comp["approach"]["emphasis"] = "どちらでも"
+        r = self._verify(comp)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("purpose", r.stderr)
+        self.assertIn("emphasis", r.stderr)
+
     def test_structural_align_outline(self):
         with tempfile.TemporaryDirectory() as t:
             r = run(SKILL / "scripts" / "align.py", JP_KIHON, CN_CODE, "--approach", "structural",

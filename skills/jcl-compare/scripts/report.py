@@ -15,7 +15,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jcl_common import article_index, load_json, load_law  # noqa: E402
 
-APPROACHES = {a["id"]: a for a in load_json(Path(__file__).resolve().parent.parent / "references" / "approaches.json")["approaches"]}
+APPROACH_DEF = load_json(Path(__file__).resolve().parent.parent / "references" / "approaches.json")
+APPROACHES = {a["id"]: a for a in APPROACH_DEF["approaches"]}
+AXES = APPROACH_DEF.get("axes") or {}
 
 REL_JA = {"equivalent": "ほぼ同等", "partial": "一部対応", "broader_jp": "日本の方が広い",
           "broader_cn": "中国の方が広い", "jp_only": "日本のみ", "cn_only": "中国のみ",
@@ -84,6 +86,11 @@ def main():
             L.append("補助: " + "、".join(APPROACHES.get(x, {}).get("ja", x) for x in ap["secondary"]) + "  ")
         if ap.get("user_request"):
             L.append(f"ご指定の内容: 「{ap['user_request']}」  ")
+        if ap.get("purpose") or ap.get("emphasis"):
+            L.append(f"比較の目的: {ap.get('purpose') or '未記入'}。重点: {ap.get('emphasis') or '両方'}  ")
+        ax = A.get("axes") or {}
+        if ax:
+            L.append("位置づけ: " + "、".join((AXES.get(k) or {}).get("values", {}).get(v, v) for k, v in ax.items()) + "  ")
         L.append(f"選んだ理由: {ap.get('reason', '')}  ")
         L.append(f"対応の単位: {A.get('unit', '—')}。このアプローチの限界: {A.get('limits', '—')}")
         if ap.get("chosen_by") == "agent":
@@ -111,6 +118,8 @@ def main():
               f"関係: {REL_JA.get(p.get('relation'), p.get('relation'))} (対応の確信度 {p.get('alignment_confidence', '—')})", ""]
         if p.get("summary_ja"):
             L += [p["summary_ja"], ""]
+        if p.get("equivalents_considered"):
+            L += [f"代わりの仕組みの探索: {p['equivalents_considered']}", ""]
         for d in p.get("differences") or []:
             head = f"**[{d.get('type')}]** {d.get('summary_ja', '')}"
             if d.get("direction"):
@@ -129,7 +138,8 @@ def main():
             side = "中国" if ab["side"] == "CN" else "日本"
             ok = "検索で裏付け済" if ab.get("verified") else "⚠検索語がヒットしており未確定"
             L.append(f"- **{side}側に見当たらない:** {ab.get('claim')}(探した語: {'、'.join(ab.get('search_terms') or [])}。{ok})"
-                     + (f" 補足: {ab['note']}" if ab.get("note") else ""))
+                     + (f" 補足: {ab['note']}" if ab.get("note") else "")
+                     + (f" 代わりの仕組みの探索: {ab['equivalents_considered']}" if ab.get("equivalents_considered") else ""))
         L.append("")
 
     if comp.get("context_sources"):
@@ -159,6 +169,7 @@ def main():
     L += ["- 中国法の日本語訳はすべて参考訳(非公式)です。解釈は原文によってください。",
           "- 日本の法令データは e-Gov法令検索による参考提供で、法的な正本は官報です。中国の法令データは国家法律法规数据库によります。",
           "- 対応関係は条文の機能に基づく判断で、条番号や訳語の一致だけによるものではありません。下位法令・通達・判例・運用は比較範囲外です(明記した場合を除く)。",
+          "- 「片方にしかない」「規定が見当たらない」は、比較した条文の中に見当たらないという意味です。同じ働きをする仕組みが、他の法令、下位法令、判例、契約慣行や運用にある可能性があります。",
           "- 本報告は法令の文言比較であり、法的助言ではありません。"]
     text = "\n".join(L) + "\n"
     if args.output == "-":
