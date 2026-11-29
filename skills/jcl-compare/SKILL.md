@@ -13,7 +13,8 @@ description: 日本と中国の法令を条文レベルで比較する。jp-egov
   - 日本: `skills/jp-egov-law/scripts/fetch_articles.py` の出力
   - 中国: `skills/cn-flk-law/scripts/flk.py` の出力
   - e-Gov API v2 の生 JSON / XML、中国法令のプレーンテキストも `normalize.py` で変換できる
-- Python 3.10 以上、標準ライブラリのみ。スクリプトはすべて `scripts/` にある。
+- Python 3.10 以上。スクリプトはすべて `scripts/` にあり、標準ライブラリだけで動く。
+- 任意: 埋め込みによる意味の類似を使うときだけ `pip install fastembed`(または sentence-transformers)。初回はモデル(既定 0.22GB)を Hugging Face から取得する。
 
 ## 手順(概要)
 
@@ -26,8 +27,11 @@ description: 日本と中国の法令を条文レベルで比較する。jp-egov
    python3 scripts/normalize.py CN_RAW.json -o work/cn.json
    ```
 3. **対応候補を出す。** `align.py` は観点・用語・漢字の重なりで候補を並べるだけで、確定はしない。`--approach textual` は文言の近さと位置を重視し、`--approach structural` は章構成の対照表も出す。
+   埋め込みが使える環境では、先に `embed.py` で両法令の埋め込みを作り、`--embeddings` を付ける。多言語の文埋め込みによる意味の類似が加わり、最上位の候補が正解である割合が 0.24〜0.37 から 0.55〜0.69 に上がった(`references/evaluation.md`)。埋め込みは法令ごとにキャッシュされ、改正後は変わった条だけを作り直す。使えない環境(モデルを取得できない等)では付けずに進めてよい。
    ```bash
-   python3 scripts/align.py work/jp.json work/cn.json --approach functional --chapter-cn 总则 -o work/cand.json --md work/cand.md
+   python3 scripts/embed.py work/jp.json work/cn.json --out-dir work/emb      # 任意
+   python3 scripts/align.py work/jp.json work/cn.json --approach functional --chapter-cn 总则 \
+       --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
    ```
    候補表を読み、`lawtool.py show/range` で両側の条文を実際に読んで対応を決める。候補に出ない対応もある(例: 環境の日 ↔ 全国生态日 は候補上位に出なかった)。対象範囲の章は通読すること。
 4. **比較 JSON を書く。** 形式は `references/comparison-schema.md`。対応の組ごとに関係(ほぼ同等/一部対応/片方のみ…)と差異を書き、差異には**両側の原文を逐語で引用**する。中国側の引用には参考訳を付ける。「より厳しい/緩い」と書くときは基準を必ず書く。「相手側に規定がない」と言うときは探した語を `absences` に書き、同じ働きをする仕組みをどこまで探したか(別の条・別の法律・下位法令・判例・慣行)を `equivalents_considered` に書く。
@@ -56,7 +60,8 @@ description: 日本と中国の法令を条文レベルで比較する。jp-egov
 | パス | 内容 |
 |---|---|
 | `scripts/normalize.py` | 正規化と検査(jcl-law / e-Gov v2 JSON・XML / 中国法令テキスト) |
-| `scripts/align.py` | 条文対応の候補生成 |
+| `scripts/align.py` | 条文対応の候補生成(`--embeddings` で意味の類似を加味) |
+| `scripts/embed.py` | 条文の多言語埋め込みの作成とキャッシュ(任意。fastembed か sentence-transformers が必要) |
 | `scripts/lawtool.py` | 条文の表示・検索(簡体字と日本の字体を同一視して検索) |
 | `scripts/verify.py` | 比較 JSON の機械的検証 |
 | `scripts/report.py` | 日本語 Markdown 報告の生成 |

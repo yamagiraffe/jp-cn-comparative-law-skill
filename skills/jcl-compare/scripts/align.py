@@ -12,10 +12,18 @@ Score = 0.35 * function-dimension similarity (references/dimensions.json, IDF-we
 (weights above are for --approach functional. textual weights the kanji
 similarity and position more; structural adds a chapter-by-chapter outline.)
 
+With --embeddings (vectors from embed.py), candidates are ranked by
+      (1 - s) * z(score above) + s * z(semantic cosine),   s = --semantic-weight (default 0.7)
+where z() standardizes each article's scores over its candidates. The semantic
+cosine compares the articles in a multilingual embedding space, so it does not
+rely on shared kanji or on the term dictionaries (references/evaluation.md).
+"No clear counterpart" is still judged on the score above (--threshold).
+
 Usage:
   align.py JP.json CN.json [-o candidates.json] [--md candidates.md] [--top 3]
            [--approach functional|textual|structural]
            [--chapter-jp 総則] [--chapter-cn 总则]   # restrict to chapters/parts
+           [--embeddings JP.emb.json CN.emb.json] [--semantic-weight 0.7]
 """
 from __future__ import annotations
 
@@ -124,6 +132,42 @@ def score(j, c):
     return round(wd * d + wk * k + wb * b + wp * p, 4), d, k, b
 
 
+def load_embeddings(path, law, ids):
+    """id -> unit vector from an embed.py cache; warns when the cache is stale or incomplete."""
+    e = load_json(path)
+    if e.get("schema") != "jcl-embeddings/0.1":
+        sys.exit(f"{path}: jcl-embeddings/0.1 ではありません(embed.py で作る)")
+    if (e.get("law") or {}).get("jurisdiction") not in (None, law.get("jurisdiction")):
+        sys.exit(f"{path}: 法域が {law.get('jurisdiction')} ではありません")
+    cs = (e.get("law") or {}).get("content_sha256")
+    if cs and law.get("content_sha256") and cs != law.get("content_sha256"):
+        print(f"[warn] {path}: 法令データが埋め込み作成後に変わっています。embed.py を再実行してください", file=sys.stderr)
+    vec = {i: x["v"] for i, x in (e.get("vectors") or {}).items()}
+    desc = {i: x["v"] for i, x in (e.get("desc_vectors") or {}).items()}
+    missing = [i for i in ids if i not in vec]
+    if missing:
+        print(f"[warn] {path}: 埋め込みのない条が {len(missing)} 件(意味の類似は 0 として扱う)", file=sys.stderr)
+    return {"model": e.get("model"), "vec": vec, "desc": desc}
+
+
+def semantic(ej, ec, jid, cid):
+    a, b = ej["vec"].get(jid), ec["vec"].get(cid)
+    if a is None or b is None:
+        return 0.0
+    s = sum(x * y for x, y in zip(a, b))
+    da, db = ej["desc"].get(jid), ec["desc"].get(cid)
+    if da is not None and db is not None:  # experimental: neutral functional descriptions on both sides
+        s = (s + sum(x * y for x, y in zip(da, db))) / 2
+    return s
+
+
+def zscores(xs):
+    n = len(xs)
+    m = sum(xs) / n
+    sd = math.sqrt(sum((x - m) ** 2 for x in xs) / n) or 1.0
+    return [(x - m) / sd for x in xs]
+
+
 def outline(profiles):
     """Group profiled articles by their path (chapter/section) for structural comparison."""
     groups = []
@@ -151,6 +195,8 @@ def main():
     ap.add_argument("--chapter-jp")
     ap.add_argument("--chapter-cn")
     ap.add_argument("--approach", default="functional", choices=sorted(WEIGHTS))
+    ap.add_argument("--embeddings", nargs=2, metavar=("JP_EMB", "CN_EMB"), help="embed.py の出力(日本、中国の順)")
+    ap.add_argument("--semantic-weight", type=float, default=0.7)
     args = ap.parse_args()
     global W
     W = WEIGHTS[args.approach]
@@ -165,12 +211,28 @@ def main():
         sys.exit("比較対象の条文が 0 件です(--chapter 指定を確認)")
     vectorize(J, C)
     matrix = {(j["id"], c["id"]): score(j, c) for j in J for c in C}
+    sem, model = {}, None
+    if args.embeddings:
+        ej = load_embeddings(args.embeddings[0], jp, [x["id"] for x in J])
+        ec = load_embeddings(args.embeddings[1], cn, [x["id"] for x in C])
+        if ej["model"] != ec["model"]:
+            sys.exit(f"日本と中国で埋め込みモデルが違います: {ej['model']} / {ec['model']}")
+        model = ej["model"]
+        sem = {(j["id"], c["id"]): semantic(ej, ec, j["id"], c["id"]) for j in J for c in C}
+    s_w = args.semantic_weight
 
     def top_for(side, others, key):
         res = []
         for x in side:
-            ranked = sorted(others, key=lambda o: -matrix[key(x, o)][0])[: args.top]
-            res.append((x, [(o, matrix[key(x, o)]) for o in ranked]))
+            base = [matrix[key(x, o)][0] for o in others]
+            if sem:
+                sv = [sem[key(x, o)] for o in others]
+                rank = [(1 - s_w) * a + s_w * b for a, b in zip(zscores(base), zscores(sv))]
+            else:
+                rank = base
+            order = sorted(range(len(others)), key=lambda i: -rank[i])[: args.top]
+            res.append((x, [(others[i], matrix[key(x, others[i])], round(rank[i], 4),
+                             sem.get(key(x, others[i]))) for i in order]))
         return res
 
     jp_top = top_for(J, C, lambda x, o: (x["id"], o["id"]))
@@ -178,20 +240,27 @@ def main():
     best_cn = {x["id"]: (cands[0][0]["id"] if cands else None) for x, cands in jp_top}
     best_jp = {x["id"]: (cands[0][0]["id"] if cands else None) for x, cands in cn_top}
 
-    def cand(o, s, x=None):
+    def cand(o, s, x=None, rank=None, sm=None):
         sc, d, k, b = s
         shared_d = sorted(o["dims"] & x["dims"]) if x else []
         shared_c = sorted(o["concepts"] & x["concepts"]) if x else []
-        return {"id": o["id"], "label": o["label"], "score": sc,
-                "detail": {"dimension": round(d, 3), "concept": round(k, 3), "lexical": round(b, 3)},
-                "shared_dimensions": shared_d, "shared_concepts": shared_c, "excerpt": o["excerpt"]}
+        detail = {"dimension": round(d, 3), "concept": round(k, 3), "lexical": round(b, 3)}
+        if sm is not None:
+            detail["semantic"] = round(sm, 3)
+        r = {"id": o["id"], "label": o["label"], "score": sc, "detail": detail,
+             "shared_dimensions": shared_d, "shared_concepts": shared_c, "excerpt": o["excerpt"]}
+        if sem:
+            r["rank_score"] = rank
+        return r
 
     out = {
         "schema": "jcl-alignment-candidates/0.1",
         "jp": {"file": args.jp, "title": jp["law"]["title"], "articles": len(J)},
         "cn": {"file": args.cn, "title": cn["law"]["title"], "articles": len(C)},
         "approach": args.approach,
-        "method": "dimension {} + concept {} + lexical(TF-IDF) {} + position {}。候補であり確定ではない".format(*W),
+        "method": "dimension {} + concept {} + lexical(TF-IDF) {} + position {}。候補であり確定ではない".format(*W)
+                  + (f"。並べ替えは (1-{s_w})×z(score) + {s_w}×z(意味の類似 semantic、{model})" if sem else ""),
+        "embedding_model": model,
         "mutual_best": [], "jp_to_cn": [], "cn_to_jp": [], "dimension_coverage": [],
     }
     for x, cands in jp_top:
@@ -199,7 +268,7 @@ def main():
         out["jp_to_cn"].append({"id": x["id"], "label": x["label"], "caption": x["caption"], "chapter": x["chapter"],
                                 "dimensions": sorted(x["dims"]), "excerpt": x["excerpt"],
                                 "no_clear_counterpart": top < args.threshold,
-                                "candidates": [cand(o, s, x) for o, s in cands]})
+                                "candidates": [cand(o, s, x, r, m) for o, s, r, m in cands]})
         b = best_cn[x["id"]]
         if b and best_jp.get(b) == x["id"] and top >= args.threshold:
             out["mutual_best"].append({"jp": x["id"], "jp_label": x["label"], "cn": b,
@@ -209,7 +278,7 @@ def main():
         out["cn_to_jp"].append({"id": x["id"], "label": x["label"], "chapter": x["chapter"],
                                 "dimensions": sorted(x["dims"]), "excerpt": x["excerpt"],
                                 "no_clear_counterpart": top < args.threshold,
-                                "candidates": [cand(o, s, x) for o, s in cands]})
+                                "candidates": [cand(o, s, x, r, m) for o, s, r, m in cands]})
     for d in dims:
         ja = [x["label"] for x in J if d["id"] in x["dims"]]
         zh = [x["label"] for x in C if d["id"] in x["dims"]]
@@ -220,9 +289,14 @@ def main():
         out["structure_outline"] = {"JP": outline(J), "CN": outline(C)}
     dump_json(out, args.output)
 
+    def cfmt(c):
+        sm = c["detail"].get("semantic")
+        return f"{c['label']}({c['score']:.2f}" + (f", 意味 {sm:.2f})" if sm is not None else ")")
+
     if args.md:
         L = [f"# 対応候補: {jp['law']['title']} × {cn['law']['title']}(アプローチ: {args.approach})", "",
-             "スコアは候補の並べ替え用。必ず両条文を読んで確定すること。", "",
+             "スコアは候補の並べ替え用。必ず両条文を読んで確定すること。"
+             + (f"並びは埋め込み({model})による意味の類似を加味している。" if sem else ""), "",
              "## 相互に最上位の組(強い候補)", "", "| 日本 | 中国 | スコア |", "|---|---|---|"]
         L += [f"| {m['jp_label']} | {m['cn_label']} | {m['score']:.2f} |" for m in out["mutual_best"]]
         L += ["", "## 観点別の条文分布", "", "| 観点 | 日本 | 中国 |", "|---|---|---|"]
@@ -240,11 +314,11 @@ def main():
         for r in out["jp_to_cn"]:
             mark = " (明確な対応なし?)" if r["no_clear_counterpart"] else ""
             L.append(f"- **{r['label']}** {r['caption'] or ''}{mark}: " +
-                     "; ".join(f"{c['label']}({c['score']:.2f})" for c in r["candidates"]))
+                     "; ".join(cfmt(c) for c in r["candidates"]))
         L += ["", "## 中国の各条 → 日本の候補", ""]
         for r in out["cn_to_jp"]:
             mark = " (明確な対応なし?)" if r["no_clear_counterpart"] else ""
-            L.append(f"- **{r['label']}**{mark}: " + "; ".join(f"{c['label']}({c['score']:.2f})" for c in r["candidates"]))
+            L.append(f"- **{r['label']}**{mark}: " + "; ".join(cfmt(c) for c in r["candidates"]))
         Path(args.md).write_text("\n".join(L) + "\n", encoding="utf-8")
     print(f"[info] JP {len(J)} 条 × CN {len(C)} 条, mutual-best {len(out['mutual_best'])} 組", file=sys.stderr)
 
