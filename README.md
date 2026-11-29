@@ -17,6 +17,9 @@ AI agent skills that fetch current Japanese and Chinese statutes from the offici
 
 Compares Japanese and Chinese statutes article by article and reports the differences with verbatim quotes. Name the laws you want to compare, and Claude handles everything from fetching the text to writing the report.
 
+> [!WARNING]
+> **Beta.** Commands, output formats and the `jcl-law` / `jcl-comparison` schemas may change without notice. Please report problems in [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues).
+
 <p align="center">
   <img src="assets/pipeline.en.svg" alt="Flow: fetch the current official text of Japanese and Chinese law, put both in the same format, match articles, note the differences, check them against the source (fixing and re-checking as needed), and write the report" width="100%">
 </p>
@@ -149,7 +152,7 @@ python3 - <<'EOF'
 # Python's zipfile sets the flag for non-ASCII names, so build the package with it.
 # Each skill is self-contained. Test data (tests/) and prompt tests (evals/) are excluded.
 import fnmatch, os, zipfile
-src = ['.claude-plugin', 'skills', 'README.md', 'LICENSE', 'NOTICE.md']
+src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
 exclude = ['*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
 with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
     for s in src:

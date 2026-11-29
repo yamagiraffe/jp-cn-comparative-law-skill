@@ -17,6 +17,9 @@
 
 日中の法令を条文ごとに突き合わせ、違いを原文の引用つきでまとめるスキルです。比べたい法令を伝えるだけで、条文の取得から報告まで Claude が進めます。
 
+> [!WARNING]
+> **ベータ版です。** コマンド、出力形式、`jcl-law` / `jcl-comparison` の仕様は予告なく変わることがあります。不具合は [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues) で知らせてください。
+
 <p align="center">
   <img src="assets/pipeline.ja.svg" alt="処理の流れ: 日本と中国の法令を公式データベースから取得し、形式をそろえ、対応する条文を探し、違いを整理し、原文と照合して(誤りや改善点があれば直して再照合)、比較報告にまとめる" width="100%">
 </p>
@@ -146,7 +149,7 @@ python3 - <<'EOF'
 # Python の zipfile は非ASCIIのファイル名にフラグを付けるので、こちらで作る。
 # 各スキルはフォルダ内で完結させる。テスト用のデータ(tests/)と依頼文テスト(evals/)は入れない。
 import fnmatch, os, zipfile
-src = ['.claude-plugin', 'skills', 'README.md', 'LICENSE', 'NOTICE.md']
+src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
 exclude = ['*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
 with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
     for s in src:
