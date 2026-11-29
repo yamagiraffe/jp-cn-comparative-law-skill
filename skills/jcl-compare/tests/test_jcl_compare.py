@@ -104,5 +104,84 @@ class RealData(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)  # report refuses unverified comparisons
 
 
+@unittest.skipUnless(JP_KIHON.exists() and CN_CODE.exists(), "fixtures missing")
+class Approaches(unittest.TestCase):
+    def _verify(self, comp):
+        with tempfile.TemporaryDirectory() as t:
+            src = Path(t) / "c.json"
+            src.write_text(json.dumps(comp, ensure_ascii=False), encoding="utf-8")
+            return run(SKILL / "scripts" / "verify.py", src)
+
+    def _base(self):
+        comp = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+        for s in ("JP", "CN"):
+            comp["laws"][s]["file"] = str((EXAMPLE.parent / comp["laws"][s]["file"]).resolve())
+        return comp
+
+    def test_missing_approach_is_error(self):
+        comp = self._base()
+        comp.pop("approach")
+        r = self._verify(comp)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("V10", r.stderr)
+
+    def test_structural_requires_outline(self):
+        comp = self._base()
+        comp["approach"] = {"primary": "structural", "chosen_by": "user", "user_request": "構造を比べて",
+                            "reason": "ユーザーの指定"}
+        r = self._verify(comp)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("structure.JP", r.stderr)
+        comp["structure"] = {"JP": "単行の基本法(3章46条)", "CN": "法典(総則編ほか)"}
+        self.assertEqual(self._verify(comp).returncode, 0)
+
+    def test_textual_requires_both_sides(self):
+        comp = self._base()
+        comp["approach"] = {"primary": "textual", "chosen_by": "agent", "reason": "文言の違いを問う質問"}
+        r = self._verify(comp)  # P13 cites only the CN article although both sides are paired
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("V10 P13", r.stderr)
+        self.assertNotIn("V10 P08", r.stderr)  # P08 has both sides across its differences
+
+    def test_absence_needs_equivalents(self):
+        comp = self._base()
+        comp["absences"][0].pop("equivalents_considered")
+        comp["pairs"][2].pop("equivalents_considered")  # P03, cn_only
+        r = self._verify(comp)
+        self.assertEqual(r.returncode, 1)  # functional approach: error
+        self.assertIn("V11 absences[0]", r.stderr)
+        self.assertIn("V11 P03", r.stderr)
+        comp["approach"]["primary"] = "stringency"  # other approaches: warning only
+        r = self._verify(comp)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("[warn] V11", r.stderr)
+
+    def test_false_friend_warning(self):
+        comp = self._base()
+        p = next(x for x in comp["pairs"] if x["pair_id"] == "P07")  # 地方政府の責務
+        p["relation"] = "equivalent"
+        r = self._verify(comp)
+        self.assertIn("V12 P07", r.stderr)
+        self.assertIn("地方公共団体", r.stderr)
+
+    def test_purpose_and_emphasis(self):
+        comp = self._base()
+        comp["approach"].pop("purpose")
+        comp["approach"]["emphasis"] = "どちらでも"
+        r = self._verify(comp)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("purpose", r.stderr)
+        self.assertIn("emphasis", r.stderr)
+
+    def test_structural_align_outline(self):
+        with tempfile.TemporaryDirectory() as t:
+            r = run(SKILL / "scripts" / "align.py", JP_KIHON, CN_CODE, "--approach", "structural",
+                    "-o", Path(t) / "c.json")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            c = json.loads((Path(t) / "c.json").read_text(encoding="utf-8"))
+            self.assertIn("structure_outline", c)
+            self.assertEqual(c["structure_outline"]["CN"][0]["first"], "第一条")
+
+
 if __name__ == "__main__":
     unittest.main()

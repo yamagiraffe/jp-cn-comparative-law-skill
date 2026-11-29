@@ -6,7 +6,18 @@
 {
   "schema": "jcl-comparison/0.1",
   "question": "比較の問い(一文)",
-  "historical": false,              // 現行でない版を意図して比べるときだけ true
+  "approach": {                     // 必須。references/approaches.md
+    "primary": "functional | textual | structural | stringency | historical | contextual",
+    "secondary": [],                // 補助的に使うアプローチ(任意)
+    "chosen_by": "user | agent",    // ユーザーが指定したか、エージェントが判断したか
+    "user_request": "ユーザーの指定の言葉(chosen_by=user のとき)",
+    "purpose": "認識 | 解釈 | 立法 | 統一 | 実務",   // 比較の目的(未記入は警告)
+    "emphasis": "共通点 | 相違点 | 両方",            // 重点。省略時は「両方」
+    "reason": "このアプローチを選んだ理由"
+  },
+  "structure": {"JP": "構成の要約", "CN": "...", "comparison": "構成の違い"},   // structural のとき必須
+  "context_sources": [{"claim": "背景の主張", "source": "出典(URL・文献)", "basis": "source | speculation"}],  // contextual のとき必須
+  "historical": false,              // 現行でない版を意図して比べるときだけ true(approach=historical なら不要)
   "laws": {
     "JP": {"file": "jp.json"},      // この JSON からの相対パスか絶対パス
     "CN": {"file": "cn.json"}       // verify.py が title, 版, 取得日時, 出典URL, content_sha256 を書き足す
@@ -39,7 +50,8 @@
           "confidence": 0.9
         }
       ],
-      "review_status": "confirmed | needs_review"   // 0.9 未満があれば verify が needs_review にする
+      "review_status": "confirmed | needs_review",  // 0.9 未満があれば verify が needs_review にする
+      "equivalents_considered": "相手側で同じ働きをする仕組みを探した範囲"  // jp_only / cn_only や「片方のみ」の差異があるとき必須(V11)
     }
   ],
   "absences": [
@@ -49,7 +61,8 @@
       "search_terms": ["所称公害", "公害是指"],       // 必須。全文を検索する(字体の違いは吸収)
       "related_articles": ["JP:...:art2"],
       "reviewed_hits": [],                           // ヒットを読んで無関係と判断した条の id
-      "note": "reviewed_hits の理由"
+      "note": "reviewed_hits の理由",
+      "equivalents_considered": "代わりの仕組み(別の条・別の法律・下位法令・判例・慣行)を探した範囲。範囲外は「範囲外のため未確認」"  // 必須(V11)
     }
   ],
   "conclusions": ["要旨(箇条)"],

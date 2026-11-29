@@ -1,6 +1,15 @@
 {
   "schema": "jcl-comparison/0.1",
   "question": "日本の環境基本法の総則(第1条〜第12条)は、中国の現行の環境基本法制(生态环境法典 第一编总则 第一章基本规定)とどう対応し、どこが違うか",
+  "approach": {
+    "primary": "functional",
+    "secondary": [],
+    "chosen_by": "agent",
+    "user_request": "",
+    "purpose": "認識",
+    "emphasis": "両方",
+    "reason": "問いは「どう対応し、どこが違うか」で、特定の文言や数値ではなく制度全体の対応を知りたいもの。法令の名前・構成(単行法と法典)が違うため、条番号ではなく条文の働きで対応させる機能的比較が合う。"
+  },
   "historical": false,
   "laws": {
     "JP": {
@@ -185,7 +194,8 @@
           "confidence": 0.9
         }
       ],
-      "review_status": "confirmed"
+      "review_status": "confirmed",
+      "equivalents_considered": "環境基本法の他の条には見当たらない。日本の法令は明文がなくても領域内に適用されるのが通例で、域外の行為への適用を定める個別法の規定は範囲外のため未確認。"
     },
     {
       "pair_id": "P04",
@@ -492,7 +502,8 @@
           "confidence": 0.9
         }
       ],
-      "review_status": "confirmed"
+      "review_status": "confirmed",
+      "equivalents_considered": "温室効果ガス: 環境基本法には見当たらず、地球温暖化対策の推進に関する法律に事業者の責務や排出量の報告制度がある(範囲外のため条文は未照合)。廃棄物となった製品への配慮: 中国では法典の循環経済の規定(第959条)に生産者責任延伸制度があり、総則ではなく各則に置かれている。"
     },
     {
       "pair_id": "P09",
@@ -696,7 +707,8 @@
           "confidence": 0.9
         }
       ],
-      "review_status": "confirmed"
+      "review_status": "confirmed",
+      "equivalents_considered": "デジタル技術・AIの応用: 環境基本法には見当たらない。個別法・計画での扱いは範囲外のため未確認。"
     },
     {
       "pair_id": "P14",
@@ -761,7 +773,8 @@
           "confidence": 0.95
         }
       ],
-      "review_status": "confirmed"
+      "review_status": "confirmed",
+      "equivalents_considered": "環境基本法には見当たらない。大臣表彰などの運用や他の法令による表彰は範囲外のため未確認。"
     }
   ],
   "absences": [
@@ -776,6 +789,7 @@
       "related_articles": [
         "JP:405AC0000000091:art2"
       ],
+      "equivalents_considered": "法典の他の編でも「所称公害」「公害是指」はヒットしない。法典は「环境污染」「生态破坏」の語で規律しており(これらの定義規定も見当たらない)、日本の「公害」の包括概念に当たる働きはこれらの語が担っているとみられるが、推測であり未確認。",
       "search_hits": [],
       "verified": true
     },
@@ -791,6 +805,7 @@
       "related_articles": [
         "CN:96630961659b4d87a65b7b1c595097fa:art3"
       ],
+      "equivalents_considered": "環境基本法の他の条には見当たらない。日本の法令は明文がなくても領域内に適用されるのが通例で、域外適用を定める個別法の規定は範囲外のため未確認。",
       "search_hits": [],
       "verified": true
     },
@@ -805,6 +820,7 @@
       "related_articles": [
         "CN:96630961659b4d87a65b7b1c595097fa:art13"
       ],
+      "equivalents_considered": "環境基本法の他の条には見当たらない。大臣表彰などの運用や他の法令による表彰は範囲外のため未確認。",
       "search_hits": [],
       "verified": true
     }
@@ -833,7 +849,7 @@
   },
   "verification": {
     "tool": "jcl-compare/verify.py 0.1.0",
-    "verified_at": "2026-11-28T22:22:42+00:00",
+    "verified_at": "2026-11-29T00:04:36+00:00",
     "errors": 0,
     "warnings": 0,
     "quotes_total": 48,

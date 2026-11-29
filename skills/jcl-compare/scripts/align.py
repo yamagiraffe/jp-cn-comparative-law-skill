@@ -9,9 +9,12 @@ Score = 0.35 * function-dimension similarity (references/dimensions.json, IDF-we
       + 0.25 * legal-concept similarity     (references/terms.json, IDF-weighted cosine)
       + 0.30 * kanji bigram TF-IDF cosine   (simplified -> Japanese mapping; chapter titles included)
       + 0.10 * relative position in the law
+(weights above are for --approach functional. textual weights the kanji
+similarity and position more; structural adds a chapter-by-chapter outline.)
 
 Usage:
   align.py JP.json CN.json [-o candidates.json] [--md candidates.md] [--top 3]
+           [--approach functional|textual|structural]
            [--chapter-jp 総則] [--chapter-cn 总则]   # restrict to chapters/parts
 """
 from __future__ import annotations
@@ -104,13 +107,37 @@ def vectorize(J, C):
             x[vkey] = wvec(x[key], idf)
 
 
+WEIGHTS = {  # dimension, concept, lexical, position
+    "functional": (0.35, 0.25, 0.30, 0.10),
+    "structural": (0.35, 0.25, 0.30, 0.10),
+    "textual": (0.15, 0.15, 0.50, 0.20),
+}
+W = WEIGHTS["functional"]
+
+
 def score(j, c):
     d, k, b = cos(j["vd"], c["vd"]), cos(j["vk"], c["vk"]), cos(j["vb"], c["vb"])
     p = 1 - abs(j["pos"] - c["pos"])
-    wd, wk = 0.35, 0.25
+    wd, wk, wb, wp = W
     if not j["concepts"] or not c["concepts"]:  # no concept evidence on one side: don't penalize
         wd, wk = wd + wk, 0.0
-    return round(wd * d + wk * k + 0.30 * b + 0.10 * p, 4), d, k, b
+    return round(wd * d + wk * k + wb * b + wp * p, 4), d, k, b
+
+
+def outline(profiles):
+    """Group profiled articles by their path (chapter/section) for structural comparison."""
+    groups = []
+    for x in profiles:
+        if not groups or groups[-1]["chapter"] != x["chapter"]:
+            groups.append({"chapter": x["chapter"], "first": x["label"], "last": x["label"], "count": 0, "dims": {}})
+        g = groups[-1]
+        g["last"] = x["label"]
+        g["count"] += 1
+        for d in x["dims"]:
+            g["dims"][d] = g["dims"].get(d, 0) + 1
+    for g in groups:
+        g["main_dimensions"] = [d for d, _ in sorted(g.pop("dims").items(), key=lambda t: -t[1])[:3]]
+    return groups
 
 
 def main():
@@ -123,7 +150,10 @@ def main():
     ap.add_argument("--threshold", type=float, default=0.20, help="below this = 'no clear counterpart'")
     ap.add_argument("--chapter-jp")
     ap.add_argument("--chapter-cn")
+    ap.add_argument("--approach", default="functional", choices=sorted(WEIGHTS))
     args = ap.parse_args()
+    global W
+    W = WEIGHTS[args.approach]
 
     jp, cn = load_law(args.jp), load_law(args.cn)
     if jp.get("jurisdiction") != "JP" or cn.get("jurisdiction") != "CN":
@@ -160,7 +190,8 @@ def main():
         "schema": "jcl-alignment-candidates/0.1",
         "jp": {"file": args.jp, "title": jp["law"]["title"], "articles": len(J)},
         "cn": {"file": args.cn, "title": cn["law"]["title"], "articles": len(C)},
-        "method": "dimension 0.35 + concept 0.25 + lexical(TF-IDF) 0.30 + position 0.10。候補であり確定ではない",
+        "approach": args.approach,
+        "method": "dimension {} + concept {} + lexical(TF-IDF) {} + position {}。候補であり確定ではない".format(*W),
         "mutual_best": [], "jp_to_cn": [], "cn_to_jp": [], "dimension_coverage": [],
     }
     for x, cands in jp_top:
@@ -185,10 +216,12 @@ def main():
         if ja or zh:
             out["dimension_coverage"].append({"dimension": d["id"], "ja_label": d["ja_label"], "jp": ja, "cn": zh,
                                               "one_side_only": not (ja and zh)})
+    if args.approach == "structural":
+        out["structure_outline"] = {"JP": outline(J), "CN": outline(C)}
     dump_json(out, args.output)
 
     if args.md:
-        L = [f"# 対応候補: {jp['law']['title']} × {cn['law']['title']}", "",
+        L = [f"# 対応候補: {jp['law']['title']} × {cn['law']['title']}(アプローチ: {args.approach})", "",
              "スコアは候補の並べ替え用。必ず両条文を読んで確定すること。", "",
              "## 相互に最上位の組(強い候補)", "", "| 日本 | 中国 | スコア |", "|---|---|---|"]
         L += [f"| {m['jp_label']} | {m['cn_label']} | {m['score']:.2f} |" for m in out["mutual_best"]]
@@ -196,6 +229,13 @@ def main():
         for d in out["dimension_coverage"]:
             flag = " ⚠片方のみ" if d["one_side_only"] else ""
             L.append(f"| {d['ja_label']}{flag} | {'、'.join(d['jp'][:12])} | {'、'.join(d['cn'][:12])} |")
+        if "structure_outline" in out:
+            L += ["", "## 構成の対照(構造比較用)", ""]
+            for side, name in (("JP", "日本"), ("CN", "中国")):
+                L += [f"### {name}", "", "| 編・章・節 | 条 | 条数 | 主な観点 |", "|---|---|---|---|"]
+                L += [f"| {g['chapter'] or '(章なし)'} | {g['first']}〜{g['last']} | {g['count']} | {'、'.join(g['main_dimensions'])} |"
+                      for g in out["structure_outline"][side]]
+                L.append("")
         L += ["", "## 日本の各条 → 中国の候補", ""]
         for r in out["jp_to_cn"]:
             mark = " (明確な対応なし?)" if r["no_clear_counterpart"] else ""

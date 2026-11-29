@@ -17,24 +17,25 @@ description: 日本と中国の法令を条文レベルで比較する。jp-egov
 
 ## 手順(概要)
 
-1. **問いと対象を決める。** ユーザーの問いを一文にし、比較する法令の組と範囲(全体か、特定の章か)を決める。
+1. **問いと対象とアプローチを決める。** ユーザーの問いを一文にし、比較する法令の組と範囲(全体か、特定の章か)を決める。
+   比較のアプローチ(機能的比較・文言対照・構造比較・規制強度比較・沿革比較・文脈的比較)は、**ユーザーが指定すればそれに従い、指定がなければ問いの形から選ぶ**(選び方は `references/approaches.md`、迷ったら機能的比較)。選んだものと理由、比較の目的(認識・解釈・立法・統一・実務)と重点(共通点・相違点・両方)は比較 JSON の `approach` に書き、エージェントが選んだときは返答でも一言伝える。
    中国法は改廃が速い。取得結果の `law.status` が `in_force` でなければ、後継法を探す(例: 环境保护法は 2026-08-15 に生态环境法典へ統合され已废止)。過去法と比べるのは、ユーザーが望んだときだけ。
 2. **取得して正規化する。** 取得スキルで両国の法令を取り、`normalize.py` に通す。warnings(欠番、版の日付なし、現行でない等)は報告の留意事項に必ず載せる。
    ```bash
    python3 scripts/normalize.py JP_RAW.json -o work/jp.json
    python3 scripts/normalize.py CN_RAW.json -o work/cn.json
    ```
-3. **対応候補を出す。** `align.py` は観点・用語・漢字の重なりで候補を並べるだけで、確定はしない。
+3. **対応候補を出す。** `align.py` は観点・用語・漢字の重なりで候補を並べるだけで、確定はしない。`--approach textual` は文言の近さと位置を重視し、`--approach structural` は章構成の対照表も出す。
    ```bash
-   python3 scripts/align.py work/jp.json work/cn.json --chapter-cn 总则 -o work/cand.json --md work/cand.md
+   python3 scripts/align.py work/jp.json work/cn.json --approach functional --chapter-cn 总则 -o work/cand.json --md work/cand.md
    ```
    候補表を読み、`lawtool.py show/range` で両側の条文を実際に読んで対応を決める。候補に出ない対応もある(例: 環境の日 ↔ 全国生态日 は候補上位に出なかった)。対象範囲の章は通読すること。
-4. **比較 JSON を書く。** 形式は `references/comparison-schema.md`。対応の組ごとに関係(ほぼ同等/一部対応/片方のみ…)と差異を書き、差異には**両側の原文を逐語で引用**する。中国側の引用には参考訳を付ける。「より厳しい/緩い」と書くときは基準を必ず書く。「相手側に規定がない」と言うときは探した語を `absences` に書く。
+4. **比較 JSON を書く。** 形式は `references/comparison-schema.md`。対応の組ごとに関係(ほぼ同等/一部対応/片方のみ…)と差異を書き、差異には**両側の原文を逐語で引用**する。中国側の引用には参考訳を付ける。「より厳しい/緩い」と書くときは基準を必ず書く。「相手側に規定がない」と言うときは探した語を `absences` に書き、同じ働きをする仕組みをどこまで探したか(別の条・別の法律・下位法令・判例・慣行)を `equivalents_considered` に書く。
 5. **検証する。** エラーが 0 になるまで直す。
    ```bash
    python3 scripts/verify.py work/comparison.json   # -> work/comparison.verified.json
    ```
-   引用が原文に無い、存在しない条文、基準のない強度比較、検索語がヒットするのに「規定なし」、現行でない法令、などをエラーにする。確信度 0.9 未満の組は自動で「要確認」になる。
+   引用が原文に無い、存在しない条文、基準のない強度比較、検索語がヒットするのに「規定なし」、現行でない法令、アプローチの未記入やアプローチごとの条件の不足、代わりの仕組みを探した範囲のない「片方のみ」(機能的比較のとき)、などをエラーにする。日中で意味の違う語に頼った「ほぼ同等」は警告する。確信度 0.9 未満の組は自動で「要確認」になる。
 6. **報告する。**
    ```bash
    python3 scripts/report.py work/comparison.verified.json -o work/report.md
@@ -44,7 +45,8 @@ description: 日本と中国の法令を条文レベルで比較する。jp-egov
 ## 守ること
 
 - 原文に無いことを書かない。差異の主張には必ず引用を付け、検証を通す。
-- 条番号や訳語が同じだけで対応させない。条文の機能(誰に何を求め、どんな効果があるか)で対応させる。
+- 条番号や訳語が同じだけで対応させない。条文の機能(誰に何を求め、どんな効果があるか)で対応させる。同じ字でも意味の違う語がある(`terms.json` の `false_friends`)。
+- 同じ名前の制度がないことを、それだけで相違の結論にしない。同じ働きをする仕組みを探す。
 - 中国法の訳はすべて「参考訳(非公式)」と明示する。法的助言ではないことを報告に入れる(report.py が自動で入れる)。
 - 版を明示する。報告の冒頭に両法令の施行日・状態・取得日時・出典 URL を載せる(report.py が自動で入れる)。
 - 下位法令(施行令・条例など)、判例、運用は、ユーザーが求めない限り範囲外とし、そう書く。
@@ -59,6 +61,8 @@ description: 日本と中国の法令を条文レベルで比較する。jp-egov
 | `scripts/verify.py` | 比較 JSON の機械的検証 |
 | `scripts/report.py` | 日本語 Markdown 報告の生成 |
 | `references/workflow.md` | 手順の詳細と判断基準 |
+| `references/approaches.md` / `approaches.json` | 比較のアプローチの一覧、選び方、三つの軸での位置、目的と重点、アプローチごとの検証条件 |
+| `references/methodology.md` | 比較法の方法論の要約(滝沢『比較法』、『比較法ハンドブック』)と、スキルへの当てはめ |
 | `references/comparison-schema.md` | 比較 JSON (jcl-comparison/0.1) の仕様 |
 | `references/dimensions.json` / `terms.json` | 比較の観点と日中の用語対応(候補生成用、追記してよい) |
 | `examples/kihon_x_code/` | 環境基本法 × 生态环境法典(総則)の実行例 |
