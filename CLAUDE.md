@@ -58,4 +58,4 @@ python3 scripts/evaluate.py                        # scores align.py against ref
 
 - Domain rules in `skills/jcl-compare/SKILL.md` ("守ること") are enforced by `verify.py`/`report.py`: never assert anything not in the source text, label CN translations 参考訳(非公式), state versions/dates/sources.
 - Licensing: repo is GPLv3; `skills/jp-egov-law/` is an MIT fork of HighBridgeDragon/jp-law-skill — keep its `LICENSE` and `NOTICE.md` intact.
-- `out/`, `cache/`, `*.emb.json` are gitignored caches; fixed test data goes in `tests/fixtures/`.
+- The repo will be published as-is. Dev-only files are gitignored: caches/outputs (`out/`, `cache/`, `work/`, `*.emb.json`) and `.claude/` (its `skills/` holds symlinks to `skills/*` so the in-development skills load in this project). Fixed test data goes in `tests/fixtures/`.

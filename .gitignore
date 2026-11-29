@@ -7,3 +7,10 @@ out/
 cache/
 # 埋め込みのキャッシュ(embed.py の出力。再生成できる)
 *.emb.json
+# 比較の作業ファイル(SKILL.md の手順が work/ に書き出す)
+work/
+
+# 開発時だけ使うもの(公開しない)
+# .claude/skills/ は skills/ へのシンボリックリンク。開発中のスキルをこのリポジトリで試すため
+.claude/
+CLAUDE.local.md
