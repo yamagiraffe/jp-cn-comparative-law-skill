@@ -456,10 +456,18 @@ CHECK_BBBS = "96630961659b4d87a65b7b1c595097fa"  # any version id works; only 2 
 
 
 def _probe(url: str, n: int = 2, extra: dict | None = None) -> bytes:
-    """One quick request, no retries: a blocked network should fail fast."""
+    """One quick request so a blocked network fails fast. Only a connection reset is
+    retried once: proxied sandboxes (e.g. claude.ai) drop the first connection at times."""
     req = urllib.request.Request(url, headers={"User-Agent": UA, **(extra or {})})
-    with urllib.request.urlopen(req, timeout=15) as r:
-        return r.read(n) if n else r.read()
+    for attempt in (1, 2):
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                return r.read(n) if n else r.read()
+        except (urllib.error.URLError, ConnectionResetError) as e:
+            reset = isinstance(e, ConnectionResetError) or isinstance(getattr(e, "reason", None), ConnectionResetError)
+            if not reset or attempt == 2:
+                raise
+            time.sleep(2)
 
 
 def cmd_check(a):

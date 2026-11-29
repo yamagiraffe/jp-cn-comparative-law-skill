@@ -32,5 +32,31 @@ def test():
     assert [x["num"] for x in sel] == ["1", "2", "2-1", "103"]
     print("ok")
 
+def test_probe_retries_only_reset():
+    import io, urllib.error
+    real_open, real_sleep = flk.urllib.request.urlopen, flk.time.sleep
+    flk.time.sleep = lambda s: None
+    try:
+        for first, expect_calls, ok in [
+            (urllib.error.URLError(ConnectionResetError(104, "reset")), 2, True),  # reset -> retried
+            (ConnectionResetError(104, "reset"), 2, True),
+            (urllib.error.URLError("Tunnel connection failed: 403"), 1, False),    # blocked -> fail fast
+        ]:
+            calls = []
+            def fake(req, timeout=None):
+                calls.append(1)
+                if len(calls) == 1:
+                    raise first
+                return io.BytesIO(b"PK")
+            flk.urllib.request.urlopen = fake
+            try:
+                assert flk._probe("https://x", 2) == b"PK" and ok
+            except urllib.error.URLError:
+                assert not ok
+            assert len(calls) == expect_calls, (first, calls)
+    finally:
+        flk.urllib.request.urlopen, flk.time.sleep = real_open, real_sleep
+
 if __name__ == "__main__":
     test()
+    test_probe_retries_only_reset()
