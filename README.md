@@ -9,13 +9,13 @@ AI agent skills that fetch current Japanese and Chinese statutes from the offici
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#requirements)
 [![Version](https://img.shields.io/badge/version-0.4.1-green.svg)](.claude-plugin/plugin.json)
-[![Claude Skills](https://img.shields.io/badge/Claude-Skills-D97757?logo=anthropic&logoColor=white)](#quick-start)
+[![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#quick-start)
 
 [Features](#features) · [Quick start](#quick-start) · [Sample output](#sample-output) · [Skills](#skills) · [Advanced usage](#advanced-usage) · [For developers](#for-developers) · [License](#license)
 
 </div>
 
-Works with Claude today (web, desktop and Claude Code). Support for other AI agents is in progress.
+Works with Claude (web, desktop and Claude Code), Codex, Gemini CLI, Cursor, GitHub Copilot and other agents that support Agent Skills.
 
 > [!WARNING]
 > **Beta.** Commands, output formats and the `jcl-law` / `jcl-comparison` schemas may change without notice. Please report problems in [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues).
@@ -52,20 +52,43 @@ Works with Claude today (web, desktop and Claude Code). Support for other AI age
 
 ### Claude Code
 
-```sh
-git clone https://github.com/yamagiraffe/jp-cn-comparative-law-skill.git
-cd jp-cn-comparative-law-skill
-ln -s "$PWD/skills/jcl-jp" ~/.claude/skills/jcl-jp
-ln -s "$PWD/skills/jcl-cn"  ~/.claude/skills/jcl-cn
-ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
+```
+/plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill
+/plugin install jcl@jcl
 ```
 
-To use the skills in a single project, link them into that project's `.claude/skills/` instead.
+### Codex
+
+```sh
+codex plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill
+codex plugin add jcl@jcl
+```
+
+Codex's default sandbox blocks network access. To fetch statutes, set `network_access = true` under `[sandbox_workspace_write]` in `~/.codex/config.toml`.
+
+### Gemini CLI
+
+```sh
+gemini extensions install https://github.com/yamagiraffe/jp-cn-comparative-law-skill
+```
+
+### Cursor, GitHub Copilot and other agents
+
+Any agent that supports [Agent Skills](https://agentskills.io) (SKILL.md) can install the three skills with the [skills CLI](https://github.com/vercel-labs/skills):
+
+```sh
+npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g          # choose agents interactively
+npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor # or name them
+```
+
+Drop `-g` to install into the current project only. Cursor can also load the repository as a plugin (`plugin.json` at the root follows the Agent Plugins standard).
+
+If your agent sandboxes commands, allow network access to the domains listed under [Requirements](#requirements).
 
 ### Things you can ask
 
 - "Compare Japan's X Act with China's Y Law"
-- "How do Japan and China differ in regulating Z?" (no law names needed; Claude finds the relevant laws)
+- "How do Japan and China differ in regulating Z?" (no law names needed; the agent finds the relevant laws)
 - "Which Chinese article corresponds to Article 10 of the Basic Environment Act?"
 - "Is China's Environmental Protection Law still in force?"
 
@@ -170,7 +193,7 @@ python3 - <<'EOF'
 # Each skill is self-contained. Test data (tests/) and prompt tests (evals/) are excluded.
 import fnmatch, os, zipfile
 src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
-exclude = ['*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
+exclude = ['*/marketplace.json', '*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
 with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
     for s in src:
         paths = [s] if os.path.isfile(s) else [os.path.join(d, f) for d, _, fs in os.walk(s) for f in fs]

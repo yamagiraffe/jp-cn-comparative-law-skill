@@ -9,13 +9,13 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#必要なもの)
 [![Version](https://img.shields.io/badge/version-0.4.1-green.svg)](.claude-plugin/plugin.json)
-[![Claude Skills](https://img.shields.io/badge/Claude-Skills-D97757?logo=anthropic&logoColor=white)](#クイックスタート)
+[![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#クイックスタート)
 
 [特長](#特長) · [クイックスタート](#クイックスタート) · [出力例](#出力例) · [スキル一覧](#スキル一覧) · [詳しい使い方](#詳しい使い方) · [開発者向け](#開発者向け) · [ライセンス](#ライセンス)
 
 </div>
 
-いまは Claude(Web版・デスクトップ版・Claude Code)で使えます。ほかのAIエージェントへの対応も進めています。
+Claude(Web版・デスクトップ版・Claude Code)、Codex、Gemini CLI、Cursor、GitHub Copilot など、Agent Skills に対応したエージェントで使えます。
 
 > [!WARNING]
 > **ベータ版です。** コマンド、出力形式、`jcl-law` / `jcl-comparison` の仕様は予告なく変わることがあります。不具合は [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues) で知らせてください。
@@ -49,15 +49,38 @@
 
 ### Claude Code
 
-```sh
-git clone https://github.com/yamagiraffe/jp-cn-comparative-law-skill.git
-cd jp-cn-comparative-law-skill
-ln -s "$PWD/skills/jcl-jp" ~/.claude/skills/jcl-jp
-ln -s "$PWD/skills/jcl-cn"  ~/.claude/skills/jcl-cn
-ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
+```
+/plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill
+/plugin install jcl@jcl
 ```
 
-プロジェクト単位で使うときは、`~/.claude/skills/` の代わりにプロジェクトの `.claude/skills/` にリンクします。
+### Codex
+
+```sh
+codex plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill
+codex plugin add jcl@jcl
+```
+
+Codex は既定のサンドボックスで外部通信を止めています。法令を取得するには、`~/.codex/config.toml` の `[sandbox_workspace_write]` に `network_access = true` を書きます。
+
+### Gemini CLI
+
+```sh
+gemini extensions install https://github.com/yamagiraffe/jp-cn-comparative-law-skill
+```
+
+### Cursor・GitHub Copilot・その他のエージェント
+
+[Agent Skills](https://agentskills.io)(SKILL.md)に対応したエージェントなら、[skills CLI](https://github.com/vercel-labs/skills) で3つのスキルを入れられます。
+
+```sh
+npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g          # 入れる先のエージェントを対話で選ぶ
+npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor # エージェントを指定する
+```
+
+`-g` を外すと、今のプロジェクトだけに入ります。Cursor では、このリポジトリをプラグインとして読み込むこともできます(直下の `plugin.json` が Agent Plugins の標準形式です)。
+
+エージェントがコマンドをサンドボックスで実行する場合は、[必要なもの](#必要なもの)に挙げたドメインへの外部通信を許可してください。
 
 ### こんな頼み方ができます
 
@@ -167,7 +190,7 @@ python3 - <<'EOF'
 # 各スキルはフォルダ内で完結させる。テスト用のデータ(tests/)と依頼文テスト(evals/)は入れない。
 import fnmatch, os, zipfile
 src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
-exclude = ['*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
+exclude = ['*/marketplace.json', '*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
 with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
     for s in src:
         paths = [s] if os.path.isfile(s) else [os.path.join(d, f) for d, _, fs in os.walk(s) for f in fs]

@@ -9,13 +9,13 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#环境要求)
 [![Version](https://img.shields.io/badge/version-0.4.1-green.svg)](.claude-plugin/plugin.json)
-[![Claude Skills](https://img.shields.io/badge/Claude-Skills-D97757?logo=anthropic&logoColor=white)](#快速开始)
+[![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#快速开始)
 
 [特点](#特点) · [快速开始](#快速开始) · [输出示例](#输出示例) · [技能一览](#技能一览) · [进阶用法](#进阶用法) · [开发者指南](#开发者指南) · [许可证](#许可证)
 
 </div>
 
-目前可在 Claude(网页版、桌面版、Claude Code)中使用,对其他 AI 智能体的支持正在推进。
+可在 Claude(网页版、桌面版、Claude Code)、Codex、Gemini CLI、Cursor、GitHub Copilot 等支持 Agent Skills 的智能体中使用。
 
 > [!WARNING]
 > **测试版(Beta)。** 命令、输出格式以及 `jcl-law` / `jcl-comparison` 规范可能随时变更,恕不另行通知。如遇问题,请在 [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues) 中反馈。
@@ -52,20 +52,43 @@
 
 ### Claude Code
 
-```sh
-git clone https://github.com/yamagiraffe/jp-cn-comparative-law-skill.git
-cd jp-cn-comparative-law-skill
-ln -s "$PWD/skills/jcl-jp" ~/.claude/skills/jcl-jp
-ln -s "$PWD/skills/jcl-cn"  ~/.claude/skills/jcl-cn
-ln -s "$PWD/skills/jcl-compare" ~/.claude/skills/jcl-compare
+```
+/plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill
+/plugin install jcl@jcl
 ```
 
-如只在某个项目中使用,请链接到该项目的 `.claude/skills/`,而非 `~/.claude/skills/`。
+### Codex
+
+```sh
+codex plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill
+codex plugin add jcl@jcl
+```
+
+Codex 的默认沙箱会阻止外部网络访问。如需获取法律条文,请在 `~/.codex/config.toml` 的 `[sandbox_workspace_write]` 中写入 `network_access = true`。
+
+### Gemini CLI
+
+```sh
+gemini extensions install https://github.com/yamagiraffe/jp-cn-comparative-law-skill
+```
+
+### Cursor、GitHub Copilot 及其他智能体
+
+支持 [Agent Skills](https://agentskills.io)(SKILL.md)的智能体,都可以用 [skills CLI](https://github.com/vercel-labs/skills) 安装这三个技能:
+
+```sh
+npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g          # 交互式选择要安装到的智能体
+npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor # 或直接指定
+```
+
+去掉 `-g` 则只安装到当前项目。Cursor 也可以把本仓库作为插件加载(根目录的 `plugin.json` 符合 Agent Plugins 标准)。
+
+如果你的智能体在沙箱中执行命令,请允许访问[环境要求](#环境要求)中列出的域名。
 
 ### 可以这样提问
 
 - "比较日本的○○法和中国的△△法"
-- "中日在□□方面的规制有何不同?"(无需给出法律名称,Claude 会自行查找对应法律)
+- "中日在□□方面的规制有何不同?"(无需给出法律名称,智能体会自行查找对应法律)
 - "与《环境基本法》第10条相当的中国条文是哪一条?"
 - "中国的《环境保护法》还有效吗?"
 
@@ -170,7 +193,7 @@ python3 - <<'EOF'
 # 每个技能在各自文件夹内自成一体。不包含测试数据(tests/)和提示词测试(evals/)。
 import fnmatch, os, zipfile
 src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
-exclude = ['*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
+exclude = ['*/marketplace.json', '*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
 with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
     for s in src:
         paths = [s] if os.path.isfile(s) else [os.path.join(d, f) for d, _, fs in os.walk(s) for f in fs]
