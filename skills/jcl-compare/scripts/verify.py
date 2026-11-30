@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
-"""Mechanically verify a jcl-comparison/0.1 file against the normalized laws.
+"""Mechanically verify a jcl-comparison file (0.1 or 0.2) against the normalized laws.
+
+jcl-comparison/0.2 lets each side hold a law set (laws.JP / laws.CN are lists);
+0.1 files (one law per side) are read as sets of one.
 
 Checks (each result is ok / warn / error):
-  V1 law files exist, are jcl-law, and content_sha256 still matches (data not changed)
+  V1 law files exist, are jcl-law, and content_sha256 still matches (data not changed);
+     the same law is not in a set twice
   V2 laws are current: status in_force, retrieved within --max-age days
-  V3 every cited article id exists in the right law
+  V3 every cited article id exists in the right side's law set
   V4 every evidence quote appears verbatim in the cited article (after
      whitespace / width / punctuation normalization; "…" splits a quote into
      ordered fragments). Near-misses report the closest passage.
   V5 every difference has evidence from both sides, except type 片方のみ
   V6 strength comparisons (規律の強度) state direction AND baseline
-  V7 absence claims: the search terms are searched in the WHOLE law; any hit
-     contradicts "no such provision" and is an error
+  V7 absence claims: the search terms are searched in EVERY law of that side's
+     set (whole text, supplementary provisions included); any hit contradicts
+     "no such provision" and is an error
   V8 confidence < 0.9 -> review_status forced to needs_review
   V9 coverage: articles in scope that no pair / absence mentions (info)
   V10 approach: comparison approach recorded (who chose it and why) and the
@@ -25,6 +30,11 @@ Checks (each result is ok / warn / error):
   V13 report language: report_language is recorded (warn if missing; treated
      as "ja"). V4 also warns when a quote whose source language differs from
      the report language has no reference translation (translation)
+  V14 law sets (0.2): each law says who chose it (selected_by user | suggested)
+     and why; the omission check (omission_check: laws the agent looked for and
+     told the user about) is recorded; subordinate legislation (政令・省令・
+     行政法规 …) is warned about (out of scope for now); law_map entries name laws
+     of the set; a related law no pair or absence uses is reported (info)
 
 Usage: verify.py COMPARISON.json [-o verified.json] [--max-age 30]
 Writes a copy of the comparison with a "verification" block added
@@ -41,8 +51,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jcl_common import (COMPARISON_SCHEMA, article_index, dump_json, field, iter_articles,  # noqa: E402
-                        load_json, load_law, needs_translation, norm_text, path_matches, report_lang, sha256)
+from jcl_common import (COMPARISON_SCHEMA, COMPARISON_SCHEMAS, SIDES, article_index, article_law_id,  # noqa: E402
+                        dump_json, field, is_statute, iter_articles, law_entries, law_id, law_of_key, law_title,
+                        load_json, load_law, needs_translation, norm_text, path_matches, report_lang, resolve,
+                        select_articles, sha256, unknown_law_keys)
 from kanji_map import to_common  # noqa: E402
 
 RELATIONS = {"equivalent", "partial", "broader_jp", "broader_cn", "jp_only", "cn_only", "not_comparable"}
@@ -105,8 +117,12 @@ def main():
     comp = load_json(args.comparison)
     base = Path(args.comparison).resolve().parent
     R = Results()
-    if comp.get("schema") != COMPARISON_SCHEMA:
-        R.add("error", "V0", "schema", f"schema が {COMPARISON_SCHEMA} ではありません")
+    if comp.get("schema") not in COMPARISON_SCHEMAS:
+        R.add("error", "V0", "schema", f"schema は {' / '.join(COMPARISON_SCHEMAS)} のいずれか(新しく書くなら {COMPARISON_SCHEMA})")
+    v01 = comp.get("schema") == "jcl-comparison/0.1"
+    for side in SIDES:
+        if v01 and isinstance((comp.get("laws") or {}).get(side), list):
+            R.add("error", "V0", f"laws.{side}", "法令を複数並べるなら schema を jcl-comparison/0.2 にする")
 
     # ---- V13 report language (the language the user asked in)
     rl = comp.get("report_language")
@@ -151,44 +167,95 @@ def main():
         reqs.update((APPROACHES.get(a) or {}).get("requires") or {})
     allow_non_current = bool(comp.get("historical") or reqs.get("allow_non_current"))
 
-    # ---- V1/V2 laws
-    laws, idx = {}, {}
-    for side in ("JP", "CN"):
-        meta = (comp.get("laws") or {}).get(side) or {}
-        f = meta.get("file")
-        p = (base / f) if f and not Path(f).is_absolute() else Path(f or "")
-        if not f or not p.exists():
-            R.add("error", "V1", f"laws.{side}", f"法令ファイルが見つかりません: {f}")
-            continue
-        law = load_law(p)
-        laws[side], idx[side] = law, article_index(law)
-        if law.get("jurisdiction") != side:
-            R.add("error", "V1", f"laws.{side}", f"jurisdiction が {side} ではありません")
-        body = "\n".join(a.get("text", "") for a in iter_articles(law, include_suppl=True))
-        cur = sha256(body)
-        recorded = meta.get("content_sha256")
-        if recorded and recorded != cur:
-            R.add("error", "V1", f"laws.{side}", "比較作成後に法令データが変わっています(再取得された?)。比較をやり直してください")
-        meta["content_sha256"] = cur
-        L, S = law.get("law", {}), law.get("source", {})
-        meta.update({"title": L.get("title"), "status": L.get("status"),
-                     "promulgation_date": L.get("promulgation_date"),
-                     "version_effective_date": L.get("version_effective_date"),
-                     "retrieved_at": S.get("retrieved_at"), "database": S.get("database"),
-                     "url": S.get("detail_url") or S.get("web_url") or S.get("endpoint")})
-        if L.get("status") != "in_force":
-            lvl = "warn" if allow_non_current else "error"
-            R.add(lvl, "V2", f"laws.{side}", f"{L.get('title')} の状態は {L.get('status')}(現行法ではない)。"
-                  "過去法との比較なら approach を historical にするか comparison.historical=true にして報告で明示すること")
-        ra = S.get("retrieved_at")
-        try:
-            t = dt.datetime.fromisoformat((ra or "").replace("Z", "+00:00"))
-            t = t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
-            age = (dt.datetime.now(dt.timezone.utc) - t).days
-            if age > args.max_age:
-                R.add("warn", "V2", f"laws.{side}", f"取得から {age} 日経過。最新版か再取得して確認すること")
-        except ValueError:
-            R.add("warn", "V2", f"laws.{side}", "取得日時が不明")
+    # ---- V1/V2 laws (each side is a law set; 0.1 = a set of one)
+    laws, idx = {}, {}          # side -> [law, ...], side -> {article id: article}
+    for side in SIDES:
+        entries = law_entries(comp, side)
+        if not entries:
+            R.add("error", "V1", f"laws.{side}", "法令が指定されていません")
+        laws[side], idx[side], seen = [], {}, {}
+        for i, meta in enumerate(entries):
+            where = f"laws.{side}" if isinstance(comp["laws"][side], dict) else f"laws.{side}[{i}]"
+            f = meta.get("file")
+            p = resolve(base, f)
+            if not f or not p.exists():
+                R.add("error", "V1", where, f"法令ファイルが見つかりません: {f}")
+                continue
+            law = load_law(p)
+            if law.get("jurisdiction") != side:
+                R.add("error", "V1", where, f"jurisdiction が {side} ではありません")
+            lid = law_id(law)
+            if lid in seen:
+                R.add("error", "V1", where, f"{law_title(law)} は {seen[lid]} と同じ法令です(版違いも含め、1つの法令は1回だけ入れる)")
+                continue
+            seen[lid] = where
+            laws[side].append(law)
+            idx[side].update(article_index(law))
+            body = "\n".join(a.get("text", "") for a in iter_articles(law, include_suppl=True))
+            cur = sha256(body)
+            recorded = meta.get("content_sha256")
+            if recorded and recorded != cur:
+                R.add("error", "V1", where, "比較作成後に法令データが変わっています(再取得された?)。比較をやり直してください")
+            meta["content_sha256"] = cur
+            L, S = law.get("law", {}), law.get("source", {})
+            meta.update({"title": L.get("title"), "law_id": lid, "law_type": L.get("law_type"), "status": L.get("status"),
+                         "promulgation_date": L.get("promulgation_date"),
+                         "version_effective_date": L.get("version_effective_date"),
+                         "retrieved_at": S.get("retrieved_at"), "database": S.get("database"),
+                         "url": S.get("detail_url") or S.get("web_url") or S.get("endpoint")})
+            if L.get("status") != "in_force":
+                lvl = "warn" if allow_non_current else "error"
+                R.add(lvl, "V2", where, f"{L.get('title')} の状態は {L.get('status')}(現行法ではない)。"
+                      "過去法との比較なら approach を historical にするか comparison.historical=true にして報告で明示すること")
+            ra = S.get("retrieved_at")
+            try:
+                t = dt.datetime.fromisoformat((ra or "").replace("Z", "+00:00"))
+                t = t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+                age = (dt.datetime.now(dt.timezone.utc) - t).days
+                if age > args.max_age:
+                    R.add("warn", "V2", where, f"取得から {age} 日経過。最新版か再取得して確認すること")
+            except ValueError:
+                R.add("warn", "V2", where, "取得日時が不明")
+            # ---- V14 law set entries
+            if not v01:
+                if not is_statute(law):
+                    R.add("warn", "V14", where, f"{L.get('title')} は下位法令({L.get('law_type')})。法令群には現時点では"
+                          "法律レベルだけを入れる。ユーザーが求めた場合だけ残し、limitations にそう書く")
+                if meta.get("selected_by") not in ("user", "suggested"):
+                    R.add("warn", "V14", where, "selected_by を書く: user(ユーザーが指定) / suggested(エージェントが漏れとして"
+                          "知らせ、ユーザーが加えると決めた)。エージェントの判断だけで法令を加えない")
+                if not (meta.get("reason") or "").strip() and meta.get("selected_by") == "suggested":
+                    R.add("warn", "V14", where, "提案して加えた法令は、加えた理由(reason)を書く")
+                if meta.get("role") not in (None, "primary", "related"):
+                    R.add("error", "V14", where, f"role は primary / related: {meta.get('role')!r}")
+        if not v01 and side in laws and len(entries) > 1 and \
+                not any(m.get("role") == "primary" for m in entries):
+            R.add("warn", "V14", f"laws.{side}", "法令群の中心になる法令に role: primary を付ける")
+
+    if not v01:
+        oc = comp.get("omission_check")
+        if not isinstance(oc, dict) or not (oc.get("method") or "").strip():
+            R.add("warn", "V14", "omission_check", "漏れの確認(引用されている法令や法令一覧の検索で、比較に要りそうな法令を探し、"
+                  "ユーザーに知らせた結果)を omission_check に書く。lawset.py cited の出力が下書きになる")
+        else:
+            for i, c in enumerate(oc.get("candidates") or []):
+                if c.get("decision") not in ("added", "declined", "out_of_scope", "pending"):
+                    R.add("error", "V14", f"omission_check.candidates[{i}]",
+                          "decision は added / declined / out_of_scope / pending のいずれか")
+                elif c.get("decision") == "pending":
+                    R.add("warn", "V14", f"omission_check.candidates[{i}]",
+                          f"{c.get('title')}: ユーザーの判断がまだ(pending)。知らせて決めてもらうこと")
+        for i, g in enumerate(comp.get("law_map") or []):
+            if not isinstance(g, dict):
+                R.add("error", "V14", f"law_map[{i}]", "law_map の各項目は {\"jp\": [...], \"cn\": [...]} の形")
+                continue
+            for side, k in (("JP", "jp"), ("CN", "cn")):
+                keys = g.get(k) or []
+                bad = unknown_law_keys(keys, laws.get(side) or [])
+                if bad:
+                    R.add("error", "V14", f"law_map[{i}].{k}", f"法令群にない法令を指しています: {bad}")
+                elif keys and laws.get(side) and not select_articles(laws[side], keys):
+                    R.add("warn", "V14", f"law_map[{i}].{k}", f"当たる条がありません: {keys}")
 
     def side_of(aid):
         return aid.split(":", 1)[0] if isinstance(aid, str) else None
@@ -200,7 +267,9 @@ def main():
                 R.add("error", "V3", where, f"{side} 側に別法域の条文 id: {aid}")
                 ok = False
             elif side in idx and aid not in idx[side]:
-                R.add("error", "V3", where, f"条文 id が存在しません: {aid}")
+                known = {law_id(lw) for lw in laws.get(side) or []}
+                why = "" if article_law_id(aid) in known else "(その法令は laws にありません)"
+                R.add("error", "V3", where, f"条文 id が存在しません: {aid}{why}")
                 ok = False
         return ok
 
@@ -266,7 +335,7 @@ def main():
         side = ab.get("side")
         where = f"absences[{i}]"
         terms = ab.get("search_terms") or []
-        if side not in laws:
+        if not laws.get(side):
             R.add("error", "V7", where, f"side が不正か法令未読込: {side}")
             continue
         if not terms:
@@ -274,11 +343,13 @@ def main():
             continue
         hits = []
         keys = [to_common(norm_text(t)) for t in terms]
-        for a in iter_articles(laws[side], include_suppl=True):
-            tx = to_common(norm_text(a.get("text", "")))
-            f = [t for t, k in zip(terms, keys) if k in tx]
-            if f:
-                hits.append({"article": a["id"], "label": a.get("label"), "terms": f})
+        for law in laws[side]:
+            for a in iter_articles(law, include_suppl=True):
+                tx = to_common(norm_text(a.get("text", "")))
+                f = [t for t, k in zip(terms, keys) if k in tx]
+                if f:
+                    hits.append({"article": a["id"], "law": law_title(law), "label": a.get("label"), "terms": f})
+        ab["searched_laws"] = [law_title(lw) for lw in laws[side]]
         ab["search_hits"] = hits[:20]
         allowed = set(ab.get("reviewed_hits") or [])
         unexplained = [h for h in hits if h["article"] not in allowed]
@@ -354,30 +425,56 @@ def main():
                 R.add("warn", "V10", f"context_sources[{i}]", f"出典のない背景説明は推測として報告します: {c.get('claim', '')[:40]}")
 
     # ---- V9 coverage
-    for side in ("JP", "CN"):
-        sc = (comp.get("scope") or {}).get(side) or {}
-        if side not in laws:
+    for side in SIDES:
+        sc = (comp.get("scope") or {}).get(side)
+        if not laws.get(side):
             continue
-        nums = sc.get("articles")  # explicit list of ids in scope, optional
-        chap = sc.get("chapter")
+        # 0.1 style {"chapter", "articles"} applies to every law of the side; 0.2 may list
+        # [{"law": LAWID or title, "chapter", "articles", "label"}] and then only listed laws are in scope.
+        specs = sc if isinstance(sc, list) else [sc or {}]
         in_scope = []
-        for a in laws[side].get("articles") or []:
-            if a.get("deleted"):
+        for j, spec in enumerate(specs):
+            if not isinstance(spec, dict):
                 continue
-            if nums is not None and a["id"] not in nums:
-                continue
-            if chap and not path_matches(a, chap):
-                continue
-            in_scope.append(a)
-        missing = [a.get("label") or a["num"] for a in in_scope if a["id"] not in referenced[side]]
+            targets = laws[side]
+            if spec.get("law"):
+                law, rest = law_of_key(spec["law"], laws[side])
+                if law is None or rest:
+                    R.add("error", "V9", f"scope.{side}[{j}]", f"法令群にない法令: {spec['law']}")
+                    continue
+                targets = [law]
+            nums, chap = spec.get("articles"), spec.get("chapter")
+            for law in targets:
+                for a in law.get("articles") or []:
+                    if a.get("deleted") or (nums is not None and a["id"] not in nums) or (chap and not path_matches(a, chap)):
+                        continue
+                    if a not in in_scope:
+                        in_scope.append(a)
+        missing = [a for a in in_scope if a["id"] not in referenced[side]]
+        multi = len(laws[side]) > 1
+        titles = {law_id(lw): law_title(lw) for lw in laws[side]}
+        lab = lambda a: (f"{titles.get(article_law_id(a['id']), '')} " if multi else "") + (a.get("label") or a["num"])  # noqa: E731
         comp.setdefault("coverage", {})[side] = {"in_scope": len(in_scope), "referenced": len(in_scope) - len(missing),
-                                                "not_referenced": missing}
+                                                "not_referenced": [lab(a) for a in missing]}
+        if multi:
+            comp["coverage"][side]["by_law"] = {
+                titles[lid]: {"in_scope": sum(1 for a in in_scope if article_law_id(a["id"]) == lid),
+                              "referenced": sum(1 for a in in_scope if article_law_id(a["id"]) == lid
+                                                and a["id"] in referenced[side])} for lid in titles}
         if missing:
-            R.add("info", "V9", f"scope.{side}", f"対象範囲のうち {len(missing)} 条が未検討: {missing[:15]}"
-                  + (" …" if len(missing) > 15 else ""))
+            nr = comp["coverage"][side]["not_referenced"]
+            R.add("info", "V9", f"scope.{side}", f"対象範囲のうち {len(missing)} 条が未検討: {nr[:15]}"
+                  + (" …" if len(nr) > 15 else ""))
+        # ---- V14 a related law that nothing uses
+        if multi:
+            used_laws = {article_law_id(a) for a in referenced[side]}
+            for lw in laws[side]:
+                if law_id(lw) not in used_laws:
+                    R.add("info", "V14", f"laws.{side}", f"{law_title(lw)} の条はどの組・規定なしの主張にも使われていません"
+                          "(検索範囲には入っている)")
 
     comp["verification"] = {
-        "tool": "jcl-compare/verify.py 0.1.0",
+        "tool": "jcl-compare/verify.py 0.2.0",
         "verified_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "errors": R.count("error"), "warnings": R.count("warn"),
         "quotes_total": sum(len(d.get("evidence") or []) for p in comp.get("pairs") or [] for d in p.get("differences") or []),

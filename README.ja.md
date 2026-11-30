@@ -8,7 +8,7 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#必要なもの)
-[![Version](https://img.shields.io/badge/version-0.7.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.8.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#クイックスタート)
 
 [特長](#特長) · [クイックスタート](#クイックスタート) · [出力例](#出力例) · [スキル一覧](#スキル一覧) · [詳しい使い方](#詳しい使い方) · [開発者向け](#開発者向け) · [ライセンス](#ライセンス)
@@ -147,7 +147,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
    # または pip install sentence-transformers
    ```
 
-2. 初回の実行時に、Hugging Face からモデルを取得します(既定は `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`、約0.22GB、Apache-2.0)。2回目以降はローカルのキャッシュ(`~/.cache/huggingface` など)を使います。
+2. 初回の実行時に、Hugging Face からモデルを取得します(既定は汎用の多言語モデル `intfloat/multilingual-e5-large`、約2.2GB、MIT)。2回目以降はローカルのキャッシュ(`~/.cache/huggingface` など)を使います。
    通信を制限している環境では、`huggingface.co` と、ファイル配信用の `us.aws.cdn.hf.co` を許可してください(配信の仕組みによっては `cdn-lfs.hf.co`、`cas-bridge.xethub.hf.co` も使います)。
 
 3. 比較する両法令の埋め込みを作り、`align.py` に渡します。
@@ -159,7 +159,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
        --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
    ```
 
-   埋め込みは法令ごとに `*.emb.json` にキャッシュされ(git の管理対象外)、法令が改正されたら変わった条だけを作り直します。精度を上げたいときは `--model intfloat/multilingual-e5-large`(約2.2GB)を指定します(日中で同じモデルを使うこと)。
+   埋め込みは法令ごとに `*.emb.json` にキャッシュされ(git の管理対象外)、法令が改正されたら変わった条だけを作り直します。軽くしたいときは `--model sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`(約0.22GB、上位10件の候補に正解が入る割合はやや下がる)を指定します(日中で同じモデルを使うこと)。
 
 </details>
 
@@ -169,7 +169,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 - 国家法律法规数据库(flk.npc.gov.cn)の API は公開仕様がなく、予告なく変わることがあります。中国法の取得に失敗したら、まず jcl-cn を確認してください。
 - インストールは Claude Code・Codex・Gemini CLI で確かめました(プラグインが読み込まれ、3つのスキルが見つかる)。Cursor と GitHub Copilot はまだ確かめておらず、比較を最後まで通したのは Claude だけです。
 - 主に環境法(環境基本法×生态环境法典)で試しています。労働法(労働契約法×劳动合同法)は対応候補の精度だけを測りました。正解表はどれもエージェントが作った仮のもので、専門家のレビュー前です。
-- 比較の結果(`jcl-comparison/0.1`)には各国1法令しか載せられません。そのため「規定なし」の裏付け検索も、その1法令の中だけで行います。施行令などの下位法令は、頼まない限り比較の範囲外とし、報告にそう書きます。
+- 各国で複数の法令をまとめて比べられます(法令群、`jcl-comparison/0.2`)。比べる法令は利用者が指定し、エージェントは引用されている法令や法令一覧から漏れを確かめて知らせるだけで、自分の判断では加えません。「規定なし」の裏付け検索は、その国の法令群のすべての法令で行います(群の外の法令は調べません)。施行令などの下位法令は、現時点では法令群に入れません。
 - モデルに条文を読ませる方式(2・3)は、「対応する条文がない」とはほとんど答えません。対応なしの判断は、エージェントが条文を読んで確かめます。
 
 ## 開発者向け

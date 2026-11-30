@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Evaluate article-alignment candidates against gold alignment sets.
 
-Gold sets (references/gold/*.json, schema jcl-gold/0.1) list, for each JP article,
-the CN articles that serve the same function (several allowed, [] = none).
+Gold sets (references/gold/*.json) list, for each JP article, the CN articles that
+serve the same function (several allowed, [] = none). jcl-gold/0.1: one law per side,
+keys and values are article numbers. jcl-gold/0.2: law sets ("jp" / "cn" are lists of
+files), keys and values are article ids, and "map" (bundle.py's map) limits each JP
+article's candidates to its group, as align.py --map does.
 
 What it does
   1. With --embeddings-dir (caches from embed.py): scores every JP x CN pair with
@@ -34,11 +37,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import align  # noqa: E402
-from jcl_common import load_json, load_law  # noqa: E402
+from jcl_common import load_json, load_law, plan_pools  # noqa: E402
 
 SKILL = Path(__file__).resolve().parent.parent
 SEM_WEIGHTS = (0.5, 0.7, 0.85, 1.0)
-DEFAULT_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+from embed import DEFAULT_MODEL  # noqa: E402
 
 
 def num(pid: str) -> str:
@@ -46,31 +49,47 @@ def num(pid: str) -> str:
 
 
 # ------------------------------------------------------------------ data
+def is_set(g) -> bool:
+    return isinstance(g.get("jp"), list)
+
+
 def build(gold_path: Path, emb_dir=None, model=DEFAULT_MODEL):
-    """One row per JP article with a gold entry: {"gold": set, "cands": [(cn num, {feature: value})]}."""
+    """One row per JP article with a gold entry: {"gold": set, "cands": [(cn key, {feature: value})]}.
+    Keys are article numbers (jcl-gold/0.1) or article ids (0.2, law sets)."""
     g = load_json(gold_path)
     base = gold_path.parent
-    jp, cn = load_law(base / g["jp"]), load_law(base / g["cn"])
-    J, C = align.profile(jp), align.profile(cn, g.get("cn_chapter"))
+    files = {k: (g[k] if is_set(g) else [g[k]]) for k in ("jp", "cn")}
+    jlaws = [load_law(base / f) for f in files["jp"]]
+    claws = [load_law(base / f) for f in files["cn"]]
+    J = [x for lw in jlaws for x in align.profile(lw)]
+    C = [x for lw in claws for x in align.profile(lw, g.get("cn_chapter"))]
     align.vectorize(J, C)
+    key = (lambda i: i) if is_set(g) else num
+    if is_set(g) and g.get("map"):
+        arts = {a["id"]: a for lw in jlaws + claws for a in lw.get("articles") or []}
+        pools, _ = plan_pools(jlaws, claws, [arts[x["id"]] for x in J], [arts[x["id"]] for x in C],
+                              g["map"].get("groups"))
+    else:
+        pools = None
     sem = None
     if emb_dir:
         import embed
         f = lambda law_rel: Path(emb_dir) / f"{Path(law_rel).stem}.{embed.slug(model)}.emb.json"  # noqa: E731
-        ej = align.load_embeddings(f(g["jp"]), jp, [x["id"] for x in J])
-        ec = align.load_embeddings(f(g["cn"]), cn, [x["id"] for x in C])
+        ej = align.load_embeddings_many([f(x) for x in files["jp"]], jlaws, [x["id"] for x in J])
+        ec = align.load_embeddings_many([f(x) for x in files["cn"]], claws, [x["id"] for x in C])
         sem = lambda a, b: align.semantic(ej, ec, a, b)  # noqa: E731
     rows = []
     for j in J:
-        jn = num(j["id"])
+        jn = key(j["id"])
         if jn not in g["gold"]:
             continue
+        pool = [c for c in C if pools is None or c["id"] in pools[j["id"]]]
         feats = []
-        for c in C:
+        for c in pool:
             form, lex = align.form_score(j, c)
-            feats.append((num(c["id"]), {"lexical": lex, "position": 1 - abs(j["pos"] - c["pos"]), "form": form}))
+            feats.append((key(c["id"]), {"lexical": lex, "position": 1 - abs(j["pos"] - c["pos"]), "form": form}))
         if sem:
-            sv = [sem(j["id"], c["id"]) for c in C]
+            sv = [sem(j["id"], c["id"]) for c in pool]
             zf = align.zscores([x["form"] for _, x in feats])
             zs = align.zscores(sv)
             for (_, x), s_, a, b in zip(feats, sv, zf, zs):
@@ -84,7 +103,8 @@ def build(gold_path: Path, emb_dir=None, model=DEFAULT_MODEL):
 def rows_from_candidates(gold_path: Path, cand_path: Path):
     """Rows whose candidates are already ranked in a jcl-alignment-candidates file (rank = list order)."""
     g, c = load_json(gold_path), load_json(cand_path)
-    by_jp = {num(r["id"]): r for r in c.get("jp_to_cn") or []}
+    key = (lambda i: i) if is_set(g) else num
+    by_jp = {key(r["id"]): r for r in c.get("jp_to_cn") or []}
     rows, missing = [], 0
     for jn, gold in g["gold"].items():
         r = by_jp.get(jn)
@@ -93,7 +113,7 @@ def rows_from_candidates(gold_path: Path, cand_path: Path):
             r = {"candidates": [], "no_clear_counterpart": None}
         cands = r.get("candidates") or []
         rows.append({"jp": jn, "gold": set(gold), "flag": r.get("no_clear_counterpart"),
-                     "cands": [(num(x["id"]), {"rank": -i}) for i, x in enumerate(cands)]})
+                     "cands": [(key(x["id"]), {"rank": -i}) for i, x in enumerate(cands)]})
     return rows, c, missing
 
 

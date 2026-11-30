@@ -25,11 +25,19 @@ correspondences: use bundle.py (tier 2: lightweight sub-agents, tier 3: the agen
 itself) for that. Without embeddings this script is meant for the textual and
 structural approaches, and no "no clear counterpart" flag is produced.
 
+Law sets (one-to-many, many-to-many): give every law of both sides; the side of
+each file is read from its jurisdiction, and --embeddings takes the embed.py cache
+of every law (article ids carry the law id, so the caches are simply merged).
+--map (the map.json of bundle.py, laws named by id or title) restricts each JP
+article's candidates to the CN articles its group allows, which is faster and
+keeps candidates inside the right law or chapter.
+
 Usage:
-  align.py JP.json CN.json [-o candidates.json] [--md candidates.md] [--top 3]
+  align.py LAW.json ... [-o candidates.json] [--md candidates.md] [--top 3]
            [--approach functional|textual|structural]
-           [--chapter-jp 総則] [--chapter-cn 总则]   # restrict to chapters/parts
-           [--embeddings JP.emb.json CN.emb.json] [--semantic-weight 0.85] [--sem-threshold 0.62]
+           [--chapter-jp 総則] [--chapter-cn 总则]   # restrict to chapters/parts (may name a law: 大気汚染防止法:第二章)
+           [--map map.json]
+           [--embeddings EMB.json ...] [--semantic-weight 0.85] [--sem-threshold T]   # T: per model (e5-large 0.87, MiniLM 0.62)
 """
 from __future__ import annotations
 
@@ -41,7 +49,8 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jcl_common import dump_json, load_json, load_law, norm_text, path_matches  # noqa: E402
+from jcl_common import (dump_json, law_id, law_title, load_json, load_law, load_sides, norm_text,  # noqa: E402
+                        path_matches, plan_pools, select_articles, short_title)
 from kanji_map import to_common  # noqa: E402
 
 CJK = re.compile(r"[一-鿿]")
@@ -53,7 +62,18 @@ FORM_WEIGHTS = {  # lexical, position
     "textual": (0.7, 0.3),
 }
 SEMANTIC_WEIGHT = 0.85
-SEM_THRESHOLD = 0.62
+# "no clear counterpart" threshold on the best semantic cosine. It depends on the model: E5 cosines sit
+# in a narrow, high band. Values from evaluate.py (references/evaluation.md).
+SEM_THRESHOLDS = {"multilingual-e5-large": 0.87, "paraphrase-multilingual-mpnet-base-v2": 0.65,
+                  "paraphrase-multilingual-MiniLM-L12-v2": 0.62}
+SEM_THRESHOLD = 0.62  # unknown models
+
+
+def sem_threshold(model) -> float:
+    name = str(model or "").split("/")[-1]
+    if name in SEM_THRESHOLDS:
+        return SEM_THRESHOLDS[name]
+    return SEM_THRESHOLDS["multilingual-e5-large"] if "e5" in name.lower() else SEM_THRESHOLD
 
 
 def bigrams(text: str) -> Counter:
@@ -89,8 +109,10 @@ def chapter_of(a) -> str:
     return " / ".join(p.get("title_plain") or p.get("title") or "" for p in a.get("path") or [])
 
 
-def profile(law, chapter=None):
-    arts = [a for a in law.get("articles") or [] if not a.get("deleted") and in_chapter(a, chapter)]
+def profile(law, chapter=None, arts=None):
+    """`arts`: the articles to profile (default: the law's articles in `chapter`). Position is relative within the law."""
+    if arts is None:
+        arts = [a for a in law.get("articles") or [] if not a.get("deleted") and in_chapter(a, chapter)]
     n = max(len(arts) - 1, 1)
     out = []
     for i, a in enumerate(arts):
@@ -136,6 +158,34 @@ def load_embeddings(path, law, ids):
     return {"model": e.get("model"), "vec": vec, "desc": desc}
 
 
+def load_embeddings_many(paths, laws, ids):
+    """Merge the embed.py caches of a law set (ids carry the law id, so they do not collide)."""
+    by_sha = {lw.get("content_sha256"): lw for lw in laws if lw.get("content_sha256")}
+    lids = {law_id(lw) for lw in laws}
+    merged = {"model": None, "vec": {}, "desc": {}}
+    for p in paths:
+        e = load_json(p)
+        if e.get("schema") != "jcl-embeddings/0.1":
+            sys.exit(f"{p}: jcl-embeddings/0.1 ではありません(embed.py で作る)")
+        vec = {i: x["v"] for i, x in (e.get("vectors") or {}).items()}
+        if not any(i.split(":")[1] in lids for i in vec if i.count(":") >= 2):
+            continue  # cache of a law that is not in this side's set
+        if merged["model"] not in (None, e.get("model")):
+            sys.exit(f"埋め込みモデルがそろっていません: {merged['model']} / {e.get('model')}")
+        merged["model"] = e.get("model")
+        cs = (e.get("law") or {}).get("content_sha256")
+        if cs and by_sha and cs not in by_sha:
+            print(f"[warn] {p}: 今の法令データより古い埋め込みなので使いません。embed.py を再実行してください", file=sys.stderr)
+            continue
+        merged["vec"].update(vec)
+        merged["desc"].update({i: x["v"] for i, x in (e.get("desc_vectors") or {}).items()})
+    missing = [i for i in ids if i not in merged["vec"]]
+    if missing:
+        print(f"[warn] 埋め込みのない条が {len(missing)} 件(意味の類似は 0 として扱う)。"
+              "法令群のすべての法令について embed.py の出力を --embeddings に渡す", file=sys.stderr)
+    return merged
+
+
 def semantic(ej, ec, jid, cid):
     a, b = ej["vec"].get(jid), ec["vec"].get(cid)
     if a is None or b is None:
@@ -170,46 +220,73 @@ def outline(profiles):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("jp")
-    ap.add_argument("cn")
+    ap.add_argument("laws", nargs="+", help="jcl-law files of both countries (side read from jurisdiction)")
     ap.add_argument("-o", "--output", default="-")
     ap.add_argument("--md", help="human/agent-readable candidate table (Markdown)")
     ap.add_argument("--top", type=int, default=3)
     ap.add_argument("--chapter-jp")
     ap.add_argument("--chapter-cn")
     ap.add_argument("--approach", default="functional", choices=sorted(FORM_WEIGHTS))
-    ap.add_argument("--embeddings", nargs=2, metavar=("JP_EMB", "CN_EMB"), help="embed.py の出力(日本、中国の順)")
+    ap.add_argument("--embeddings", nargs="+", metavar="EMB", help="embed.py の出力(両国のすべての法令の分。順不同)")
+    ap.add_argument("--map", help="bundle.py と同じ map.json。日本の各条の候補を、その組の中国の条に限る")
     ap.add_argument("--semantic-weight", type=float, default=SEMANTIC_WEIGHT)
-    ap.add_argument("--sem-threshold", type=float, default=SEM_THRESHOLD,
+    ap.add_argument("--sem-threshold", type=float, default=None,
                     help="最上位の意味の類似がこれ未満なら「明確な対応なし?」(埋め込みありのときだけ)")
     args = ap.parse_args()
     fw = FORM_WEIGHTS[args.approach]
 
-    jp, cn = load_law(args.jp), load_law(args.cn)
-    if jp.get("jurisdiction") != "JP" or cn.get("jurisdiction") != "CN":
-        sys.exit("1つ目に JP、2つ目に CN の jcl-law ファイルを指定してください(normalize.py 済みのもの)")
-    J, C = profile(jp, args.chapter_jp), profile(cn, args.chapter_cn)
+    sides = load_sides(args.laws)
+    jlaws, claws = [x for _, x in sides["JP"]], [x for _, x in sides["CN"]]
+    multi = len(jlaws) > 1 or len(claws) > 1
+
+    def side_profile(laws, chapter):
+        out = []
+        for lw in laws:
+            arts = select_articles([lw], [chapter]) if chapter else None
+            out += profile(lw, arts=arts) if arts is not None else profile(lw)
+        if multi:  # show which law each article belongs to
+            names = {law_id(lw): short_title(law_title(lw)) for lw in laws}
+            for x in out:
+                n = names.get(x["id"].split(":")[1], "")
+                x["label"] = f"{n} {x['label']}"
+                x["chapter"] = f"{n} / {x['chapter']}" if x["chapter"] else n
+        return out
+
+    J, C = side_profile(jlaws, args.chapter_jp), side_profile(claws, args.chapter_cn)
     if not J or not C:
         sys.exit("比較対象の条文が 0 件です(--chapter 指定を確認)")
+    groups = (load_json(args.map).get("groups") or []) if args.map else []
+    jarts = {a["id"]: a for lw in jlaws for a in lw.get("articles") or []}
+    carts = {a["id"]: a for lw in claws for a in lw.get("articles") or []}
+    pools, warns = plan_pools(jlaws, claws, [jarts[x["id"]] for x in J], [carts[x["id"]] for x in C], groups)
+    for w in warns:
+        print(f"[warn] {w}", file=sys.stderr)
+    allowed = {(j, c) for j, cs in pools.items() for c in cs}
     vectorize(J, C)
-    matrix = {(j["id"], c["id"]): form_score(j, c, fw) for j in J for c in C}
+    matrix = {(j["id"], c["id"]): form_score(j, c, fw) for j in J for c in C if (j["id"], c["id"]) in allowed}
     sem, model = {}, None
     if args.embeddings:
-        ej = load_embeddings(args.embeddings[0], jp, [x["id"] for x in J])
-        ec = load_embeddings(args.embeddings[1], cn, [x["id"] for x in C])
+        ej = load_embeddings_many(args.embeddings, jlaws, [x["id"] for x in J])
+        ec = load_embeddings_many(args.embeddings, claws, [x["id"] for x in C])
         if ej["model"] != ec["model"]:
-            sys.exit(f"日本と中国で埋め込みモデルが違います: {ej['model']} / {ec['model']}")
+            sys.exit(f"日本と中国で埋め込みモデルが違います(または片方の埋め込みがない): {ej['model']} / {ec['model']}")
         model = ej["model"]
-        sem = {(j["id"], c["id"]): semantic(ej, ec, j["id"], c["id"]) for j in J for c in C}
+        sem = {k: semantic(ej, ec, *k) for k in matrix}
     else:
         print("[warn] 埋め込みなし: 候補は漢字の重なり" + ("と位置" if fw[1] else "") + "だけで並べています。条文の機能による対応は測れないので、"
               "対応を探すには bundle.py(軽量モデルのサブエージェントかエージェント自身による判定)を使ってください",
               file=sys.stderr)
+    if args.sem_threshold is None:
+        args.sem_threshold = sem_threshold(model)
     s_w = args.semantic_weight
 
-    def top_for(side, others, key):
+    def top_for(side, all_others, key):
         res = []
         for x in side:
+            others = [o for o in all_others if key(x, o) in matrix]
+            if not others:
+                res.append((x, None, []))
+                continue
             base = [matrix[key(x, o)][0] for o in others]
             if sem:
                 sv = [sem[key(x, o)] for o in others]
@@ -243,8 +320,11 @@ def main():
     mode = "embedding" if sem else "form_only"
     out = {
         "schema": SCHEMA,
-        "jp": {"file": args.jp, "title": jp["law"]["title"], "articles": len(J)},
-        "cn": {"file": args.cn, "title": cn["law"]["title"], "articles": len(C)},
+        "jp": {"file": sides["JP"][0][0], "files": [f for f, _ in sides["JP"]],
+               "title": " + ".join(law_title(x) for x in jlaws), "articles": len(J)},
+        "cn": {"file": sides["CN"][0][0], "files": [f for f, _ in sides["CN"]],
+               "title": " + ".join(law_title(x) for x in claws), "articles": len(C)},
+        "map": groups or None,
         "approach": args.approach,
         "mode": mode,
         "method": ("並べ替えは (1-{s})×z(形の近さ) + {s}×z(意味の類似 semantic、{m})。形の近さ = 漢字 {wb} + 位置 {wp}。"
@@ -263,6 +343,8 @@ def main():
                                        "cn_label": next(c["label"] for c in C if c["id"] == b),
                                        "semantic": round(sem[(x["id"], b)], 3)})
     for x, bs, cands in cn_top:
+        if not cands and groups:
+            continue  # outside every group of the map: not compared at all
         out["cn_to_jp"].append({"id": x["id"], "label": x["label"], "chapter": x["chapter"],
                                 "excerpt": x["excerpt"], "no_clear_counterpart": no_cp(bs),
                                 "candidates": [cand(o, s, r, m) for o, s, r, m in cands]})
@@ -275,7 +357,7 @@ def main():
         return f"{c['label']}(" + (f"意味 {sm:.2f}, " if sm is not None else "") + f"形 {c['score']:.2f})"
 
     if args.md:
-        L = [f"# 対応候補: {jp['law']['title']} × {cn['law']['title']}(アプローチ: {args.approach})", "",
+        L = [f"# 対応候補: {out['jp']['title']} × {out['cn']['title']}(アプローチ: {args.approach})", "",
              "スコアは候補の並べ替え用。必ず両条文を読んで確定すること。"
              + (f"並びは埋め込み({model})による意味の類似を主にしている。" if sem else
                 "**埋め込みなし: 漢字の重なり" + ("と位置" if fw[1] else "") + "だけの並び。機能による対応は測っていない。**"), ""]

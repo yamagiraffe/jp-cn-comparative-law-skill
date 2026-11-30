@@ -22,6 +22,8 @@ CN_CODE = FIX / "cn" / "中华人民共和国生态环境法典_2026-03-12.json"
 EXAMPLE = SKILL / "examples" / "kihon_x_code" / "comparison.json"
 LABOR = REPO / "tests" / "fixtures" / "labor"
 JP_ROKEI = LABOR / "jp" / "419AC0000000128.json"
+JP_TAIKI = FIX / "jp" / "343AC0000000097.json"
+CN_PERMIT = FIX / "cn" / "排污许可管理条例_2021-01-24.json"
 CN_LAODONG = LABOR / "cn" / "中华人民共和国劳动合同法_2012-12-28.json"
 
 
@@ -241,6 +243,16 @@ class Approaches(unittest.TestCase):
             self.assertTrue(embed.model_cached(m, [root]))
             self.assertFalse(embed.model_cached("intfloat/multilingual-e5-large", [root]))
 
+    def test_default_model_and_thresholds(self):
+        """The default is a general-purpose multilingual model; the no-counterpart threshold follows the model."""
+        import align
+        import embed
+        self.assertEqual(embed.DEFAULT_MODEL, "intfloat/multilingual-e5-large")
+        self.assertEqual(embed.prefix_for(embed.DEFAULT_MODEL), "query: ")
+        self.assertEqual(align.sem_threshold(embed.DEFAULT_MODEL), 0.87)
+        self.assertEqual(align.sem_threshold(embed.LIGHT_MODEL), 0.62)
+        self.assertEqual(align.sem_threshold("test"), align.SEM_THRESHOLD)
+
     def test_zscores(self):
         import align
         z = align.zscores([1.0, 2.0, 3.0])
@@ -437,9 +449,12 @@ class Evaluation(unittest.TestCase):
     def test_gold_files_valid(self):
         for p in (SKILL / "references" / "gold").glob("*.json"):
             g = json.loads(p.read_text(encoding="utf-8"))
-            self.assertEqual(g["schema"], "jcl-gold/0.1")
-            self.assertTrue((p.parent / g["jp"]).exists(), p)
-            self.assertTrue((p.parent / g["cn"]).exists(), p)
+            self.assertIn(g["schema"], ("jcl-gold/0.1", "jcl-gold/0.2"))
+            for k in ("jp", "cn"):
+                for f in (g[k] if g["schema"] == "jcl-gold/0.2" else [g[k]]):
+                    self.assertTrue((p.parent / f).exists(), p)
+            if g["schema"] == "jcl-gold/0.2":  # keys and values are article ids of the listed laws
+                self.assertTrue(all(k.startswith("JP:") and all(x.startswith("CN:") for x in v) for k, v in g["gold"].items()))
 
 
 @unittest.skipUnless(JP_ROKEI.exists() and CN_LAODONG.exists(), "labor fixtures missing")
@@ -550,6 +565,230 @@ class Bundles(unittest.TestCase):
             # re-running make removes answers to the old bundles
             self._make(t)
             self.assertFalse(list(d.glob("*.answer.json")))
+
+
+@unittest.skipUnless(JP_KIHON.exists() and JP_TAIKI.exists() and CN_CODE.exists(), "fixtures missing")
+class LawSets(unittest.TestCase):
+    """jcl-comparison/0.2: several laws per side (one-to-many, many-to-many)."""
+
+    TAIKI3 = "JP:343AC0000000097:art3"
+
+    def _base(self):
+        comp = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+        comp["schema"] = "jcl-comparison/0.2"
+        comp["laws"] = {
+            "JP": [{"file": str(JP_KIHON), "role": "primary", "selected_by": "user"},
+                   {"file": str(JP_TAIKI), "role": "related", "selected_by": "suggested",
+                    "reason": "環境基本法の公害防止の規制を具体化する個別法"}],
+            "CN": [{"file": str(CN_CODE), "role": "primary", "selected_by": "user"}]}
+        comp["omission_check"] = {"method": "lawset.py cited と e-Gov の法令名検索(大気)",
+                                  "candidates": [{"side": "JP", "title": "大気汚染防止法", "decision": "added"},
+                                                 {"side": "JP", "title": "水質汚濁防止法", "decision": "declined"}]}
+        # the example's JP absence claims were checked against 環境基本法 only; 大気汚染防止法 now hits some terms
+        comp["absences"] = [a for a in comp["absences"] if a["side"] == "CN"]
+        comp["scope"]["JP"] = [{"law": "環境基本法", "chapter": "総則", "label": "環境基本法 第一章"}]
+        return comp
+
+    def _verify(self, comp, t):
+        src = Path(t) / "c.json"
+        src.write_text(json.dumps(comp, ensure_ascii=False), encoding="utf-8")
+        r = run(SKILL / "scripts" / "verify.py", src)
+        return r, Path(t) / "c.verified.json"
+
+    ABSENCE = {"side": "JP", "claim": "日本には排出基準の規定がない", "search_terms": ["排出基準"],
+               "equivalents_considered": "テスト"}
+
+    def test_absence_is_searched_in_every_law_of_the_set(self):
+        """The bug a law set fixes: an absence claim passed because only one law was searched."""
+        with tempfile.TemporaryDirectory() as t:
+            one = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+            for s in ("JP", "CN"):
+                one["laws"][s]["file"] = str((EXAMPLE.parent / one["laws"][s]["file"]).resolve())
+            one["absences"].append(dict(self.ABSENCE))
+            r, _ = self._verify(one, t)
+            self.assertEqual(r.returncode, 0, r.stderr)  # 環境基本法 alone has no 排出基準
+            comp = self._base()
+            comp["absences"].append(dict(self.ABSENCE))
+            r, out = self._verify(comp, t)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("V7", r.stderr)
+            ab = json.loads(out.read_text(encoding="utf-8"))["absences"][-1]
+            self.assertEqual(ab["searched_laws"], ["環境基本法", "大気汚染防止法"])
+            self.assertTrue(any(h["article"] == self.TAIKI3 and h["law"] == "大気汚染防止法" for h in ab["search_hits"]))
+
+    def test_pairs_across_laws_verify_and_report(self):
+        comp = self._base()
+        comp["pairs"].append({
+            "pair_id": "P99", "topic": "排出基準", "jp_articles": [self.TAIKI3],
+            "cn_articles": ["CN:96630961659b4d87a65b7b1c595097fa:art4"], "relation": "partial",
+            "alignment_confidence": 0.95, "summary": "テスト",
+            "differences": [{"diff_id": "P99-D1", "type": "共通", "summary": "テスト", "confidence": 0.95,
+                             "evidence": [{"article": self.TAIKI3, "quote": "ばい煙に係る排出基準は"},
+                                          {"article": "CN:96630961659b4d87a65b7b1c595097fa:art1",
+                                           "quote": "为了保护生态环境", "translation": "生態環境を保護するため"}]}]})
+        comp["law_map"] = [{"jp": ["環境基本法"], "cn": ["生态环境法典:总则"]},
+                           {"jp": ["343AC0000000097"], "cn": ["生态环境法典:大气污染防治"], "note": "テスト"}]
+        with tempfile.TemporaryDirectory() as t:
+            r, out = self._verify(comp, t)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            v = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual([m["title"] for m in v["laws"]["JP"]], ["環境基本法", "大気汚染防止法"])
+            self.assertIn("by_law", v["coverage"]["JP"])
+            md = Path(t) / "r.md"
+            r = run(SKILL / "scripts" / "report.py", out, "-o", md)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            text = md.read_text(encoding="utf-8")
+            self.assertIn("大気汚染防止法 第三条", text)
+            self.assertIn("| 日本 | 大気汚染防止法(関連) |", text)
+            self.assertIn("比較対象の法令の選び方と漏れの確認", text)
+            self.assertIn("水質汚濁防止法: ユーザーの判断で加えない", text)
+            self.assertIn("法令・章の対応", text)
+
+    def test_law_set_checks(self):
+        with tempfile.TemporaryDirectory() as t:
+            comp = self._base()
+            comp["laws"]["JP"].append({"file": str(FIX / "jp" / "405AC0000000091_2020-01-01.json"), "selected_by": "user"})
+            r, _ = self._verify(comp, t)
+            self.assertIn("同じ法令です", r.stderr)  # an older version of a law already in the set
+            comp = self._base()
+            comp["schema"] = "jcl-comparison/0.1"
+            r, _ = self._verify(comp, t)
+            self.assertIn("jcl-comparison/0.2 にする", r.stderr)
+            comp = self._base()
+            comp["laws"]["JP"][1].pop("selected_by")
+            comp["omission_check"]["candidates"][1]["decision"] = "pending"
+            comp["law_map"] = [{"jp": ["水質汚濁防止法:第二章"], "cn": ["总则"]}]
+            comp["pairs"][0]["jp_articles"] = ["JP:345AC0000000138:art1"]
+            r, _ = self._verify(comp, t)
+            self.assertIn("[warn] V14 laws.JP[1]: selected_by", r.stderr)
+            self.assertIn("pending", r.stderr)
+            self.assertIn("[error] V14 law_map[0].jp", r.stderr)
+            self.assertIn("その法令は laws にありません", r.stderr)
+            comp = self._base()
+            comp.pop("omission_check")
+            if CN_PERMIT.exists():
+                comp["laws"]["CN"].append({"file": str(CN_PERMIT), "selected_by": "user"})
+            r, _ = self._verify(comp, t)
+            self.assertEqual(r.returncode, 0, r.stderr)  # warnings only
+            self.assertIn("[warn] V14 omission_check", r.stderr)
+            if CN_PERMIT.exists():
+                self.assertIn("下位法令", r.stderr)
+            self.assertIn("[info] V14 laws.JP: 大気汚染防止法 の条はどの組", r.stderr)
+
+    def test_selectors(self):
+        from jcl_common import law_of_key, load_law, select_articles, unknown_law_keys
+        laws = [load_law(JP_KIHON), load_law(JP_TAIKI)]
+        self.assertIs(law_of_key("大気汚染防止法:第二章", laws)[0], laws[1])
+        self.assertEqual(law_of_key("343AC0000000097", laws)[1], "")
+        self.assertIsNone(law_of_key("総則", laws)[0])
+        nums = lambda ks: {a["id"] for a in select_articles(laws, ks)}  # noqa: E731
+        self.assertEqual(nums(["大気汚染防止法:3"]), {self.TAIKI3})
+        self.assertEqual(nums(["3"]), {"JP:405AC0000000091:art3", self.TAIKI3})  # no law: every law of the side
+        self.assertEqual(len(nums(["環境基本法"])), sum(1 for a in laws[0]["articles"] if not a.get("deleted")))
+        self.assertEqual(unknown_law_keys(["水質汚濁防止法:第二章", "第二章", "30:31"], laws), ["水質汚濁防止法:第二章"])
+        # a chapter number names that chapter only (not 第二章の二 … of 大気汚染防止法)
+        ch2 = [a for a in select_articles(laws, ["大気汚染防止法:第二章"])]
+        self.assertTrue(ch2 and all(a["path"][0]["title"].replace("　", " ").startswith("第二章 ") for a in ch2), ch2[:1])
+
+    MAP = {"groups": [{"jp": ["環境基本法"], "cn": ["生态环境法典:基本规定"]},
+                      {"jp": ["大気汚染防止法:1-5"], "cn": ["大气污染防治"]}]}
+
+    def _make(self, t, *extra, mp=MAP):
+        f = Path(t) / "map.json"
+        f.write_text(json.dumps(mp, ensure_ascii=False), encoding="utf-8")
+        return run(SKILL / "scripts" / "bundle.py", "make", JP_KIHON, CN_CODE, JP_TAIKI, "--map", f,
+                   "--chapter-jp", "総則", "--out-dir", Path(t) / "b", *extra)
+
+    def test_bundles_for_a_law_set(self):
+        with tempfile.TemporaryDirectory() as t:
+            r = run(SKILL / "scripts" / "bundle.py", "make", JP_KIHON, JP_TAIKI, CN_CODE, "--out-dir", Path(t) / "b")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("map が必要", r.stderr)
+            r = run(SKILL / "scripts" / "bundle.py", "outline", JP_KIHON, JP_TAIKI, CN_CODE)
+            self.assertIn("| 日本 | 大気汚染防止法 | 343AC0000000097 |", r.stdout)
+            r = self._make(t, "--warn-tokens", "5000")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = json.loads(r.stdout)
+            man = json.loads((Path(t) / "b" / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual([u["id"] for u in out["units"]], ["405AC0000000091", "343AC0000000097"])
+            self.assertEqual(man["split"], "law")
+            self.assertEqual([e["law_id"] for e in man["jp"]], ["405AC0000000091", "343AC0000000097"])
+            for b in man["bundles"]:
+                pool = {c.rsplit("art", 1)[1] for c in b["cn_pool"]}
+                if b["unit"] == "343AC0000000097":
+                    self.assertTrue(all(j.startswith("JP:343AC0000000097:") for j in b["jp"]))
+                    # 大气污染防治 (分编) and the 大气污染防治 section of 法律责任, not 总则
+                    self.assertTrue(all(186 <= int(n) <= 265 or 1113 <= int(n) <= 1134 for n in pool), pool)
+                else:
+                    self.assertEqual({int(n) for n in pool}, set(range(1, 16)))
+            self.assertTrue(any("さらに章で分ける" in w for w in out["warnings"]))
+            self.assertIn("トークンが多すぎます", r.stderr)
+            text = (Path(t) / "b" / "bundle_01.md").read_text(encoding="utf-8")
+            self.assertIn("### 環境基本法 第一条", text)
+            # split runs: merge one unit while the other is still unanswered
+            unit = [b for b in man["bundles"] if b["unit"] == "343AC0000000097"]
+            for b in unit:
+                ans = [{"jp": j, "candidates": [{"cn": b["cn_pool"][0], "confidence": 0.6, "why": "テスト"}]} for j in b["jp"]]
+                (Path(t) / "b" / b["answer"]).write_text(json.dumps({"bundle": b["name"], "answers": ans}), encoding="utf-8")
+            self.assertNotEqual(run(SKILL / "scripts" / "bundle.py", "merge", Path(t) / "b", "-o", Path(t) / "c.json").returncode, 0)
+            r = run(SKILL / "scripts" / "bundle.py", "merge", Path(t) / "b", "--unit", "大気汚染防止法", "-o", Path(t) / "c.json")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            c = json.loads((Path(t) / "c.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(c["jp_to_cn"]), sum(len(b["jp"]) for b in unit))
+            self.assertEqual(len(c["jp"]["files"]), 1)  # only the unit's law
+            self.assertEqual(c["unit"], "343AC0000000097")
+            self.assertTrue(all(r["no_clear_counterpart"] is None for r in c["cn_to_jp"]))  # other units not seen
+            self.assertTrue(c["jp_to_cn"][0]["label"].startswith("大気汚染防止法 "))
+            bad = {"groups": [{"jp": ["水質汚濁防止法"], "cn": ["总则"]}]}
+            r = self._make(t, mp=bad)
+            self.assertIn("指定した日本の法令にない法令", r.stderr)
+
+    def test_align_for_a_law_set(self):
+        import embed
+        from jcl_common import load_law
+        with tempfile.TemporaryDirectory() as t:
+            special = {"JP:343AC0000000097:art3": 7, "CN:96630961659b4d87a65b7b1c595097fa:art200": 7}
+            paths = []
+            for k, f in enumerate((JP_KIHON, JP_TAIKI, CN_CODE)):
+                law = load_law(f)
+                vecs = {}
+                for i, a in enumerate(a for a in law["articles"] if a.get("id")):
+                    v = [0.0] * 8
+                    v[special.get(a["id"], i % 7)] = 1.0
+                    vecs[a["id"]] = {"sha": "x", "v": v}
+                p = Path(t) / f"e{k}.json"
+                p.write_text(json.dumps({"schema": embed.SCHEMA, "model": "test", "law": {
+                    "jurisdiction": law["jurisdiction"]}, "vectors": vecs}), encoding="utf-8")
+                paths.append(p)
+            mp = Path(t) / "map.json"
+            mp.write_text(json.dumps({"groups": [{"jp": ["大気汚染防止法"], "cn": ["大气污染防治"]}]}, ensure_ascii=False),
+                          encoding="utf-8")
+            r = run(SKILL / "scripts" / "align.py", JP_KIHON, JP_TAIKI, CN_CODE, "--map", mp,
+                    "--embeddings", *paths, "-o", Path(t) / "out.json")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = json.loads((Path(t) / "out.json").read_text(encoding="utf-8"))
+            row = next(x for x in out["jp_to_cn"] if x["id"] == "JP:343AC0000000097:art3")
+            self.assertEqual(row["candidates"][0]["id"], "CN:96630961659b4d87a65b7b1c595097fa:art200")
+            self.assertTrue(row["label"].startswith("大気汚染防止法 "))
+            for x in out["jp_to_cn"]:
+                if x["id"].startswith("JP:343AC0000000097:"):  # restricted to 大气污染防治 (分编 and 法律责任 section)
+                    self.assertTrue(all(186 <= int(n) <= 265 or 1113 <= int(n) <= 1134
+                                        for n in (c["id"].rsplit("art", 1)[1] for c in x["candidates"])), x["candidates"])
+
+    def test_cited_laws_for_the_omission_check(self):
+        r = run(SKILL / "scripts" / "lawset.py", "cited", JP_ROKEI, CN_LAODONG)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout)
+        row = next(x for x in out["cited"] if x["title"] == "労働基準法")
+        self.assertEqual(row["kind"], "statute")
+        self.assertEqual(row["law_number"], "昭和二十二年法律第四十九号")
+        oc = next(c for c in out["omission_check"]["candidates"] if c["title"] == "労働基準法")
+        self.assertEqual(oc["decision"], "pending")
+        r = run(SKILL / "scripts" / "lawset.py", "cited", JP_KIHON, JP_TAIKI, CN_CODE)
+        titles = {x["title"] for x in json.loads(r.stdout)["cited"]}
+        self.assertIn("鉱山保安法", titles)     # "又は鉱山保安法（…）": words before the title are cut
+        self.assertIn("中华人民共和国森林法", titles)
+        self.assertNotIn("環境基本法", titles)  # in the set
 
 
 class Packaging(unittest.TestCase):
