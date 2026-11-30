@@ -928,6 +928,8 @@ class Packaging(unittest.TestCase):
                 install = z.read("jcl-plugin/INSTALL.md").decode("utf-8")
                 self.assertIn(version, install)
                 self.assertNotIn("{version}", install)
+        for h in sorted((REPO / "trial").glob("handout.*.html")):  # 配布用の手順書の版と zip 名
+            self.assertIn(f"jcl-trial-{version}.zip", h.read_text(encoding="utf-8"), h.name)
 
 
 if __name__ == "__main__":

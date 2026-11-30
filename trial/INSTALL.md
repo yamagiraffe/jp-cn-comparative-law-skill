@@ -6,6 +6,8 @@
 
 ## 1. 置き場所に展開する
 
+> Windows の注意: PowerShell は外部コマンドの引数の `~` を展開しない。この手順の `~/jcl-plugin` は `"$env:USERPROFILE\jcl-plugin"` のように絶対パスで渡す(Git Bash なら `~` のままでよい)。`python3` は `py` に読み替える。
+
 - 置き場所は `~/jcl-plugin`(Windows では `%USERPROFILE%\jcl-plugin`)。エージェントはこのフォルダからプラグインを読み込むので、利用者に「このフォルダは消さないでください」と伝える。
 - 渡されたのがzipなら、そこに展開する。zipの中は `jcl-plugin/` フォルダ1つなので、ホームフォルダに展開すればよい。macOS では `ditto -x -k <zip> ~`、Windows では `Expand-Archive <zip> -DestinationPath $env:USERPROFILE`、Linux では `unzip <zip> -d ~`(どれでも可。Python の `zipfile` でもよい)。
 - すでに展開済みのフォルダ(Finder がzipを自動で開いた場合など)を渡されたら、それを `~/jcl-plugin` にコピーする。
@@ -52,9 +54,11 @@ Node.js があれば `npx skills add ~/jcl-plugin --skill '*' -g` で3つのス�
 python3 ~/jcl-plugin/skills/jcl-compare/scripts/embed.py --check
 ```
 
-`ready: false` なら、利用者に次の選択肢を示して選んでもらう。準備を選んだときだけ、`note` の内容に沿って準備する。
+(Windows は `py "$env:USERPROFILE\jcl-plugin\skills\jcl-compare\scripts\embed.py" --check`)
 
-- **既定のモデルを準備する(勧める)**: `pip install fastembed` のあと、汎用の多言語モデル `intfloat/multilingual-e5-large`(約2.2GB)を Hugging Face から一度だけダウンロードする。回線によっては数十分かかり、空き容量は3GBほど要る。モデルの保存先は `FASTEMBED_CACHE_PATH` で一時フォルダの外に決めておく(README「はじめての方へ」の手順6)。
+`ready: false` なら、利用者に次の選択肢を示して選んでもらう。準備を選んだときだけ、`note` の内容に沿って準備する。Codex では、インストールとダウンロードが作業用フォルダの外に書き込むので、サンドボックスの外での実行の許可を求めることになると先に伝える。
+
+- **既定のモデルを準備する(勧める)**: `pip install fastembed` のあと、汎用の多言語モデル `intfloat/multilingual-e5-large`(約2.2GB)を Hugging Face から一度だけダウンロードする。回線によっては数十分かかり、空き容量は3GBほど要る。fastembed は保存先を指定しないとモデルを一時フォルダに置き、再起動で消えることがある。**ダウンロードの前に**、`FASTEMBED_CACHE_PATH`(例: `~/.cache/fastembed`)をシェルの設定に書いて残す(macOS は `~/.zshrc`、Linux は `~/.bashrc` に `export FASTEMBED_CACHE_PATH="$HOME/.cache/fastembed"`、Windows は `setx FASTEMBED_CACHE_PATH "$env:USERPROFILE\.cache\fastembed"`)。ダウンロードも同じ値で行い、エージェントの再起動後に `embed.py --check` が `ready: true` になることを確かめる(README「はじめての方へ」の手順6)。
 - **軽いモデルにする**: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`(約0.22GB)。候補の精度はやや下がる。スキルは既定のモデルで確かめるので、比較を頼むときに「埋め込みは MiniLM で」と添えてもらう必要がある(エージェントは `--model` を付けて `embed.py --check` と `embed.py` を実行する)。
 - **今は準備しない**: それでも比較はできる。その場合、比較のたびにモデルが条文を読んで候補を選ぶため、トークン(AIサービスの利用量)を多く使う。始める前に推定トークン数を示して了承を求める。
 

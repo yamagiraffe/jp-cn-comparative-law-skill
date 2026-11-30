@@ -1,0 +1,2 @@
+# bash の手順は CRLF だと動かない(Windows の autocrlf 対策)
+*.sh text eol=lf

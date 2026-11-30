@@ -45,15 +45,15 @@
 <span class="cmd">mkdir jcl-work
 cd jcl-work
 claude</span>
-<p class="note">Codex: install with <code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code> (Windows: <code>irm https://chatgpt.com/codex/install.ps1 | iex</code>) and run <code>codex</code> in the same folder. In step 3 the agent explains the network setting Codex needs to fetch statutes.</p>
+<p class="note">Codex: install with <code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code> (Windows: <code>powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"</code>) and run <code>codex</code> in the same folder. In step 3 the agent explains the network setting Codex needs to fetch statutes.</p>
 
 <h2>3. Ask the agent to install the zip</h2>
 <p>Leave the zip in your Downloads folder (no need to unpack; if it was unpacked automatically, say “the jcl-plugin folder in Downloads”) and type:</p>
 <span class="ask">Install jcl-trial-0.9.0.zip from my Downloads folder</span>
-<p>The agent unpacks it to <code>jcl-plugin</code> in your home folder and registers the skills (<b>do not delete that folder</b>). When it asks for permission to run a command, read it and allow it. Then quit with <code>/exit</code> and start <code>claude</code> again. Next time: open the terminal, <code>cd jcl-work</code>, then <code>claude</code>.</p>
+<p>The agent unpacks it to <code>jcl-plugin</code> in your home folder and registers the skills (<b>do not delete that folder</b>). When it asks for permission to run a command, read it and allow it. Then quit with <code>/exit</code> and start <code>claude</code> again (Codex: <code>/quit</code>, then <code>codex</code>). Next time: open the terminal, <code>cd jcl-work</code>, then <code>claude</code>.</p>
 
 <h2>4. Embedding model (optional, recommended)</h2>
-<p>Finding candidate counterpart articles with a local <b>embedding model</b> is fast and almost free. At the end of the installation the agent asks whether to set it up. The default is the general multilingual model <code>multilingual-e5-large</code> (<b>about 2.2 GB</b>, downloaded once; this can take tens of minutes). A lighter option is MiniLM (about 0.22 GB, somewhat less accurate). <b>You can compare without it.</b> The model then reads the articles to pick candidates, which uses many more tokens, so the agent <b>shows an estimated token count and asks before it starts</b>. You can set it up later by asking “Set up embeddings for jcl”.</p>
+<p>Finding candidate counterpart articles with a local <b>embedding model</b> is fast and almost free. At the end of the installation the agent asks whether to set it up. The default is the general multilingual model <code>multilingual-e5-large</code> (<b>about 2.2 GB</b>, downloaded once; this can take tens of minutes). <b>You can compare without it.</b> The model then reads the articles to pick candidates, which uses many more tokens, so the agent <b>shows an estimated token count and asks before it starts</b>. You can set it up later by asking “Set up embeddings for jcl”.</p>
 
 <h2>5. Try it</h2>
 <span class="ask">Is China’s 环境保护法 still in force?</span>

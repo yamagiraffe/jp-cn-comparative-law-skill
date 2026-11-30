@@ -10,7 +10,8 @@ marketplace ("install this zip" -> the agent follows jcl-plugin/INSTALL.md):
     .claude-plugin/marketplace.json the repo's entry, with source "./" instead of the GitHub url
     plugin.json, gemini-extension.json, skills/, assets/, README*.md, LICENSE, NOTICE.md
 
-Tests, evals and caches are left out, as in the .plugin package. Python's zipfile is used
+Only files tracked by git are packed (when run in a checkout). Tests, evals and caches are
+left out, as in the .plugin package. Python's zipfile is used
 (not the macOS zip command) so non-ASCII file names get the UTF-8 flag.
 
 Usage (from the repo root):
@@ -21,6 +22,7 @@ import argparse
 import fnmatch
 import json
 import os
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -33,8 +35,18 @@ EXCLUDE = ["*/marketplace.json", "*/tests/*", "*/evals/*", "*__pycache__*", "*.p
            "*.DS_Store", "*.emb.json", "*/work/*", "*/out/*", "*/cache/*"]
 
 
+def _tracked(repo: Path):
+    """Files tracked by git (so untracked scratch files are never shipped), or None outside a checkout."""
+    try:
+        out = subprocess.run(["git", "-C", str(repo), "ls-files", "-z"], capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return {p for p in out.decode("utf-8").split("\0") if p}
+
+
 def files_to_pack(repo: Path = REPO):
     """Repo-relative POSIX paths copied as they are."""
+    tracked = _tracked(repo)
     out = []
     for s in SOURCES:
         p = repo / s
@@ -44,7 +56,8 @@ def files_to_pack(repo: Path = REPO):
         for d, _, fs in os.walk(p):
             for f in fs:
                 out.append((Path(d) / f).relative_to(repo).as_posix())
-    return sorted(x for x in out if not any(fnmatch.fnmatch(x, e) for e in EXCLUDE))
+    return sorted(x for x in out
+                  if (tracked is None or x in tracked) and not any(fnmatch.fnmatchcase(x, e) for e in EXCLUDE))
 
 
 def local_marketplace(repo: Path = REPO) -> dict:

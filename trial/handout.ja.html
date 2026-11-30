@@ -45,15 +45,15 @@
 <span class="cmd">mkdir jcl-work
 cd jcl-work
 claude</span>
-<p class="note">Codex の場合は <code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code>(Windows は <code>irm https://chatgpt.com/codex/install.ps1 | iex</code>)で入れ、同じフォルダで <code>codex</code> を起動します。法令の取得に必要な通信の設定は、手順3でエージェントが案内します。</p>
+<p class="note">Codex の場合は <code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code>(Windows は <code>powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"</code>)で入れ、同じフォルダで <code>codex</code> を起動します。法令の取得に必要な通信の設定は、手順3でエージェントが案内します。</p>
 
 <h2>3. zip を入れてもらう</h2>
 <p>zip はダウンロードしたまま(展開不要。自動で展開されたら「ダウンロードにある jcl-plugin フォルダを入れて」)、Claude Code の入力欄でこう頼みます。</p>
 <span class="ask">ダウンロードフォルダにある jcl-trial-0.9.0.zip を入れて</span>
-<p>エージェントがホームフォルダの <code>jcl-plugin</code> に展開してスキルを登録します(<b>このフォルダは消さないでください</b>)。途中でコマンドの実行を許可するか聞かれたら、内容を確かめて許可します。終わったら <code>/exit</code> で終了し、<code>claude</code> で起動し直します。2回目からは、ターミナルで <code>cd jcl-work</code> のあと <code>claude</code>。</p>
+<p>エージェントがホームフォルダの <code>jcl-plugin</code> に展開してスキルを登録します(<b>このフォルダは消さないでください</b>)。途中でコマンドの実行を許可するか聞かれたら、内容を確かめて許可します。終わったら <code>/exit</code> で終了し、<code>claude</code> で起動し直します(Codex は <code>/quit</code> のあと <code>codex</code>)。2回目からは、ターミナルで <code>cd jcl-work</code> のあと <code>claude</code>。</p>
 
 <h2>4. 埋め込みモデル(任意、勧めます)</h2>
-<p>対応する条文の候補は、手元の<b>埋め込みモデル</b>で探すと速く、ほぼ費用がかかりません。導入の最後にエージェントが準備するか聞いてきます。既定は汎用の多言語モデル <code>multilingual-e5-large</code>(<b>約2.2GB</b>、初回だけダウンロード、回線によっては数十分)、軽い代わりは MiniLM(約0.22GB、精度はやや下がる)。<b>準備しなくても比較はできます</b>。その場合はモデルが条文を読んで候補を選ぶのでトークン(利用量)を多く使い、エージェントは<b>始める前に推定トークン数を示して了承を求めます</b>。後から「jcl の埋め込みを使えるように準備して」と頼むこともできます。</p>
+<p>対応する条文の候補は、手元の<b>埋め込みモデル</b>で探すと速く、ほぼ費用がかかりません。導入の最後にエージェントが準備するか聞いてきます。既定は汎用の多言語モデル <code>multilingual-e5-large</code>(<b>約2.2GB</b>、初回だけダウンロード、回線によっては数十分)。<b>準備しなくても比較はできます</b>。その場合はモデルが条文を読んで候補を選ぶのでトークン(利用量)を多く使い、エージェントは<b>始める前に推定トークン数を示して了承を求めます</b>。後から「jcl の埋め込みを使えるように準備して」と頼むこともできます。</p>
 
 <h2>5. 試す</h2>
 <div class="grid"><span class="ask">中国の环境保护法はまだ有効?</span><span class="ask">日本の環境基本法と中国の生态环境法典の総則を比べて</span></div>
