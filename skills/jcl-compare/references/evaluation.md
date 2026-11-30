@@ -123,7 +123,7 @@
 上の表は `evaluate.py` が生成する。目印のコメントより下の節は手で書いたもので、再生成しても残る。
 
 ```bash
-python3 scripts/evaluate.py --md references/evaluation.md   # 埋め込みなし。標準ライブラリのみ
+python3 scripts/evaluate.py   # 埋め込みなし。標準ライブラリのみ(--md を付けると上の埋め込みの行が消えるので付けない)
 # 埋め込みあり(pip install fastembed、初回はモデルの取得に Hugging Face への接続が必要)
 python3 scripts/embed.py ../../tests/fixtures/env-law/jp/*.json ../../tests/fixtures/env-law/cn/*.json \
     ../../tests/fixtures/labor/jp/*.json ../../tests/fixtures/labor/cn/*.json --out-dir work/emb

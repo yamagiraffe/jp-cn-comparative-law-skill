@@ -42,7 +42,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jcl_common import (COMPARISON_SCHEMA, article_index, dump_json, field, iter_articles,  # noqa: E402
-                        load_json, load_law, needs_translation, norm_text, report_lang, sha256)
+                        load_json, load_law, needs_translation, norm_text, path_matches, report_lang, sha256)
 from kanji_map import to_common  # noqa: E402
 
 RELATIONS = {"equivalent", "partial", "broader_jp", "broader_cn", "jp_only", "cn_only", "not_comparable"}
@@ -366,7 +366,7 @@ def main():
                 continue
             if nums is not None and a["id"] not in nums:
                 continue
-            if chap and not any(chap in (p.get("title") or "") for p in a.get("path") or []):
+            if chap and not path_matches(a, chap):
                 continue
             in_scope.append(a)
         missing = [a.get("label") or a["num"] for a in in_scope if a["id"] not in referenced[side]]

@@ -41,7 +41,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jcl_common import dump_json, load_json, load_law, norm_text  # noqa: E402
+from jcl_common import dump_json, load_json, load_law, norm_text, path_matches  # noqa: E402
 from kanji_map import to_common  # noqa: E402
 
 CJK = re.compile(r"[一-鿿]")
@@ -82,9 +82,7 @@ def cos(a: dict, b: dict) -> float:
 
 
 def in_chapter(a, needle):
-    if not needle:
-        return True
-    return any(needle in (p.get("title") or "") for p in a.get("path") or [])
+    return path_matches(a, needle)
 
 
 def chapter_of(a) -> str:
@@ -204,7 +202,7 @@ def main():
         model = ej["model"]
         sem = {(j["id"], c["id"]): semantic(ej, ec, j["id"], c["id"]) for j in J for c in C}
     else:
-        print("[warn] 埋め込みなし: 候補は漢字の重なりと位置だけで並べています。条文の機能による対応は測れないので、"
+        print("[warn] 埋め込みなし: 候補は漢字の重なり" + ("と位置" if fw[1] else "") + "だけで並べています。条文の機能による対応は測れないので、"
               "対応を探すには bundle.py(軽量モデルのサブエージェントかエージェント自身による判定)を使ってください",
               file=sys.stderr)
     s_w = args.semantic_weight
@@ -280,7 +278,7 @@ def main():
         L = [f"# 対応候補: {jp['law']['title']} × {cn['law']['title']}(アプローチ: {args.approach})", "",
              "スコアは候補の並べ替え用。必ず両条文を読んで確定すること。"
              + (f"並びは埋め込み({model})による意味の類似を主にしている。" if sem else
-                "**埋め込みなし: 漢字の重なりと位置だけの並び。機能による対応は測っていない。**"), ""]
+                "**埋め込みなし: 漢字の重なり" + ("と位置" if fw[1] else "") + "だけの並び。機能による対応は測っていない。**"), ""]
         if sem:
             L += ["## 相互に最上位の組(強い候補)", "", "| 日本 | 中国 | 意味の類似 |", "|---|---|---|"]
             L += [f"| {m['jp_label']} | {m['cn_label']} | {m['semantic']:.2f} |" for m in out["mutual_best"]]

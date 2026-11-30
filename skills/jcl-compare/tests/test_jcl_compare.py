@@ -463,56 +463,93 @@ class Bundles(unittest.TestCase):
         self.assertIn("期間の定めのある労働契約", r.stdout)
         self.assertIn("劳动合同的解除和终止", r.stdout)
 
+    @staticmethod
+    def _nums(ids):
+        return [i.rsplit("art", 1)[1] for i in ids]
+
+    def _bundle_with(self, man, num):
+        return next(b for b in man["bundles"] if num in self._nums(b["jp"]))
+
     def test_make_narrows_and_estimates(self):
         with tempfile.TemporaryDirectory() as t:
             out, man = self._make(t)
-            first = man["bundles"][0]
-            self.assertEqual([j.rsplit("art", 1)[1] for j in first["jp"]], ["17", "18", "19"])
-            pool = {int(c.rsplit("art", 1)[1]) for c in first["cn_pool"]}
+            b17 = self._bundle_with(man, "17")
+            self.assertEqual(self._nums(b17["jp"]), ["17", "18", "19"])
+            pool = {int(c) for c in self._nums(b17["cn_pool"])}
             self.assertEqual(pool, set(range(7, 29)) | set(range(36, 51)))  # 订立 + 解除和终止 only
-            self.assertEqual({int(c.rsplit("art", 1)[1]) for c in man["bundles"][1]["cn_pool"]}, set(range(36, 51)))
-            rest = man["bundles"][-1]  # JP articles outside the map go against the whole CN law
-            self.assertEqual(len(rest["cn_pool"]), 98)
-            self.assertEqual(sum(len(b["jp"]) for b in man["bundles"]), 21)
+            self.assertEqual({int(c) for c in self._nums(self._bundle_with(man, "16")["cn_pool"])}, set(range(36, 51)))
+            self.assertEqual(len(self._bundle_with(man, "1")["cn_pool"]), 98)  # outside the map: whole CN law
+            self.assertEqual(sorted(int(n) for b in man["bundles"] for n in self._nums(b["jp"])), list(range(1, 22)))
             est = out["estimate"]
             self.assertEqual(est["bundles"], len(man["bundles"]))
             self.assertGreater(est["tier2_subagents"]["input_tokens"], est["tier3_self"]["input_tokens"])
             self.assertEqual(est["tier3_self"]["main_context_tokens"],
                              est["tier3_self"]["input_tokens"] + est["tier3_self"]["output_tokens"])
-            text = (Path(t) / "b" / first["file"]).read_text(encoding="utf-8")
-            self.assertIn(first["jp"][0], text)
-            self.assertIn(str((Path(t) / "b" / first["answer"]).resolve()), text)
+            text = (Path(t) / "b" / b17["file"]).read_text(encoding="utf-8")
+            self.assertIn(b17["jp"][0], text)
+            self.assertIn(str((Path(t) / "b" / b17["answer"]).resolve()), text)
+
+    def test_map_keys_numbers_and_union(self):
+        """CN chapters by number ("第二章"), single article numbers, and a JP article in two groups."""
+        self.MAP = {"groups": [{"jp": ["18"], "cn": ["第二章"]},
+                               {"jp": ["期間の定めのある労働契約"], "cn": ["第四章"]}]}
+        with tempfile.TemporaryDirectory() as t:
+            _, man = self._make(t)
+            b18 = self._bundle_with(man, "18")
+            self.assertEqual(self._nums(b18["jp"]), ["18"])  # its pool differs from 17 and 19
+            self.assertEqual({int(c) for c in self._nums(b18["cn_pool"])}, set(range(7, 29)) | set(range(36, 51)))
+            self.assertEqual({int(c) for c in self._nums(self._bundle_with(man, "17")["cn_pool"])}, set(range(36, 51)))
+            r = run(SKILL / "scripts" / "bundle.py", "outline", JP_ROKEI, CN_LAODONG)
+            self.assertIn("第二章 劳动合同的订立", r.stdout)
+            self.assertIn("| 7-28 |", r.stdout)
 
     def test_merge_checks_and_writes_candidates(self):
         with tempfile.TemporaryDirectory() as t:
             _, man = self._make(t)
             d = Path(t) / "b"
-            r = run(SKILL / "scripts" / "bundle.py", "merge", d, "-o", Path(t) / "c.json")
+            merge = lambda *extra: run(SKILL / "scripts" / "bundle.py", "merge", d, "-o", Path(t) / "c.json", *extra)  # noqa: E731
+            r = merge()
             self.assertNotEqual(r.returncode, 0)  # answers missing
             self.assertIn("bundle_01.answer.json がありません", r.stderr)
             for b in man["bundles"]:
                 answers = [{"jp": j, "no_counterpart": False,
                             "candidates": [{"cn": b["cn_pool"][0], "confidence": 0.7, "why": "テスト"}]} for j in b["jp"]]
                 (d / b["answer"]).write_text(json.dumps({"bundle": b["name"], "answers": answers}), encoding="utf-8")
-            bad = json.loads((d / "bundle_01.answer.json").read_text(encoding="utf-8"))
-            bad["answers"][0]["candidates"][0]["cn"] = man["bundles"][0]["cn_pool"][0].replace("art7", "art96")
-            (d / "bundle_01.answer.json").write_text(json.dumps(bad), encoding="utf-8")
-            r = run(SKILL / "scripts" / "bundle.py", "merge", d, "-o", Path(t) / "c.json")
+            b16 = self._bundle_with(man, "16")
+            f16 = d / b16["answer"]
+            good = json.loads(f16.read_text(encoding="utf-8"))
+            c0 = good["answers"][0]["candidates"][0]
+            bad = copy.deepcopy(good)
+            bad["answers"][0]["candidates"] = [dict(c0), dict(c0),  # duplicate
+                                               dict(c0, cn=c0["cn"].rsplit("art", 1)[0] + "art96")]  # not in pool
+            f16.write_text(json.dumps(bad), encoding="utf-8")
+            r = merge()
             self.assertNotEqual(r.returncode, 0)
+            self.assertIn("重複しています", r.stderr)
             self.assertIn("候補プールにありません", r.stderr)
-            bad["answers"][0]["candidates"] = []
-            bad["answers"][0]["no_counterpart"] = True
-            (d / "bundle_01.answer.json").write_text(json.dumps(bad), encoding="utf-8")
-            r = run(SKILL / "scripts" / "bundle.py", "merge", d, "-o", Path(t) / "c.json", "--md", Path(t) / "c.md")
+            bad["answers"][0]["candidates"] = [dict(c0, confidence="high")]
+            f16.write_text(json.dumps(bad), encoding="utf-8")
+            self.assertIn("confidence は 0〜1", merge().stderr)
+            bad = copy.deepcopy(good)
+            bad["bundle"] = "bundle_99"
+            f16.write_text(json.dumps(bad), encoding="utf-8")
+            self.assertIn("の答えではない", merge().stderr)
+            good["answers"][0]["candidates"] = []
+            good["answers"][0]["no_counterpart"] = False  # empty candidates count as no counterpart
+            f16.write_text(json.dumps(good), encoding="utf-8")
+            r = merge("--md", Path(t) / "c.md")
             self.assertEqual(r.returncode, 0, r.stderr)
             c = json.loads((Path(t) / "c.json").read_text(encoding="utf-8"))
             self.assertEqual(c["schema"], "jcl-alignment-candidates/0.1")
             self.assertEqual(c["mode"], "llm")
             self.assertEqual(len(c["jp_to_cn"]), 21)
-            row = next(x for x in c["jp_to_cn"] if x["id"] == man["bundles"][0]["jp"][0])
+            row = next(x for x in c["jp_to_cn"] if x["id"] == b16["jp"][0])
             self.assertTrue(row["no_clear_counterpart"])
             self.assertTrue(any(x["no_clear_counterpart"] for x in c["cn_to_jp"]))  # pooled but never chosen
             self.assertIn("選ばれなかった条", (Path(t) / "c.md").read_text(encoding="utf-8"))
+            # re-running make removes answers to the old bundles
+            self._make(t)
+            self.assertFalse(list(d.glob("*.answer.json")))
 
 
 class Packaging(unittest.TestCase):

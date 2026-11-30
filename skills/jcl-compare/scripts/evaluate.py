@@ -173,11 +173,13 @@ def main():
         for gp, cp in args.candidates:
             rows, c, missing = rows_from_candidates(Path(gp), Path(cp))
             m = ranking_metrics(rows, lambda x: x["rank"])
+            listed = max((len(r["cands"]) for r in rows), default=0)
             fa = flag_accuracy(rows)
             out["results"][f"{Path(gp).stem} <- {Path(cp).name}"] = {**m, "flag_accuracy": fa, "missing": missing,
                                                                     "mode": c.get("mode")}
+            r10 = f"{m['R@10']:.2f}" if listed >= 10 else f"—(候補 {listed} 件まで)"
             L.append(f"| {Path(gp).stem} | {Path(cp).name} | {c.get('mode') or '?'} | {m['P@1']:.2f} | {m['R@3']:.2f} | "
-                     f"{m['R@10']:.2f} | {m['MRR']:.2f} | {'—' if fa is None else f'{fa:.2f}'} | {majority(rows):.2f} |")
+                     f"{r10} | {m['MRR']:.2f} | {'—' if fa is None else f'{fa:.2f}'} | {majority(rows):.2f} |")
             if missing:
                 print(f"[warn] {cp}: 正解表の {missing} 条が候補ファイルにありません(不正解として数えた)", file=sys.stderr)
         L.append("")
