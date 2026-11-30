@@ -92,7 +92,7 @@
         "view": "institutional",
         "depth": "doctrinal"
       },
-      "pitfalls": "同じ字・同じ訳語でも意味や法的性格が違う語がある(terms.json の false_friends)。文言の差を実質の差として書かない。"
+      "pitfalls": "同じ字・同じ訳語でも意味や法的性格が違う語がある(false_friends.json)。文言の差を実質の差として書かない。"
     },
     {
       "id": "structural",

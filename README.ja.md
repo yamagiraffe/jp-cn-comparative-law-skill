@@ -8,7 +8,7 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#必要なもの)
-[![Version](https://img.shields.io/badge/version-0.6.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.7.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#クイックスタート)
 
 [特長](#特長) · [クイックスタート](#クイックスタート) · [出力例](#出力例) · [スキル一覧](#スキル一覧) · [詳しい使い方](#詳しい使い方) · [開発者向け](#開発者向け) · [ライセンス](#ライセンス)
@@ -127,9 +127,9 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 <br>
 
-`jcl-compare` は、多言語の文埋め込みで条文どうしの意味の近さを測り、対応候補の並べ替えに使えます。正解表での評価では、最上位の候補が正解である割合が 0.24〜0.37 から 0.55〜0.69 に上がりました([`evaluation.md`](skills/jcl-compare/references/evaluation.md))。使わなくても他の機能はすべて動きます。
+`jcl-compare` は、多言語の文埋め込みで条文どうしの意味の近さを測り、対応候補の並べ替えに使えます。正解表での評価では、上位10件に正解が入る割合が 0.86〜0.91(環境法)、0.88(労働法)でした([`evaluation.md`](skills/jcl-compare/references/evaluation.md))。使わなくても他の機能はすべて動きます。
 
-比較を始めるとき、エージェントは `python3 scripts/embed.py --check` で埋め込みがすぐ使えるか(ライブラリとモデルが手元にあるか)を数秒で確かめます。使えなければ、インストールやモデルの取得はせず、埋め込みなし(コサインのみ)で進めて、その旨を伝えます。埋め込みを使うよう頼めば、必要な準備を説明して了承を求めます。
+比較を始めるとき、エージェントは `python3 scripts/embed.py --check` で埋め込みがすぐ使えるか(ライブラリとモデルが手元にあるか)を数秒で確かめます。使えなければ、インストールやモデルの取得はせず、モデルに条文を読ませて対応候補を選ばせます。サブエージェントが使える環境(Claude Code など)では Haiku のような軽量モデルのサブエージェントに、使えない環境(claude.ai など)ではエージェント自身が、章で絞った条文の束ごとに判定します(`bundle.py`)。トークンを多く使うので、始める前に推定トークン数を示して了承を求めます。分野ごとの辞書は使わないので、どの法分野でも同じ手順で動きます。埋め込みを使うよう頼めば、必要な準備を説明して了承を求めます。
 
 1. ライブラリを入れる(どちらか一方。fastembed は PyTorch 不要で軽い)。
 
@@ -159,7 +159,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 - まだ確かめていないこと: fastembed を入れた環境で `embed.py --check` が取得済みのモデルを正しく見分けるか。比較の途中経過の表示が claude.ai で出るか。
 - 国家法律法规数据库(flk.npc.gov.cn)の API は公開仕様がなく、予告なく変わることがあります。中国法の取得に失敗したら、まず jcl-cn を確認してください。
 - インストールは Claude Code・Codex・Gemini CLI で確かめました(プラグインが読み込まれ、3つのスキルが見つかる)。Cursor と GitHub Copilot はまだ確かめておらず、比較を最後まで通したのは Claude だけです。
-- 主に環境法(環境基本法×生态环境法典)で試しています。ほかの分野ではあまり試していません。
+- 主に環境法(環境基本法×生态环境法典)で試しています。労働法(労働契約法×劳动合同法)は対応候補の精度だけを測りました。正解表はどれもエージェントが作った仮のもので、専門家のレビュー前です。
 
 ## 開発者向け
 
@@ -174,6 +174,7 @@ skills/
   jcl-compare/     SKILL.md, scripts/, references/(共通スキーマ・手順・方法論・評価), examples/, tests/
 tests/
   fixtures/env-law/{jp,cn}/   テスト用の取得済みデータ(環境法)
+  fixtures/labor/{jp,cn}/     テスト用の取得済みデータ(労働法)
 plugin.json                     Agent Plugins のマニフェスト(Codex・Cursor)
 gemini-extension.json           Gemini CLI 拡張機能のマニフェスト
 .claude-plugin/                 plugin.json(Claude)、marketplace.json(Claude Code・Codex)
@@ -181,7 +182,7 @@ gemini-extension.json           Gemini CLI 拡張機能のマニフェスト
 
 ### テストデータについて
 
-環境法を対象にしています。中国では2026-08-15施行の《中华人民共和国生态环境法典》により环境保护法などが廃止されているため、日本の環境基本法などとは法典側の条文を対応付けます。
+主なテストケースは環境法です。中国では2026-08-15施行の《中华人民共和国生态环境法典》により环境保护法などが廃止されているため、日本の環境基本法などとは法典側の条文を対応付けます。環境法の事情にスキルが引っ張られていないか確かめるため、労働法(労働契約法×劳动合同法)の組も入れています。
 
 <details>
 <summary><b>プラグインパッケージの作り直し</b></summary>

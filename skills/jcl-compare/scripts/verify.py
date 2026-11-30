@@ -21,7 +21,7 @@ Checks (each result is ok / warn / error):
      where functionally equivalent mechanisms were looked for
      (equivalents_considered). Error under the functional approach, warn otherwise
   V12 false friends: an "equivalent" pair whose two sides use a term pair listed
-     in references/terms.json false_friends gets a warning with the note
+     in references/false_friends.json gets a warning with the note
   V13 report language: report_language is recorded (warn if missing; treated
      as "ja"). V4 also warns when a quote whose source language differs from
      the report language has no reference translation (translation)
@@ -53,7 +53,7 @@ APPROACH_DEF = load_json(REF / "approaches.json")
 APPROACHES = {a["id"]: a for a in APPROACH_DEF["approaches"]}
 PURPOSES = set(APPROACH_DEF.get("purposes") or {})
 EMPHASES = set(APPROACH_DEF.get("emphasis") or {})
-FALSE_FRIENDS = load_json(REF / "terms.json").get("false_friends") or []
+FALSE_FRIENDS = load_json(REF / "false_friends.json").get("false_friends") or []
 
 
 class Results:

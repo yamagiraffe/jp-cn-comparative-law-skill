@@ -109,7 +109,7 @@ law_id を選んで再実行する）/ `3` 一部の条が見つからない（�
 4. 条文の引用は `text` / `paragraphs[].text` をそのまま使い、言い換えや要約と原文を混ぜない
 5. 版の情報（施行日・revision_id・取得日時）を比較結果に残す。中国側も同じ項目を持つ
 
-環境法分野の主な law_id は [references/law-aliases.md](references/law-aliases.md) の「環境」節（API で確認済み）。
+主な法令の law_id は [references/law-aliases.md](references/law-aliases.md) にある（六法・商事・労働・環境など分野別）。
 
 ## 補助スクリプト（上流のまま）
 

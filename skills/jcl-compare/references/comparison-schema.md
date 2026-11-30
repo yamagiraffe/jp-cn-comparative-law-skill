@@ -32,7 +32,7 @@
   "pairs": [
     {
       "pair_id": "P01",
-      "dimension": "purpose",       // references/dimensions.json の id
+      "dimension": "purpose",       // 任意。観点の短いラベル(自由記述。報告で topic がないときの見出し)
       "topic": "立法目的",            // 報告に出す見出し(報告言語で)
       "jp_articles": ["JP:405AC0000000091:art1"],
       "cn_articles": ["CN:96630961659b4d87a65b7b1c595097fa:art1"],

@@ -22,7 +22,7 @@ Backends (the first one installed is used):
 The model is downloaded from Hugging Face on first use (network access needed).
 
 Usage:
-  embed.py --check [--model NAME]   # usable right now? JSON; exit 0 = ready, 1 = use cosine only
+  embed.py --check [--model NAME]   # usable right now? JSON; exit 0 = ready, 1 = find candidates with bundle.py
   embed.py LAW.json [LAW2.json ...] [--model NAME] [--out-dir DIR] [--max-chars 400]
            [--descriptions desc.json]
 Output: DIR/<law file stem>.<model slug>.emb.json (default DIR: next to each law)
@@ -147,14 +147,14 @@ def check(model: str) -> dict:
     if ready:
         note = "埋め込みをすぐ使えます。"
     elif not backend:
-        note = ("埋め込み用のパッケージがありません。コサインのみで進めます。使うには pip install fastembed "
+        note = ("埋め込み用のパッケージがありません。対応候補はモデルの判定(bundle.py)で探します。使うには pip install fastembed "
                 "(PyPI への通信許可が必要)のあと、初回にモデル(既定 0.22GB)を Hugging Face から取得します(数分)。")
     elif hub:
-        note = "モデルが手元にありません。初回取得(既定 0.22GB、数分)をすれば使えます。それまではコサインのみで進めます。"
+        note = "モデルが手元にありません。初回取得(既定 0.22GB、数分)をすれば使えます。それまでは対応候補をモデルの判定(bundle.py)で探します。"
     else:
-        note = (f"モデルが手元になく、{endpoint} に接続できません。コサインのみで進めます。"
+        note = (f"モデルが手元になく、{endpoint} に接続できません。対応候補はモデルの判定(bundle.py)で探します。"
                 f"使うには {endpoint} への通信を許可してからモデルを取得します。")
-    return {"ready": ready, "recommend": "embedding" if ready else "cosine", "backend": backend, "model": model,
+    return {"ready": ready, "recommend": "embedding" if ready else "bundle", "backend": backend, "model": model,
             "model_cached": cached, "hub_reachable": hub, "hub_endpoint": endpoint, "note": note}
 
 

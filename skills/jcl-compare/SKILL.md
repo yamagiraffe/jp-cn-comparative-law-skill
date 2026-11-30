@@ -39,9 +39,13 @@ description: 日本と中国の法令を条文レベルで比較する。jcl-jp 
 ## 手順(概要)
 
 0. **取得元の疎通と、対応候補の方式を確かめる。** 法令を取得するときは、他の作業より先に、両方の取得スキルの check を実行する(`python3 <jcl-jpのフォルダ>/scripts/fetch_articles.py --check` と `python3 <jcl-cnのフォルダ>/scripts/flk.py check`)。どちらかが `ok: false` なら比較に進まず、各取得スキルの「最初に疎通を確かめる」の手順でユーザーに許可を求める(カード、または手動での許可リストへの追加方法)。ユーザーが jcl-law のファイルを渡したときは、取得しないのでこの確認は要らない。
-   あわせて `python3 scripts/embed.py --check` で、対応候補の方式(**コサインのみ**か**埋め込みあり**か)を決める。これはインストールもダウンロードもせず数秒で終わる。
+   あわせて、対応候補の探し方を次の順に決める。辞書は使わないので、どの法分野でも同じ手順で進められる。
+   1. **埋め込み:** `python3 scripts/embed.py --check` が `ready: true` なら、多言語の文埋め込みで候補を並べる(`align.py --embeddings`)。安く速い。この確認はインストールもダウンロードもせず数秒で終わる。
+   2. **軽量モデルのサブエージェント:** 埋め込みが使えず、サブエージェントを起動できる環境(Claude Code の Agent ツールなど)なら、Haiku のような軽量モデルのサブエージェントに、条文の束ごとに相手国の対応候補を選ばせる(`bundle.py`)。
+   3. **エージェント自身:** どちらも使えない環境(claude.ai など)では、同じ束を自分で読んで候補を選ぶ(`bundle.py`)。
+   - 段階2・3はトークンを多く使う。**始める前に `bundle.py make` が出す推定トークン数をユーザーに示し、了承を得てから束を読む。** ユーザーが前もって了承している(「トークンは気にしないで」と言った、予算の範囲内など)ときはそのまま進めてよい。示すときは、段階2なら「サブエージェント側の入力・出力」と「メインの文脈への追加」、段階3なら「エージェント自身が読む量」を分けて伝え、埋め込みを準備すれば次回からこの費用がほぼかからないことと `note` の条件を一言添える。
+   - サブエージェントは1体ごとに固定の費用(Claude Code の汎用サブエージェントで実測 約5.5万トークン)がかかる。サブエージェントが使える環境でも、束の本文の合計が5万トークン程度より少なければ、段階3のほうが総トークンは少ない。両方の推定を示して選んでもらう(迷えば、文脈を圧迫しない段階2)。
    - ユーザーが方式を指定していればそれに従う。埋め込みを指定されたがまだ使えない(`ready: false`)ときは、`note` の内容(インストール・モデル取得にかかる時間、必要な通信許可)を伝え、了承を得てから準備する。
-   - 指定がなければ、`ready: true` なら埋め込みあり、`false` ならコサインのみで進め、返答で「埋め込みを使うと対応候補の精度が上がる」ことと `note` の条件を一言伝える。
    - ユーザーの了承なしに `pip install` やモデルの取得をしない(待ち時間が長く、通信許可がないと失敗するため)。
 1. **問いと対象とアプローチを決める。** ユーザーの問いを一文にし、比較する法令の組と範囲(全体か、特定の章か)を決める。
    あわせて報告言語(ユーザーが質問に使った言語)を決め、比較 JSON の `report_language` に書く。
@@ -52,23 +56,31 @@ description: 日本と中国の法令を条文レベルで比較する。jcl-jp 
    python3 scripts/normalize.py JP_RAW.json -o work/jp.json
    python3 scripts/normalize.py CN_RAW.json -o work/cn.json
    ```
-3. **対応候補を出す。** `align.py` は観点・用語・漢字の重なりで候補を並べるだけで、確定はしない。`--approach textual` は文言の近さと位置を重視し、`--approach structural` は章構成の対照表も出す。
-   手順0で埋め込みありに決めたときは、先に `embed.py` で両法令の埋め込みを作り、`--embeddings` を付ける。多言語の文埋め込みによる意味の類似が加わり、最上位の候補が正解である割合が 0.24〜0.37 から 0.55〜0.69 に上がった(`references/evaluation.md`)。埋め込みは法令ごとにキャッシュされ、改正後は変わった条だけを作り直す。コサインのみのときは `embed.py` を飛ばし、`--embeddings` を付けずに実行する。
+3. **対応候補を出す。** どの方式でも候補を並べるだけで、確定はしない。対応は必ず両側の条文を読んで決める。
+   **段階1(埋め込み)** は `embed.py` で両法令の埋め込みを作り、`align.py --embeddings` に渡す。並びは意味の類似が主で、漢字の重なりを少し加える。上位10件に正解が入る割合は 0.86〜0.91(環境法)、0.88(労働法)(`references/evaluation.md`)。埋め込みは法令ごとにキャッシュされ、改正後は変わった条だけを作り直す。
    ```bash
-   # 埋め込みあり
    python3 scripts/embed.py work/jp.json work/cn.json --out-dir work/emb
    python3 scripts/align.py work/jp.json work/cn.json --approach functional --chapter-cn 总则 \
        --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
-   # コサインのみ
-   python3 scripts/align.py work/jp.json work/cn.json --approach functional --chapter-cn 总则 \
-       -o work/cand.json --md work/cand.md
    ```
-   候補表を読み、`lawtool.py show/range` で両側の条文を実際に読んで対応を決める。候補に出ない対応もある(例: 環境の日 ↔ 全国生态日 は候補上位に出なかった)。対象範囲の章は通読すること。
+   **段階2・3(モデルの判定)** は、全条×全条にしないよう、先に章で粗く絞る。`bundle.py outline` で両法令の章立て(条の範囲・日本側の見出し・おおよそのトークン数)を見て、日本の章ごとに対応しそうな中国の章を `work/map.json` に書く(形式は `bundle.py` の説明。迷う章は広めに入れる)。`bundle.py make` が束(日本の条数条+絞った中国の条)と推定トークン数を出すので、それをユーザーに示して了承を得る(手順0)。
+   ```bash
+   python3 scripts/bundle.py outline work/jp.json work/cn.json -o work/outline.md
+   python3 scripts/bundle.py make work/jp.json work/cn.json --map work/map.json --out-dir work/bundles
+   # 了承を得たら、束ごとに判定して work/bundles/bundle_NN.answer.json を書く
+   python3 scripts/bundle.py merge work/bundles -o work/cand.json --md work/cand.md
+   ```
+   - 段階2: `bundle_NN.md` を1つずつ軽量モデルのサブエージェントに渡し、「このファイルを読み、書かれた指示どおりに答えのファイルを書く」とだけ頼む(並列でよい。Claude Code なら Agent ツールで `model: haiku`)。サブエージェントには他のファイルを読ませない。
+   - 段階3: 自分で `bundle_NN.md` を1つずつ読み、指示どおりに答えのファイルを書く。
+   - `merge` は答えの id が束の中にあるかを確かめる。エラーが出たら、その束だけ判定し直す。労働法の正解表では、Haiku のサブエージェントの最上位の候補が正解である割合は 0.81、上位3件では 1.00 だった(埋め込みは 0.44 / 0.56)。ただしモデルは「対応なし」とはほとんど答えず、確信度の低い候補を出す。確信度 0.5 未満の候補は、対応がない可能性も含めて読んで判断する。
+
+   `--approach textual` は埋め込みがなくても `align.py` で漢字の重なりと位置による並びを出せる(文言の対照用。機能による対応は測れない)。`--approach structural` は章構成の対照表も出す。
+   候補表を読み、`lawtool.py show/range` で両側の条文を実際に読んで対応を決める。候補に出ない対応もある(例: 環境の日 ↔ 全国生态日 は埋め込みの候補上位に出なかった)。対象範囲の章は通読すること。
 4. **比較 JSON を書く。** 形式は `references/comparison-schema.md`。対応の組ごとに関係(ほぼ同等/一部対応/片方のみ…)と差異を書き、差異には**両側の原文を逐語で引用**する(引用は訳さない)。原文の言語が報告言語と違う側の引用には、報告言語の参考訳(`translation`)を付ける。「より厳しい/緩い」と書くときは基準を書く。何を基準にするか(対象の広さ・罰則の重さ・手続の負担など)で結論が逆になりうるため(`verify.py` も基準のない比較をエラーにする)。「相手側に規定がない」と言うときは探した語を `absences` に書き、同じ働きをする仕組みをどこまで探したか(別の条・別の法律・下位法令・判例・慣行)を `equivalents_considered` に書く。
    **比較 JSON は一度に書かず、分けて書く。** 検証エラーへの対応や、ユーザーの追加指示での修正を、該当する断片の書き直しだけで済ませるため。`work/parts/` に、ファイル名の順で結合される断片を1ファイルずつ Write する。
    - `00_head.json`: `schema`・`report_language`・`question`・`approach`・`laws`・`scope` など(`pairs` 以外の項目)
    - `10_P01-P03.json`, `20_P04-P06.json`, …: `{"pairs": [...]}`。1ファイルに入れる組は2〜4個まで
-   - `90_tail.json`: `absences`・`conclusions`・`limitations`。コサインのみで候補を出したときは、`limitations` に「対応候補は埋め込みなし(コサインのみ)で生成した」と書く
+   - `90_tail.json`: `absences`・`conclusions`・`limitations`。`limitations` に対応候補の探し方(埋め込み、軽量モデルのサブエージェント、エージェント自身のどれか)と、段階2・3なら章で絞った範囲を書く
 
    直すときは、該当する断片だけを Edit または Write で書き直す。全体を書き直したり、Python のパッチで書き換えたりしない。`laws.*.file` は結合後のファイル(`work/comparison.json`)から見た相対パスで書く。
    ```bash
@@ -90,7 +102,7 @@ description: 日本と中国の法令を条文レベルで比較する。jcl-jp 
 
 - **条文は jcl-jp / jcl-cn の公式取得元からだけ取る。** 取得に失敗したら(通信が許可されていない等)比較に進まず、そこで止めてユーザーに警告する。Web検索や他サイト・記憶で条文を補わない(詳細は各取得スキルの「最初に疎通を確かめる」)。ユーザーが条文ファイルを渡したときはそれを使ってよい。
 - 原文に無いことを書かない。差異の主張には必ず引用を付け、検証を通す。
-- 条番号や訳語が同じだけで対応させない。条文の機能(誰に何を求め、どんな効果があるか)で対応させる。同じ字でも意味の違う語がある(`terms.json` の `false_friends`)。
+- 条番号や訳語が同じだけで対応させない。条文の機能(誰に何を求め、どんな効果があるか)で対応させる。同じ字でも意味の違う語がある(`references/false_friends.json`)。
 - 同じ名前の制度がないことを、それだけで相違の結論にしない。同じ働きをする仕組みを探す。
 - 原文と報告言語が違う側の条文の訳は、すべて非公式の参考訳と明示する(日本語の報告では「参考訳(非公式)」)。法的助言ではないことを報告に入れる(report.py が自動で入れる)。
 - 版を明示する。報告の冒頭に両法令の施行日・状態・取得日時・出典 URL を載せる(report.py が自動で入れる)。
@@ -101,17 +113,18 @@ description: 日本と中国の法令を条文レベルで比較する。jcl-jp 
 | パス | 内容 |
 |---|---|
 | `scripts/normalize.py` | 正規化と検査(jcl-law / e-Gov v2 JSON・XML / 中国法令テキスト) |
-| `scripts/align.py` | 条文対応の候補生成(`--embeddings` で意味の類似を加味) |
+| `scripts/align.py` | 段階1: 埋め込みによる条文対応の候補(`--embeddings`)。埋め込みなしでは文言・構造の対照用の並びだけ |
+| `scripts/bundle.py` | 段階2・3: 章での粗い絞り込み(`outline`)、束と推定トークン数(`make`)、モデルの答えの検査と統合(`merge`) |
 | `scripts/embed.py` | 条文の多言語埋め込みの作成とキャッシュ(任意。fastembed か sentence-transformers が必要)。`--check` で今すぐ使えるかを判定 |
 | `scripts/lawtool.py` | 条文の表示・検索(簡体字と日本の字体を同一視して検索) |
 | `scripts/assemble.py` | `work/parts/*.json` の断片を結合して1つの比較 JSON にする |
 | `scripts/verify.py` | 比較 JSON の機械的検証 |
 | `scripts/report.py` | Markdown 報告の生成(`report_language` に合わせた見出し・定型文) |
-| `scripts/evaluate.py` | 正解表(`references/gold/`)による対応候補スコアの評価と重みの学習。結果は `references/evaluation.md` |
+| `scripts/evaluate.py` | 正解表(`references/gold/`)による対応候補の評価(埋め込みの重み、`--candidates` で任意の候補ファイル)。結果は `references/evaluation.md` |
 | `references/workflow.md` | 手順の詳細と判断基準 |
 | `references/approaches.md` / `approaches.json` | 比較のアプローチの一覧、選び方、三つの軸での位置、目的と重点、アプローチごとの検証条件 |
 | `references/methodology.md` | 比較法の方法論の要約(滝沢『比較法』、『比較法ハンドブック』)と、スキルへの当てはめ |
 | `references/comparison-schema.md` | 比較 JSON (jcl-comparison/0.1) の仕様 |
 | `references/report_labels.json` | 報告の見出し・列名・定型文(ja / en / zh)と、アプローチ名・説明の英訳・中国語訳 |
-| `references/dimensions.json` / `terms.json` | 比較の観点と日中の用語対応(候補生成用、追記してよい) |
-| `examples/kihon_x_code/` | 環境基本法 × 生态环境法典(総則)の実行例 |
+| `references/false_friends.json` | 日中で字が同じでも意味や法的性格が違う語(検証 V12 の警告用、追記してよい) |
+| `examples/kihon_x_code/` | 環境基本法 × 生态环境法典(総則)の実行例(`candidates.md` は辞書を使っていた旧方式の出力) |

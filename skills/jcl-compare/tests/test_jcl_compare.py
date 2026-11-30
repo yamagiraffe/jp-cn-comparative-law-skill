@@ -20,6 +20,9 @@ FIX = REPO / "tests" / "fixtures" / "env-law"
 JP_KIHON = FIX / "jp" / "405AC0000000091.json"
 CN_CODE = FIX / "cn" / "中华人民共和国生态环境法典_2026-03-12.json"
 EXAMPLE = SKILL / "examples" / "kihon_x_code" / "comparison.json"
+LABOR = REPO / "tests" / "fixtures" / "labor"
+JP_ROKEI = LABOR / "jp" / "419AC0000000128.json"
+CN_LAODONG = LABOR / "cn" / "中华人民共和国劳动合同法_2012-12-28.json"
 
 
 def run(*args):
@@ -67,9 +70,13 @@ class RealData(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             r = run(SKILL / "scripts" / "align.py", JP_KIHON, CN_CODE, "--chapter-cn", "总则", "-o", Path(t) / "c.json")
             self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("bundle.py", r.stderr)  # without embeddings: points to the model-judgement route
             c = json.loads((Path(t) / "c.json").read_text(encoding="utf-8"))
-            pairs = {(m["jp_label"], m["cn_label"]) for m in c["mutual_best"]}
-            self.assertIn(("第三条", "第四条"), pairs)  # 基本理念 <-> 理念
+            self.assertEqual(c["mode"], "form_only")
+            self.assertEqual(c["mutual_best"], [])
+            row = next(x for x in c["jp_to_cn"] if x["label"] == "第三条")
+            self.assertIsNone(row["no_clear_counterpart"])  # not judged without embeddings
+            self.assertNotIn("dimensions", row)  # no field-specific dictionaries any more
 
     def test_example_verifies(self):
         with tempfile.TemporaryDirectory() as t:
@@ -200,6 +207,9 @@ class Approaches(unittest.TestCase):
             self.assertEqual(row["candidates"][0]["id"], cid)
             self.assertEqual(row["candidates"][0]["detail"]["semantic"], 1.0)
             self.assertEqual(out["embedding_model"], "test")
+            self.assertEqual(out["mode"], "embedding")
+            self.assertIn((jid, cid), {(m["jp"], m["cn"]) for m in out["mutual_best"]})
+            self.assertFalse(row["no_clear_counterpart"])
 
     def test_embed_check_without_backend(self):
         import importlib.util as u
@@ -209,7 +219,7 @@ class Approaches(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stderr)
         out = json.loads(r.stdout)
         self.assertIs(out["ready"], False)
-        self.assertEqual(out["recommend"], "cosine")
+        self.assertEqual(out["recommend"], "bundle")
         self.assertIsNone(out["backend"])
         self.assertIsNone(out["hub_reachable"])  # no network attempt without a backend
         self.assertTrue(out["note"])
@@ -395,9 +405,25 @@ class Assemble(unittest.TestCase):
 
 
 class Evaluation(unittest.TestCase):
-    def test_hungarian(self):
-        from evaluate import hungarian
-        self.assertEqual(hungarian([[4, 1, 3], [2, 0, 5], [3, 2, 2]]), [1, 0, 2])
+    def test_candidates_file(self):
+        """evaluate.py --candidates scores any candidates file (e.g. bundle.py merge output) by list order."""
+        g = SKILL / "references" / "gold" / "rokei_x_laodong_hetong.json"
+        gold = json.loads(g.read_text(encoding="utf-8"))["gold"]
+        rows = []
+        for jn, ok in gold.items():
+            cands = [{"id": f"CN:x:art{n}"} for n in (["99"] + ok if jn == "16" else ok or ["98"])]
+            rows.append({"id": f"JP:419AC0000000128:art{jn}", "no_clear_counterpart": not ok, "candidates": cands})
+        with tempfile.TemporaryDirectory() as t:
+            c = Path(t) / "c.json"
+            c.write_text(json.dumps({"schema": "jcl-alignment-candidates/0.1", "mode": "llm", "jp_to_cn": rows}),
+                         encoding="utf-8")
+            r = run(SKILL / "scripts" / "evaluate.py", "--candidates", g, c)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            res = next(iter(json.loads(r.stdout)["results"].values()))
+            n = sum(1 for v in gold.values() if v)
+            self.assertAlmostEqual(res["P@1"], (n - 1) / n)  # art16 has a wrong first candidate
+            self.assertAlmostEqual(res["R@3"], 1.0)
+            self.assertAlmostEqual(res["flag_accuracy"], 1.0)
 
     def test_metrics(self):
         from evaluate import ranking_metrics
@@ -414,6 +440,79 @@ class Evaluation(unittest.TestCase):
             self.assertEqual(g["schema"], "jcl-gold/0.1")
             self.assertTrue((p.parent / g["jp"]).exists(), p)
             self.assertTrue((p.parent / g["cn"]).exists(), p)
+
+
+@unittest.skipUnless(JP_ROKEI.exists() and CN_LAODONG.exists(), "labor fixtures missing")
+class Bundles(unittest.TestCase):
+    """段階2・3: 章で絞った束と推定トークン数、モデルの答えの検査と統合。"""
+
+    MAP = {"groups": [{"jp": ["期間の定めのある労働契約"], "cn": ["劳动合同的订立", "劳动合同的解除和终止"]},
+                      {"jp": ["16"], "cn": ["劳动合同的解除和终止"]}]}
+
+    def _make(self, t):
+        mp = Path(t) / "map.json"
+        mp.write_text(json.dumps(self.MAP, ensure_ascii=False), encoding="utf-8")
+        r = run(SKILL / "scripts" / "bundle.py", "make", JP_ROKEI, CN_LAODONG, "--map", mp,
+                "--out-dir", Path(t) / "b", "--size", "10")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout), json.loads((Path(t) / "b" / "manifest.json").read_text(encoding="utf-8"))
+
+    def test_outline(self):
+        r = run(SKILL / "scripts" / "bundle.py", "outline", JP_ROKEI, CN_LAODONG)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("期間の定めのある労働契約", r.stdout)
+        self.assertIn("劳动合同的解除和终止", r.stdout)
+
+    def test_make_narrows_and_estimates(self):
+        with tempfile.TemporaryDirectory() as t:
+            out, man = self._make(t)
+            first = man["bundles"][0]
+            self.assertEqual([j.rsplit("art", 1)[1] for j in first["jp"]], ["17", "18", "19"])
+            pool = {int(c.rsplit("art", 1)[1]) for c in first["cn_pool"]}
+            self.assertEqual(pool, set(range(7, 29)) | set(range(36, 51)))  # 订立 + 解除和终止 only
+            self.assertEqual({int(c.rsplit("art", 1)[1]) for c in man["bundles"][1]["cn_pool"]}, set(range(36, 51)))
+            rest = man["bundles"][-1]  # JP articles outside the map go against the whole CN law
+            self.assertEqual(len(rest["cn_pool"]), 98)
+            self.assertEqual(sum(len(b["jp"]) for b in man["bundles"]), 21)
+            est = out["estimate"]
+            self.assertEqual(est["bundles"], len(man["bundles"]))
+            self.assertGreater(est["tier2_subagents"]["input_tokens"], est["tier3_self"]["input_tokens"])
+            self.assertEqual(est["tier3_self"]["main_context_tokens"],
+                             est["tier3_self"]["input_tokens"] + est["tier3_self"]["output_tokens"])
+            text = (Path(t) / "b" / first["file"]).read_text(encoding="utf-8")
+            self.assertIn(first["jp"][0], text)
+            self.assertIn(str((Path(t) / "b" / first["answer"]).resolve()), text)
+
+    def test_merge_checks_and_writes_candidates(self):
+        with tempfile.TemporaryDirectory() as t:
+            _, man = self._make(t)
+            d = Path(t) / "b"
+            r = run(SKILL / "scripts" / "bundle.py", "merge", d, "-o", Path(t) / "c.json")
+            self.assertNotEqual(r.returncode, 0)  # answers missing
+            self.assertIn("bundle_01.answer.json がありません", r.stderr)
+            for b in man["bundles"]:
+                answers = [{"jp": j, "no_counterpart": False,
+                            "candidates": [{"cn": b["cn_pool"][0], "confidence": 0.7, "why": "テスト"}]} for j in b["jp"]]
+                (d / b["answer"]).write_text(json.dumps({"bundle": b["name"], "answers": answers}), encoding="utf-8")
+            bad = json.loads((d / "bundle_01.answer.json").read_text(encoding="utf-8"))
+            bad["answers"][0]["candidates"][0]["cn"] = man["bundles"][0]["cn_pool"][0].replace("art7", "art96")
+            (d / "bundle_01.answer.json").write_text(json.dumps(bad), encoding="utf-8")
+            r = run(SKILL / "scripts" / "bundle.py", "merge", d, "-o", Path(t) / "c.json")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("候補プールにありません", r.stderr)
+            bad["answers"][0]["candidates"] = []
+            bad["answers"][0]["no_counterpart"] = True
+            (d / "bundle_01.answer.json").write_text(json.dumps(bad), encoding="utf-8")
+            r = run(SKILL / "scripts" / "bundle.py", "merge", d, "-o", Path(t) / "c.json", "--md", Path(t) / "c.md")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            c = json.loads((Path(t) / "c.json").read_text(encoding="utf-8"))
+            self.assertEqual(c["schema"], "jcl-alignment-candidates/0.1")
+            self.assertEqual(c["mode"], "llm")
+            self.assertEqual(len(c["jp_to_cn"]), 21)
+            row = next(x for x in c["jp_to_cn"] if x["id"] == man["bundles"][0]["jp"][0])
+            self.assertTrue(row["no_clear_counterpart"])
+            self.assertTrue(any(x["no_clear_counterpart"] for x in c["cn_to_jp"]))  # pooled but never chosen
+            self.assertIn("選ばれなかった条", (Path(t) / "c.md").read_text(encoding="utf-8"))
 
 
 class Packaging(unittest.TestCase):

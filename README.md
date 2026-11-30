@@ -8,7 +8,7 @@ AI agent skills that fetch current Japanese and Chinese statutes from the offici
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#requirements)
-[![Version](https://img.shields.io/badge/version-0.6.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.7.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#quick-start)
 
 [Features](#features) · [Quick start](#quick-start) · [Sample output](#sample-output) · [Skills](#skills) · [Advanced usage](#advanced-usage) · [For developers](#for-developers) · [License](#license)
@@ -127,9 +127,9 @@ Each report states the version, effective date, retrieval time and source URL of
 
 <br>
 
-`jcl-compare` can measure how close two articles are in meaning with multilingual sentence embeddings and use it to rank alignment candidates. On the gold sets, top-1 accuracy rose from 0.24–0.37 to 0.55–0.69 ([`evaluation.md`](skills/jcl-compare/references/evaluation.md)). Everything else works without it.
+`jcl-compare` can measure how close two articles are in meaning with multilingual sentence embeddings and use it to rank alignment candidates. On the gold sets, a correct article is in the top 10 for 0.86–0.91 of articles (environmental law) and 0.88 (labour law) ([`evaluation.md`](skills/jcl-compare/references/evaluation.md)). Everything else works without it.
 
-At the start of a comparison, the agent runs `python3 scripts/embed.py --check` to see within seconds whether embeddings are usable right now (library and model already present). If not, it installs and downloads nothing, proceeds cosine-only, and tells you. If you ask for embeddings, it explains what is needed and asks for your consent.
+At the start of a comparison, the agent runs `python3 scripts/embed.py --check` to see within seconds whether embeddings are usable right now (library and model already present). If not, it installs and downloads nothing and has a model read the articles to pick candidates instead: lightweight sub-agents such as Haiku where sub-agents are available (Claude Code), or the agent itself where they are not (claude.ai), one bundle of articles at a time after narrowing by chapter (`bundle.py`). Because this uses many tokens, it shows you the estimated token count first and asks before going ahead. No field-specific dictionaries are used, so it works the same way in any field of law. If you ask for embeddings, it explains what is needed and asks for your consent.
 
 1. Install one library (fastembed is lighter and does not need PyTorch):
 
@@ -159,7 +159,7 @@ At the start of a comparison, the agent runs `python3 scripts/embed.py --check` 
 - Not yet confirmed: whether `embed.py --check` correctly detects a cached model when fastembed is installed, and whether the progress updates during a comparison appear on claude.ai.
 - The flk.npc.gov.cn API is undocumented and may change without notice. If fetching Chinese law fails, check the jcl-cn skill first.
 - Installation has been checked on Claude Code, Codex and Gemini CLI (the plugin loads and all three skills are found). Cursor and GitHub Copilot have not been checked yet, and full comparisons have so far been run only with Claude.
-- Tested mainly on environmental law (Basic Environment Act × Ecological Environment Code). Other fields have had little testing.
+- Tested mainly on environmental law (Basic Environment Act × Ecological Environment Code). For labour law (Labour Contract Act × Labour Contract Law) only candidate accuracy has been measured. All gold sets are provisional, written by an agent and not yet reviewed by a legal expert.
 
 ## For developers
 
@@ -174,6 +174,7 @@ skills/
   jcl-compare/     SKILL.md, scripts/, references/ (schemas, workflow, methodology, evaluation), examples/, tests/
 tests/
   fixtures/env-law/{jp,cn}/   pre-fetched test data (environmental law)
+  fixtures/labor/{jp,cn}/     pre-fetched test data (labour law)
 plugin.json                     Agent Plugins manifest (Codex, Cursor)
 gemini-extension.json           Gemini CLI extension manifest
 .claude-plugin/                 plugin.json (Claude), marketplace.json (Claude Code, Codex)
@@ -181,7 +182,7 @@ gemini-extension.json           Gemini CLI extension manifest
 
 ### About the test data
 
-The test case is environmental law. In China, the Ecological Environment Code (《中华人民共和国生态环境法典》, in force 2026-08-15) repealed the Environmental Protection Law and others, so Japan's Basic Environment Act and related laws are aligned with articles of the Code.
+The main test case is environmental law. In China, the Ecological Environment Code (《中华人民共和国生态环境法典》, in force 2026-08-15) repealed the Environmental Protection Law and others, so Japan's Basic Environment Act and related laws are aligned with articles of the Code. A labour-law pair (Labour Contract Act × Labour Contract Law) is included to check that the skills are not tuned to environmental law.
 
 <details>
 <summary><b>Rebuilding the plugin package</b></summary>
