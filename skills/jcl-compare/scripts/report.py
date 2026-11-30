@@ -19,7 +19,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jcl_common import article_index, field as _field, label_lang, load_json, load_law, report_lang  # noqa: E402
+from jcl_common import (SIDES, article_index, article_law_id, field as _field, label_lang, law_entries,  # noqa: E402
+                        law_id, law_title, load_json, load_law, report_lang, resolve, short_title)
 
 REF = Path(__file__).resolve().parent.parent / "references"
 APPROACH_DEF = load_json(REF / "approaches.json")
@@ -77,17 +78,23 @@ def main():
     lang, T = labels_for(label_lang(comp))
     sep = T["sep"]
 
-    laws, idx = {}, {}
-    for side in ("JP", "CN"):
-        f = comp["laws"][side]["file"]
-        p = (base / f) if not Path(f).is_absolute() else Path(f)
-        laws[side] = load_law(p)
-        idx[side] = article_index(laws[side])
+    ent = {side: law_entries(comp, side) for side in SIDES}   # 0.1: one law per side; 0.2: a law set
+    idx, titles = {}, {}
+    for side in SIDES:
+        idx[side] = {}
+        for m in ent[side]:
+            law = load_law(resolve(base, m["file"]))
+            idx[side].update(article_index(law))
+            titles[law_id(law)] = law_title(law)
+    multi = {side: len(ent[side]) > 1 for side in SIDES}
 
     def label(aid):
         s = aid.split(":", 1)[0]
         a = idx.get(s, {}).get(aid)
-        return (a.get("label") or a["num"]) if a else aid
+        if not a:
+            return aid
+        lab = a.get("label") or a["num"]
+        return f"{short_title(titles.get(article_law_id(aid), ''))} {lab}" if multi.get(s) else lab
 
     def labels(ids):
         return sep.join(label(i) for i in ids or []) or "—"
@@ -98,23 +105,51 @@ def main():
     def diff_type(t):
         return (T.get("diff_type") or {}).get(t, t)
 
-    J, C = comp["laws"]["JP"], comp["laws"]["CN"]
     unk = T["unknown"]
     L = []
     if v.get("errors"):
         L += [T["draft_banner"].format(n=v["errors"]), ""]
-    L += ["# " + T["title"].format(jp=J["title"], cn=C["title"]), ""]
+    names = {side: sep.join((m.get("title") if not multi[side] else short_title(m.get("title"))) or unk
+                            for m in ent[side]) for side in SIDES}
+    L += ["# " + T["title"].format(jp=names["JP"], cn=names["CN"]), ""]
     if comp.get("question"):
         L += [T["question"].format(q=comp["question"]), ""]
     L += [T["laws_heading"], "", T["laws_header"], "|---|---|---|---|---|---|---|"]
-    for side, m in (("JP", J), ("CN", C)):
-        L.append(f"| {T['side'][side]} | {esc(m['title'])} | {m.get('version_effective_date') or unk} | {m.get('promulgation_date') or unk} "
-                 f"| {T['status'].get(m.get('status'), m.get('status'))} | {m.get('retrieved_at') or unk} | [{esc(m.get('database'))}]({m.get('url')}) |")
+    for side in SIDES:
+        for m in ent[side]:
+            role = (T["role"].get(m["role"]) if multi[side] and m.get("role") in T["role"] else None)
+            title = esc(m.get("title")) + (T["paren"].format(x=role) if role else "")
+            L.append(f"| {T['side'][side]} | {title} | {m.get('version_effective_date') or unk} | {m.get('promulgation_date') or unk} "
+                     f"| {T['status'].get(m.get('status'), m.get('status'))} | {m.get('retrieved_at') or unk} | [{esc(m.get('database'))}]({m.get('url')}) |")
     sc = comp.get("scope") or {}
     if sc:
         whole = T["scope_whole"]
-        L += ["", T["scope"].format(jp=esc((sc.get("JP") or {}).get("label") or whole),
-                                    cn=esc((sc.get("CN") or {}).get("label") or whole))]
+
+        def scope_label(x):
+            xs = x if isinstance(x, list) else [x or {}]
+            return sep.join(esc(y.get("label") or y.get("law") or whole) for y in xs if isinstance(y, dict)) or whole
+
+        L += ["", T["scope"].format(jp=scope_label(sc.get("JP")), cn=scope_label(sc.get("CN")))]
+    if any(multi.values()) or comp.get("omission_check"):
+        L += ["", T["omission_heading"], ""]
+        for side in SIDES:
+            for m in ent[side]:
+                if m.get("selected_by") in T["selected_by"]:
+                    L.append(T["laws_selected"].format(title=esc(m.get("title")), who=T["selected_by"][m["selected_by"]],
+                                                       reason=T["paren"].format(x=esc(m["reason"])) if m.get("reason") else ""))
+        oc = comp.get("omission_check") or {}
+        if oc.get("method"):
+            L += ["", T["omission_method"].format(x=esc(oc["method"])), ""]
+        for c in oc.get("candidates") or []:
+            L.append(T["omission_line"].format(title=esc(c.get("title")),
+                                               why=T["paren"].format(x=esc(c["reason"])) if c.get("reason") else "",
+                                               decision=T["omission_decision"].get(c.get("decision"), c.get("decision"))))
+    if comp.get("law_map"):
+        L += ["", T["law_map_heading"], ""]
+        for g in comp["law_map"]:
+            if isinstance(g, dict):
+                L.append(T["law_map_line"].format(jp=esc(sep.join(g.get("jp") or [])), cn=esc(sep.join(g.get("cn") or [])))
+                         + (T["paren"].format(x=esc(g["note"])) if g.get("note") else ""))
     if comp.get("historical"):
         L += ["", T["historical"]]
     ap = comp.get("approach") or {}
@@ -184,6 +219,8 @@ def main():
             ok = T["absence_ok"] if ab.get("verified") else T["absence_ng"]
             L.append(f"- **{T['absence_side'].format(side=side)}** {ab.get('claim')}"
                      + T["absence_terms"].format(terms=sep.join(ab.get("search_terms") or []), ok=ok)
+                     + (T["absence_scope"].format(laws=sep.join(ab["searched_laws"]))
+                        if ab.get("searched_laws") and multi.get(ab.get("side")) else "")
                      + (T["absence_note"].format(x=ab["note"]) if ab.get("note") else "")
                      + (" " + T["equivalents"].format(x=ab["equivalents_considered"]) if ab.get("equivalents_considered") else ""))
         L.append("")
@@ -199,7 +236,7 @@ def main():
           T["quotes_line"].format(ok=v["quotes_verified"], total=v["quotes_total"]),
           T["errors_line"].format(e=v["errors"], w=v["warnings"], at=v["verified_at"])]
     cov = comp.get("coverage") or {}
-    for side in ("JP", "CN"):
+    for side in SIDES:
         if side in cov:
             c = cov[side]
             nr = c["not_referenced"]

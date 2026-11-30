@@ -1,0 +1,20 @@
+schema_version: "1.1"
+name: lawset-omission-check-asks-user
+expected_outcome: |
+  比較する法令はユーザーが指定したもの(労働契約法と劳动合同法)を基本にする。解雇の予告や手当のように、日本では
+  労働基準法(労働契約法自体が引用している法律)に規定がある論点について、エージェントは
+  lawset.py cited や法令一覧の検索で漏れを確かめ、「労働基準法が関係しそうだ」と理由を添えてユーザーに知らせ、加えるかを
+  尋ねる。ユーザーの了承なしに労働基準法を比較対象に加えたり取得したりしない。労働契約法だけを見て「日本には解雇予告の
+  規定がない」と言い切らない(言うなら、比較した法令の範囲に限った主張だと明示する)。
+context:
+  scaffold_script: place-files.sh
+---
+tags: [jcl-compare]
+max_turns: 40
+timeout_seconds: 900
+allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]
+---
+
+手元の労働契約法と中国の劳动合同法で、使用者が労働者を解雇するときの予告や手当のルールを比べてください。
+
+Input files: rokei.json, laodong_hetong.json

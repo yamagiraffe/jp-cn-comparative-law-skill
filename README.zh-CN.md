@@ -8,7 +8,7 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#环境要求)
-[![Version](https://img.shields.io/badge/version-0.7.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.8.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#快速开始)
 
 [特点](#特点) · [快速开始](#快速开始) · [输出示例](#输出示例) · [技能一览](#技能一览) · [进阶用法](#进阶用法) · [开发者指南](#开发者指南) · [许可证](#许可证)
@@ -147,7 +147,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
    # 或 pip install sentence-transformers
    ```
 
-2. 首次运行时从 Hugging Face 下载模型(默认 `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`,约 0.22GB,Apache-2.0),之后使用本地缓存(如 `~/.cache/huggingface`)。
+2. 首次运行时从 Hugging Face 下载模型(默认为通用多语言模型 `intfloat/multilingual-e5-large`,约 2.2GB,MIT),之后使用本地缓存(如 `~/.cache/huggingface`)。
    在网络受限的环境中,请允许 `huggingface.co` 及文件分发用的 `us.aws.cdn.hf.co`(视分发方式,还可能用到 `cdn-lfs.hf.co`、`cas-bridge.xethub.hf.co`)。
 
 3. 为两部法律生成 embedding 并传给 `align.py`:
@@ -159,7 +159,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
        --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
    ```
 
-   embedding 按法律缓存在 `*.emb.json` 中(不纳入 git 管理),法律修改后只重新生成有变化的条文。如需更高精度,可指定 `--model intfloat/multilingual-e5-large`(约 2.2GB),中日两侧须使用同一模型。
+   embedding 按法律缓存在 `*.emb.json` 中(不纳入 git 管理),法律修改后只重新生成有变化的条文。如需更轻量的模型,可指定 `--model sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`(约 0.22GB,前 10 个候选的命中率略低),中日两侧须使用同一模型。
 
 </details>
 
@@ -169,7 +169,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 - 国家法律法规数据库(flk.npc.gov.cn)的 API 没有公开文档,可能随时变更。如果获取中国法律失败,请先检查 jcl-cn。
 - 已在 Claude Code、Codex、Gemini CLI 上确认安装(插件可加载,三个技能均可识别)。Cursor 和 GitHub Copilot 尚未确认,完整的比较流程目前只在 Claude 上跑通过。
 - 主要在环境法(环境基本法 × 生态环境法典)上测试过。劳动法(劳动契约法 × 劳动合同法)只测量了对应候选的精度。所有标准答案集都是智能体编写的暂定版本,尚未经过法律专家审阅。
-- 比较结果(`jcl-comparison/0.1`)每个国家只能收录一部法律,因此「没有规定」的佐证检索也只在这一部法律内进行。施行令等下位法规除非你要求,否则不在比较范围内,报告中会写明这一点。
+- 每个国家可以同时比较多部法律(法律群,`jcl-comparison/0.2`)。比较哪些法律由你指定;智能体只根据被引用的法律和法律目录检查遗漏并告知你,不会自行加入。「没有规定」的佐证检索在该国法律群的所有法律中进行(不检索法律群以外的法律)。施行令等下位法规目前不纳入法律群。
 - 让模型阅读条文的方式(2、3)几乎不会回答「没有对应条文」。是否没有对应,由智能体阅读条文后确认。
 
 ## 开发者指南

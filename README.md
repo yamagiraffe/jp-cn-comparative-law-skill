@@ -8,7 +8,7 @@ AI agent skills that fetch current Japanese and Chinese statutes from the offici
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#requirements)
-[![Version](https://img.shields.io/badge/version-0.7.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.8.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#quick-start)
 
 [Features](#features) · [Quick start](#quick-start) · [Sample output](#sample-output) · [Skills](#skills) · [Advanced usage](#advanced-usage) · [For developers](#for-developers) · [License](#license)
@@ -147,7 +147,7 @@ Figures are from the provisional Labour Contract Act × Labour Contract Law gold
    # or: pip install sentence-transformers
    ```
 
-2. The first run downloads the model from Hugging Face (default `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, ~0.22 GB, Apache-2.0); later runs use the local cache (e.g. `~/.cache/huggingface`).
+2. The first run downloads the model from Hugging Face (default: the general-purpose multilingual `intfloat/multilingual-e5-large`, ~2.2 GB, MIT); later runs use the local cache (e.g. `~/.cache/huggingface`).
    On restricted networks, allow `huggingface.co` and `us.aws.cdn.hf.co` (depending on the CDN, also `cdn-lfs.hf.co` and `cas-bridge.xethub.hf.co`).
 
 3. Embed both laws and pass them to `align.py`:
@@ -159,7 +159,7 @@ Figures are from the provisional Labour Contract Act × Labour Contract Law gold
        --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
    ```
 
-   Embeddings are cached per law in `*.emb.json` (not tracked by git); after an amendment only changed articles are re-embedded. For higher accuracy use `--model intfloat/multilingual-e5-large` (~2.2 GB), with the same model on both sides.
+   Embeddings are cached per law in `*.emb.json` (not tracked by git); after an amendment only changed articles are re-embedded. For a lighter model use `--model sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (~0.22 GB, slightly lower top-10 recall), with the same model on both sides.
 
 </details>
 
@@ -169,7 +169,7 @@ Figures are from the provisional Labour Contract Act × Labour Contract Law gold
 - The flk.npc.gov.cn API is undocumented and may change without notice. If fetching Chinese law fails, check the jcl-cn skill first.
 - Installation has been checked on Claude Code, Codex and Gemini CLI (the plugin loads and all three skills are found). Cursor and GitHub Copilot have not been checked yet, and full comparisons have so far been run only with Claude.
 - Tested mainly on environmental law (Basic Environment Act × Ecological Environment Code). For labour law (Labour Contract Act × Labour Contract Law) only candidate accuracy has been measured. All gold sets are provisional, written by an agent and not yet reviewed by a legal expert.
-- A comparison result (`jcl-comparison/0.1`) holds only one law per country, so the search behind a "no provision" claim covers that one law only. Subordinate regulations such as enforcement orders are out of scope unless you ask for them, and the report says so.
+- Each country can contribute several laws (a law set, `jcl-comparison/0.2`). You choose the laws; the agent only checks for omissions (laws the set cites, law-list searches) and tells you, without adding laws on its own. The search behind a "no provision" claim covers every law of that country's set (not laws outside it). Subordinate regulations such as enforcement orders are not included in law sets for now.
 - When a model reads the articles (methods 2 and 3), it almost never answers that there is no corresponding article. The agent checks "no counterpart" by reading the articles.
 
 ## For developers

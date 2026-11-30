@@ -94,7 +94,28 @@
     "emphasis": {},
     "colon": ": ",
     "mark": " 〔{m}〕",
-    "paren": "({x})"
+    "paren": "({x})",
+    "absence_scope": " 検索した法令: {laws}。",
+    "role": {
+      "primary": "中心",
+      "related": "関連"
+    },
+    "law_map_heading": "## 法令・章の対応(大まかな対応表)",
+    "law_map_line": "- {jp} ↔ {cn}",
+    "omission_heading": "## 比較対象の法令の選び方と漏れの確認",
+    "omission_method": "確認の方法: {x}",
+    "omission_line": "- {title}{why}: {decision}",
+    "omission_decision": {
+      "added": "比較対象に加えた",
+      "declined": "ユーザーの判断で加えない",
+      "out_of_scope": "範囲外(下位法令など)",
+      "pending": "未判断"
+    },
+    "selected_by": {
+      "user": "ユーザーが指定",
+      "suggested": "漏れの確認で提案し、ユーザーが追加"
+    },
+    "laws_selected": "- {title}: {who}{reason}"
   },
   "en": {
     "sep": ", ",
@@ -258,7 +279,28 @@
     },
     "colon": ": ",
     "mark": " [{m}]",
-    "paren": " ({x})"
+    "paren": " ({x})",
+    "absence_scope": " Laws searched: {laws}.",
+    "role": {
+      "primary": "main",
+      "related": "related"
+    },
+    "law_map_heading": "## Correspondence of laws and chapters (coarse map)",
+    "law_map_line": "- {jp} ↔ {cn}",
+    "omission_heading": "## How the laws were chosen and the check for omissions",
+    "omission_method": "How omissions were checked: {x}",
+    "omission_line": "- {title}{why}: {decision}",
+    "omission_decision": {
+      "added": "added to the comparison",
+      "declined": "not added (user's decision)",
+      "out_of_scope": "out of scope (e.g. subordinate legislation)",
+      "pending": "not decided yet"
+    },
+    "selected_by": {
+      "user": "named by the user",
+      "suggested": "suggested by the omission check, added by the user"
+    },
+    "laws_selected": "- {title}: {who}{reason}"
   },
   "zh": {
     "sep": "、",
@@ -422,6 +464,27 @@
     },
     "colon": ":",
     "mark": " 〔{m}〕",
-    "paren": "({x})"
+    "paren": "({x})",
+    "absence_scope": " 检索的法律:{laws}。",
+    "role": {
+      "primary": "主要",
+      "related": "相关"
+    },
+    "law_map_heading": "## 法律与章节的对应(概略对应表)",
+    "law_map_line": "- {jp} ↔ {cn}",
+    "omission_heading": "## 比较对象法律的选定与遗漏检查",
+    "omission_method": "检查方法:{x}",
+    "omission_line": "- {title}{why}:{decision}",
+    "omission_decision": {
+      "added": "已加入比较",
+      "declined": "根据用户判断不加入",
+      "out_of_scope": "范围外(下位法等)",
+      "pending": "尚未决定"
+    },
+    "selected_by": {
+      "user": "用户指定",
+      "suggested": "遗漏检查中提出、经用户同意加入"
+    },
+    "laws_selected": "- {title}:{who}{reason}"
   }
 }

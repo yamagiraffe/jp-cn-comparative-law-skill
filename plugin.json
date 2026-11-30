@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "jcl",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "日本と中国の法令を公式データベース(e-Gov法令API・国家法律法规数据库)から最新版で取得し、条文単位で比較・検証し、ユーザーの質問と同じ言語で比較報告を作るスキル集",
   "author": { "name": "Kosei Yamada (yamagiraffe)", "url": "https://github.com/yamagiraffe" },
   "repository": "https://github.com/yamagiraffe/jp-cn-comparative-law-skill",

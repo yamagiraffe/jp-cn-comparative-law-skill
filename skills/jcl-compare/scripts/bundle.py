@@ -10,27 +10,42 @@ all articles x all articles: the agent first narrows chapters to chapters with
 the outline, then each bundle holds a few JP articles and only the CN articles
 of the matching chapters.
 
-  bundle.py outline JP.json CN.json [--articles] [-o outline.md]
-      chapter outline of both laws (article ranges, JP captions, size in tokens)
+  bundle.py outline LAW.json ... [--articles] [-o outline.md]
+      chapter outline of every law given (article ranges, JP captions, size in tokens)
       for the coarse narrowing. --articles adds the first characters of every article.
-  bundle.py make JP.json CN.json --out-dir work/bundles [--map map.json] [--size 10]
-                 [--chapter-jp 総則] [--chapter-cn 总则] [--top 3] [--subagent-overhead 55000]
+  bundle.py make LAW.json ... --out-dir work/bundles [--map map.json] [--size 10]
+                 [--chapter-jp 総則] [--chapter-cn 总则] [--top 3] [--split law|none]
+                 [--subagent-overhead 55000] [--warn-tokens 150000] [--warn-total 1000000]
       writes bundle_NN.md (instructions + JP articles + CN candidate pool) and
       manifest.json, and prints the estimated token use for tier 2 and tier 3.
-      Show that estimate to the user and get their go-ahead before reading bundles.
-  bundle.py merge work/bundles -o work/cand.json [--md work/cand.md]
+      Show that estimate (and any warning) to the user and get their go-ahead before reading bundles.
+  bundle.py merge work/bundles -o work/cand.json [--md work/cand.md] [--unit LAW]
       checks bundle_NN.answer.json against the bundles and writes a
       jcl-alignment-candidates/0.1 file (mode "llm"), the same shape align.py writes.
 
+Law sets (one-to-many, many-to-many): give every law of both sides; which side a
+file belongs to is read from its jurisdiction (the old "JP.json CN.json" order still
+works). With more than one law on either side a map is required (no map would
+compare every JP article with every CN article). Bundles are split into units, one
+per JP law (--split law, the default for several JP laws): the estimate is shown per
+unit, and the units are meant to be judged in separate runs (merge --unit, one
+candidates file per unit), so that one run never has to hold the whole set.
+--warn-tokens / --warn-total make the estimate carry a warning when one unit (tier 3)
+or the whole job (tier 2) is too large; tell the user and suggest narrowing.
+
 map.json (coarse narrowing, written by the agent from the outline):
   {"groups": [{"jp": ["総則"], "cn": ["总则", "法律责任"]},
-              {"jp": ["10-14", "14-2"], "cn": ["第二章"]}]}
+              {"jp": ["10-14", "14-2"], "cn": ["第二章"]},
+              {"jp": ["343AC0000000097"], "cn": ["生态环境法典:大气污染防治", "生态环境法典:法律责任"]}]}
   Each entry is a part / chapter / section name or number as the outline shows
   it ("第二章", "总则", "第一编 总则"; whitespace ignored), a range of top-level
   article numbers ("10-14", the numbers in the outline's 番号 column), or one
-  article number ("14-2" = 第十四条の二, "10-1" = 第十条之一). A JP article that
-  falls in several groups is compared with the union of their CN articles.
-  JP articles in no group are compared with the whole CN scope (a warning says how many).
+  article number ("14-2" = 第十四条の二, "10-1" = 第十条之一). In a law set, put the
+  law in front: its law id or title alone (the whole law), or "LAW:entry"
+  ("大気汚染防止法:第二章"; "中华人民共和国" may be left out of a title). An entry without a
+  law applies to every law of that side. A JP article that falls in several groups
+  is compared with the union of their CN articles. JP articles in no group are
+  compared with the whole CN scope (a warning says how many).
 Token figures are estimates (about 1 token per CJK character), good to +-30%.
 A sub-agent costs a fixed amount besides its bundle (measured about 55,000 tokens
 for a Claude Code general-purpose sub-agent), so fewer, larger bundles are
@@ -48,7 +63,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jcl_common import dump_json, load_json, load_law, path_matches  # noqa: E402
+from jcl_common import (dump_json, law_id, law_of_key, law_title, load_json, load_law, load_sides,  # noqa: E402
+                        plan_pools, select_articles, short_title)
 
 SCHEMA = "jcl-alignment-candidates/0.1"
 MANIFEST = "jcl-bundles/0.1"
@@ -104,30 +120,17 @@ def chapter_of(a) -> str:
     return " / ".join(parts)
 
 
-def articles(law, chapter=None):
-    return [a for a in law.get("articles") or [] if not a.get("deleted") and path_matches(a, chapter)]
+def articles(laws, chapter=None):
+    """Articles of a law set (not deleted), restricted to `chapter` (a selector, may name a law) if given."""
+    if chapter:
+        return select_articles(laws, [chapter])
+    return [a for lw in laws for a in lw.get("articles") or [] if not a.get("deleted")]
 
 
-def top_num(a):
-    m = re.match(r"\d+", str(a.get("num") or ""))
-    return int(m.group()) if m else None
-
-
-def selects(a, key: str) -> bool:
-    key = str(key).strip()
-    if str(a.get("num")) == key:  # one article: "16", "14-2", "10-1"
-        return True
-    m = re.fullmatch(r"(\d+)\s*-\s*(\d+)", key)
-    if m and int(m.group(1)) <= int(m.group(2)):  # range of top-level numbers
-        n = top_num(a)
-        return n is not None and int(m.group(1)) <= n <= int(m.group(2))
-    if re.fullmatch(r"[\d\s:-]+", key):
-        return False
-    return path_matches(a, key)
-
-
-def render(a, with_chapter=True) -> str:
-    head = f"### {a.get('label') or a['num']} {a.get('caption') or ''}".rstrip() + f"  `{a['id']}`"
+def render(a, with_chapter=True, law=None) -> str:
+    """`law`: {law id: title} when bundles mix laws, so each article shows which law it belongs to."""
+    lname = f"{short_title(law.get(a['id'].split(':')[1], ''))} " if law else ""
+    head = f"### {lname}{a.get('label') or a['num']} {a.get('caption') or ''}".rstrip() + f"  `{a['id']}`"
     ch = chapter_of(a)
     return head + (f"\n({ch})" if with_chapter and ch else "") + "\n" + (a.get("text") or "").strip()
 
@@ -135,7 +138,7 @@ def render(a, with_chapter=True) -> str:
 # ------------------------------------------------------------------ outline
 def outline(law, detail: bool):
     groups = []
-    for a in articles(law):
+    for a in articles([law]):
         ch = chapter_of(a) or "(章なし)"
         if not groups or groups[-1]["chapter"] != ch:
             groups.append({"chapter": ch, "first": a.get("label") or a["num"], "first_num": a["num"],
@@ -148,23 +151,43 @@ def outline(law, detail: bool):
         if a.get("caption"):
             g["items"].append(f"{a.get('label')}{a['caption']}")
         elif detail:
-            g["items"].append(f"{a.get('label')} {re.sub(r'\s+', '', a.get('text') or '')[:24]}…")
+            head = re.sub(r"\s+", "", a.get("text") or "")[:24]
+            g["items"].append(f"{a.get('label')} {head}…")
     return groups
 
 
+def first_article_text(law) -> str:
+    """Opening of the first article (usually the purpose clause), for matching laws to laws."""
+    arts = articles([law])
+    return re.sub(r"\s+", "", arts[0].get("text") or "")[:120] if arts else ""
+
+
 def cmd_outline(args):
+    sides = load_sides(args.laws)
+    multi = any(len(v) > 1 for v in sides.values())
     L = []
-    for side, path in (("日本", args.jp), ("中国", args.cn)):
-        law = load_law(path)
-        gs = outline(law, args.articles)
-        total = sum(g["tokens"] for g in gs)
-        L += [f"# {side}: {law['law']['title']}({sum(g['count'] for g in gs)} 条、本文 約{total:,} トークン)", "",
-              "| 編・章・節 | 条 | 番号(map 用) | 条数 | 約トークン | 見出し・冒頭 |", "|---|---|---|---|---|---|"]
-        for g in gs:
-            items = "、".join(g["items"][:40]) + (" …" if len(g["items"]) > 40 else "")
-            L.append(f"| {g['chapter']} | {g['first']}〜{g['last']} | {g['first_num']}-{g['last_num']} | {g['count']} | "
-                     f"{g['tokens']:,} | {items} |")
+    if multi:
+        L += ["# 法令群の一覧(法令どうしの大まかな対応を決める)", "",
+              "map では法令を「法令ID」か「題名」で、章などを「題名:第二章」の形で書ける。", "",
+              "| 国 | 法令 | 法令ID | 種類 | 条数 | 約トークン | 第1条の冒頭 |", "|---|---|---|---|---|---|---|"]
+        for side, name in (("JP", "日本"), ("CN", "中国")):
+            for _, law in sides[side]:
+                arts = articles([law])
+                L.append(f"| {name} | {law_title(law)} | {law_id(law)} | {(law.get('law') or {}).get('law_type') or '?'} | "
+                         f"{len(arts)} | {sum(est_tokens(a.get('text') or '') for a in arts):,} | {first_article_text(law)}… |")
         L.append("")
+    for side, name in (("JP", "日本"), ("CN", "中国")):
+        for _, law in sides[side]:
+            gs = outline(law, args.articles)
+            total = sum(g["tokens"] for g in gs)
+            L += [f"# {name}: {law_title(law)}({sum(g['count'] for g in gs)} 条、本文 約{total:,} トークン)"
+                  + (f" 法令ID {law_id(law)}" if multi else ""), "",
+                  "| 編・章・節 | 条 | 番号(map 用) | 条数 | 約トークン | 見出し・冒頭 |", "|---|---|---|---|---|---|"]
+            for g in gs:
+                items = "、".join(g["items"][:40]) + (" …" if len(g["items"]) > 40 else "")
+                L.append(f"| {g['chapter']} | {g['first']}〜{g['last']} | {g['first_num']}-{g['last_num']} | {g['count']} | "
+                         f"{g['tokens']:,} | {items} |")
+            L.append("")
     text = "\n".join(L)
     if args.output:
         Path(args.output).write_text(text, encoding="utf-8")
@@ -173,38 +196,17 @@ def cmd_outline(args):
 
 
 # ------------------------------------------------------------------ make
-def plan_groups(J, C, groups):
-    """[(jp articles, cn pool)]. A JP article in several groups gets the union of their CN articles;
-    JP articles with the same pool are bundled together; unassigned ones go against the whole CN scope."""
-    pools = {a["id"]: set() for a in J}
-    for i, g in enumerate(groups):
-        if not isinstance(g, dict):
-            sys.exit(f"map の groups[{i}] は {{\"jp\": [...], \"cn\": [...]}} の形で書いてください")
-        js = [a for a in J if any(selects(a, k) for k in g.get("jp") or [])]
-        cs = {a["id"] for a in C if any(selects(a, k) for k in g.get("cn") or [])}
-        if not js:
-            print(f"[warn] map の groups[{i}] に当たる日本の条がありません: {g.get('jp')}", file=sys.stderr)
-            continue
-        if not cs:
-            sys.exit(f"map の groups[{i}] に当たる中国の条がありません: {g.get('cn')}"
-                     "(outline の「編・章・節」か「番号」の値で書く)")
-        for a in js:
-            pools[a["id"]] |= cs
-    rest = [a for a in J if not pools[a["id"]]]
-    if rest and groups:
-        print(f"[warn] map に入っていない日本の条 {len(rest)} 条は、中国側の対象範囲全体と比べます", file=sys.stderr)
-    for a in rest:
-        pools[a["id"]] = {c["id"] for c in C}
+def bundle_plan(J, C, pools):
+    """[(jp articles, cn pool)]: JP articles with the same pool are bundled together, in JP order."""
     order = {c["id"]: i for i, c in enumerate(C)}
+    cmap = {c["id"]: c for c in C}
     out, index = [], {}
     for a in J:
         key = frozenset(pools[a["id"]])
         if key not in index:
             index[key] = len(out)
-            out.append(([], [c for c in C if c["id"] in key]))
+            out.append(([], sorted((cmap[c] for c in key), key=lambda c: order[c["id"]])))
         out[index[key]][0].append(a)
-    for js, cs in out:
-        cs.sort(key=lambda c: order[c["id"]])
     return out
 
 
@@ -223,52 +225,93 @@ def estimate(bundles, overhead):
 
 
 def cmd_make(args):
-    jp, cn = load_law(args.jp), load_law(args.cn)
-    if jp.get("jurisdiction") != "JP" or cn.get("jurisdiction") != "CN":
-        sys.exit("1つ目に JP、2つ目に CN の jcl-law ファイルを指定してください")
-    J, C = articles(jp, args.chapter_jp), articles(cn, args.chapter_cn)
+    sides = load_sides(args.laws)
+    jlaws, claws = [x for _, x in sides["JP"]], [x for _, x in sides["CN"]]
+    multi = len(jlaws) > 1 or len(claws) > 1
+    J, C = articles(jlaws, args.chapter_jp), articles(claws, args.chapter_cn)
     if not J or not C:
         sys.exit("比較対象の条文が 0 件です(--chapter 指定を確認)")
     if args.size < 1 or args.top < 1:
         sys.exit("--size と --top は 1 以上")
     groups = (load_json(args.map).get("groups") or []) if args.map else []
-    plan = plan_groups(J, C, groups)
+    if multi and not groups:
+        sys.exit("法令群どうしの比較では map が必要です。bundle.py outline で法令と章を見て、"
+                 "日本の法令(・章)ごとに対応しそうな中国の法令・章を map.json に書いてから make を実行してください")
+    pools, warns = plan_pools(jlaws, claws, J, C, groups)
+    for w in warns:
+        print(f"[warn] {w}", file=sys.stderr)
+    split = args.split or ("law" if len(jlaws) > 1 else "none")
+    titles = {law_id(lw): law_title(lw) for lw in jlaws + claws}
+    if split == "law":
+        units = [(law_id(lw), law_title(lw), [a for a in J if a["id"].split(":")[1] == law_id(lw)]) for lw in jlaws]
+        units = [u for u in units if u[2]]
+    else:
+        units = [("all", " + ".join(law_title(lw) for lw in jlaws), J)]
     out = Path(args.out_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
     for old in list(out.glob("bundle_*.md")) + list(out.glob("bundle_*.answer.json")):
         old.unlink()  # answers to earlier bundles must not pass as answers to these
-    bundles, k = [], 0
-    for js, cs in plan:
-        cn_block = "\n\n".join(render(a) for a in cs)
-        for i in range(0, len(js), args.size):
-            k += 1
-            part = js[i:i + args.size]
-            name = f"bundle_{k:02d}"
-            text = INSTRUCTIONS.format(bundle=name, top=args.top, answer=out / f"{name}.answer.json",
-                                       jp_example=part[0]["id"], cn_example=cs[0]["id"], n_jp=len(part), n_cn=len(cs),
-                                       jp_block="\n\n".join(render(a) for a in part), cn_block=cn_block)
-            (out / f"{name}.md").write_text(text, encoding="utf-8")
-            bundles.append({"name": name, "file": f"{name}.md", "answer": f"{name}.answer.json",
-                            "jp": [a["id"] for a in part], "cn_pool": [a["id"] for a in cs],
-                            "input_tokens": est_tokens(text), "output_tokens": OUT_PER_ARTICLE * len(part)})
+    bundles, k, unit_rows = [], 0, []
+    for uid, utitle, UJ in units:
+        mine = []
+        for js, cs in bundle_plan(UJ, C, pools):
+            cn_block = "\n\n".join(render(a, law=titles if multi else None) for a in cs)
+            for i in range(0, len(js), args.size):
+                k += 1
+                part = js[i:i + args.size]
+                name = f"bundle_{k:02d}"
+                text = INSTRUCTIONS.format(bundle=name, top=args.top, answer=out / f"{name}.answer.json",
+                                           jp_example=part[0]["id"], cn_example=cs[0]["id"], n_jp=len(part), n_cn=len(cs),
+                                           jp_block="\n\n".join(render(a, law=titles if multi else None) for a in part),
+                                           cn_block=cn_block)
+                (out / f"{name}.md").write_text(text, encoding="utf-8")
+                b = {"name": name, "file": f"{name}.md", "answer": f"{name}.answer.json", "unit": uid,
+                     "jp": [a["id"] for a in part], "cn_pool": [a["id"] for a in cs],
+                     "input_tokens": est_tokens(text), "output_tokens": OUT_PER_ARTICLE * len(part)}
+                bundles.append(b)
+                mine.append(b)
+        unit_rows.append({"id": uid, "title": utitle, "jp_articles": len(UJ), "bundles": [b["name"] for b in mine],
+                          "estimate": estimate(mine, args.subagent_overhead)})
     est = estimate(bundles, args.subagent_overhead)
-    unnarrowed = sum(est_tokens(a.get("text") or "") for a in C) * math.ceil(len(J) / args.size)
+    unnarrowed = est_tokens("\n\n".join(render(a, law=titles if multi else None) for a in C)) * math.ceil(len(J) / args.size)
+    warnings = []
+    for u in unit_rows:
+        t3 = u["estimate"]["tier3_self"]["main_context_tokens"]
+        if t3 > args.warn_tokens:
+            warnings.append(f"「{u['title']}」の束だけで約{t3:,} トークン(段階3で1回の実行に読む量の下限)。"
+                            f"目安 {args.warn_tokens:,} を超えています。この単位をさらに章で分ける(--chapter-jp)、"
+                            "map を狭める、段階2か埋め込みを使う、のどれかをユーザーに提案すること")
+    if est["tier2_subagents"]["input_tokens"] > args.warn_total:
+        warnings.append(f"全体で段階2 約{est['tier2_subagents']['input_tokens']:,} / 段階3 約{est['tier3_self']['input_tokens']:,} "
+                        f"トークン。目安 {args.warn_total:,} を超えています。範囲を狭めるか埋め込みを準備することをユーザーに提案し、"
+                        "了承なしに進めないこと")
     rel = lambda f: os.path.relpath(Path(f).resolve(), out)  # noqa: E731  (work/ can be moved as a whole)
-    manifest = {"schema": MANIFEST, "jp": {"file": rel(args.jp), "title": jp["law"]["title"]},
-                "cn": {"file": rel(args.cn), "title": cn["law"]["title"]},
-                "top": args.top, "size": args.size, "map": groups, "bundles": bundles, "estimate": est,
-                "unnarrowed_cn_tokens": unnarrowed}
+    entry = lambda f, law: {"file": rel(f), "title": law_title(law), "law_id": law_id(law)}  # noqa: E731
+    manifest = {"schema": MANIFEST, "jp": [entry(f, x) for f, x in sides["JP"]], "cn": [entry(f, x) for f, x in sides["CN"]],
+                "top": args.top, "size": args.size, "split": split, "map": groups, "units": unit_rows,
+                "bundles": bundles, "estimate": est, "unnarrowed_cn_tokens": unnarrowed, "warnings": warnings}
     dump_json(manifest, out / "manifest.json")
     t2, t3 = est["tier2_subagents"], est["tier3_self"]
     print(json.dumps({"bundles": len(bundles), "jp_articles": len(J), "estimate": est,
-                      "unnarrowed_cn_tokens": unnarrowed, "manifest": str(out / "manifest.json")},
+                      "units": [{"id": u["id"], "title": u["title"], "bundles": len(u["bundles"]),
+                                 "tier2_input_tokens": u["estimate"]["tier2_subagents"]["input_tokens"],
+                                 "tier3_input_tokens": u["estimate"]["tier3_self"]["input_tokens"]} for u in unit_rows],
+                      "warnings": warnings, "unnarrowed_cn_tokens": unnarrowed, "manifest": str(out / "manifest.json")},
                      ensure_ascii=False, indent=1))
     print(f"[info] 束 {len(bundles)} 個(日本 {len(J)} 条)。推定トークン(±30%):\n"
           f"  段階2 サブエージェント: 入力 約{t2['input_tokens']:,} / 出力 約{t2['output_tokens']:,}"
           f"(メインの文脈への追加 約{t2['main_context_tokens']:,})\n"
           f"  段階3 エージェント自身: 入力 約{t3['input_tokens']:,} / 出力 約{t3['output_tokens']:,}"
           f"(すべてメインの文脈に入る。以後のターンでも読み直されるので下限の目安)\n"
-          f"  参考: 章で絞らなければ中国側の条文だけで 約{unnarrowed:,}", file=sys.stderr)
+          f"  参考: 絞らなければ中国側の条文だけで 約{unnarrowed:,}", file=sys.stderr)
+    if len(unit_rows) > 1:
+        print("[info] 単位ごと(1単位ずつ別の実行で判定し、merge --unit で単位ごとの候補ファイルを作る):", file=sys.stderr)
+        for u in unit_rows:
+            e = u["estimate"]
+            print(f"  {u['title']}({u['id']}): 束 {len(u['bundles'])} 個、段階2 約{e['tier2_subagents']['input_tokens']:,}"
+                  f" / 段階3 約{e['tier3_self']['input_tokens']:,}", file=sys.stderr)
+    for w in warnings:
+        print(f"[warn] トークンが多すぎます: {w}", file=sys.stderr)
 
 
 # ------------------------------------------------------------------ merge
@@ -277,11 +320,20 @@ def cmd_merge(args):
     man = load_json(d / "manifest.json")
     if man.get("schema") != MANIFEST:
         sys.exit(f"{d}/manifest.json が {MANIFEST} ではありません(bundle.py make で作る)")
-    jp, cn = load_law(d / man["jp"]["file"]), load_law(d / man["cn"]["file"])
-    jidx = {a["id"]: a for a in jp.get("articles") or []}
-    cidx = {a["id"]: a for a in cn.get("articles") or []}
+    ents = {k: (man[k] if isinstance(man[k], list) else [man[k]]) for k in ("jp", "cn")}  # 0.7.0 manifests: one law
+    jlaws = [load_law(d / e["file"]) for e in ents["jp"]]
+    claws = [load_law(d / e["file"]) for e in ents["cn"]]
+    jidx = {a["id"]: a for lw in jlaws for a in lw.get("articles") or []}
+    cidx = {a["id"]: a for lw in claws for a in lw.get("articles") or []}
+    bundles = man["bundles"]
+    if args.unit:
+        law, rest = law_of_key(args.unit, jlaws)
+        uid = law_id(law) if law and not rest else args.unit
+        bundles = [b for b in bundles if b.get("unit") == uid]
+        if not bundles:
+            sys.exit(f"単位 {args.unit} の束がありません(manifest.json の units を見る)")
     problems, rows = [], {}
-    for b in man["bundles"]:
+    for b in bundles:
         p = d / b["answer"]
         if not p.exists():
             problems.append(f"{b['answer']} がありません({b['file']} の判定が未了)")
@@ -335,8 +387,11 @@ def cmd_merge(args):
         print("\n".join(f"[error] {x}" for x in problems), file=sys.stderr)
         sys.exit("答えのファイルを直すか、判定し直してから merge を再実行してください")
 
+    multi = len(jlaws) > 1 or len(claws) > 1
+    titles = {law_id(lw): short_title(law_title(lw)) for lw in jlaws + claws}
+
     def lab(a):
-        return a.get("label") or a["num"]
+        return (f"{titles.get(a['id'].split(':')[1], '')} " if multi else "") + (a.get("label") or a["num"])
 
     def excerpt(a):
         return re.sub(r"\s+", " ", a.get("text") or "")[:90]
@@ -346,7 +401,7 @@ def cmd_merge(args):
         for rank, c in enumerate(r["candidates"]):
             inverse.setdefault(c["cn"], []).append((jid, c["confidence"], rank, c["why"]))
     jp_to_cn, mutual = [], []
-    for b in man["bundles"]:
+    for b in bundles:
         for jid in b["jp"]:
             a, r = jidx[jid], rows[jid]
             cands = [{"id": c["cn"], "label": lab(cidx[c["cn"]]), "score": c["confidence"],
@@ -359,7 +414,7 @@ def cmd_merge(args):
                 if best[0] == jid:
                     mutual.append({"jp": jid, "jp_label": lab(a), "cn": cands[0]["id"], "cn_label": cands[0]["label"],
                                    "confidence": cands[0]["score"]})
-    pooled = [cid for cid in dict.fromkeys(c for b in man["bundles"] for c in b["cn_pool"])]
+    pooled = [cid for cid in dict.fromkeys(c for b in bundles for c in b["cn_pool"])]
     cn_to_jp = []
     for cid in pooled:
         hits = sorted(inverse.get(cid, []), key=lambda t: (-t[1], t[2]))
@@ -367,16 +422,19 @@ def cmd_merge(args):
                          "no_clear_counterpart": not hits,
                          "candidates": [{"id": j, "label": lab(jidx[j]), "score": conf, "detail": {"confidence": conf},
                                          "why": why, "excerpt": excerpt(jidx[j])} for j, conf, _, why in hits]})
-    out = {"schema": SCHEMA, "jp": {"file": str((d / man["jp"]["file"]).resolve()), "title": man["jp"]["title"],
-                                    "articles": len(jp_to_cn)},
-           "cn": {"file": str((d / man["cn"]["file"]).resolve()), "title": man["cn"]["title"], "articles": len(pooled)},
+    def side(es, n):
+        files = [str((d / e["file"]).resolve()) for e in es]
+        return {"file": files[0], "files": files, "title": " + ".join(e["title"] for e in es), "articles": n}
+
+    out = {"schema": SCHEMA, "jp": side(ents["jp"], len(jp_to_cn)), "cn": side(ents["cn"], len(pooled)),
+           "unit": args.unit,
            "mode": "llm", "approach": None,
            "method": "モデルが条文を読んで選んだ候補(bundle.py、章で絞った束ごと)。score はモデルの確信度。候補であり確定ではない",
            "embedding_model": None, "map": man.get("map"), "mutual_best": mutual,
            "jp_to_cn": jp_to_cn, "cn_to_jp": cn_to_jp}
     dump_json(out, args.output)
     if args.md:
-        L = [f"# 対応候補: {man['jp']['title']} × {man['cn']['title']}(モデルの判定)", "",
+        L = [f"# 対応候補: {out['jp']['title']} × {out['cn']['title']}(モデルの判定)", "",
              "モデルが条文を読んで選んだ候補。必ず両条文を読んで確定すること。中国側の「選ばれなかった条」は、"
              "日本側に対応がない可能性がある(ただし束の候補プールに入っていた範囲でだけ)。", "",
              "## 日本の各条 → 中国の候補", ""]
@@ -395,14 +453,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     o = sub.add_parser("outline", help="chapter outline of both laws for the coarse narrowing")
-    o.add_argument("jp")
-    o.add_argument("cn")
+    o.add_argument("laws", nargs="+", help="jcl-law files of both countries (side read from jurisdiction)")
     o.add_argument("--articles", action="store_true", help="also list the first characters of articles without captions")
     o.add_argument("-o", "--output")
     o.set_defaults(fn=cmd_outline)
     m = sub.add_parser("make", help="write bundles and print the token estimate")
-    m.add_argument("jp")
-    m.add_argument("cn")
+    m.add_argument("laws", nargs="+", help="jcl-law files of both countries (side read from jurisdiction)")
     m.add_argument("--out-dir", required=True)
     m.add_argument("--map")
     m.add_argument("--size", type=int, default=10, help="JP articles per bundle")
@@ -412,11 +468,17 @@ def main():
     m.add_argument("--subagent-overhead", type=int, default=55000,
                    help="tokens one sub-agent spends besides the bundle (its own instructions and tools, re-read on "
                         "each of its turns). Measured about 55,000 for a Claude Code general-purpose sub-agent")
+    m.add_argument("--split", choices=("law", "none"),
+                   help="units judged in separate runs: one per JP law (default when there are several JP laws) or none")
+    m.add_argument("--warn-tokens", type=int, default=150000,
+                   help="warn when one unit's tier-3 reading (the lower bound) exceeds this")
+    m.add_argument("--warn-total", type=int, default=1000000, help="warn when the whole tier-2 job exceeds this")
     m.set_defaults(fn=cmd_make)
     g = sub.add_parser("merge", help="check the answers and write a candidates file")
     g.add_argument("dir")
     g.add_argument("-o", "--output", default="-")
     g.add_argument("--md")
+    g.add_argument("--unit", help="merge only this unit (a JP law id or title, see manifest units); the others may be unanswered")
     g.set_defaults(fn=cmd_merge)
     args = ap.parse_args()
     args.fn(args)

@@ -41,7 +41,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jcl_common import iter_articles, load_law  # noqa: E402
 
 SCHEMA = "jcl-embeddings/0.1"
-DEFAULT_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+# General-purpose multilingual models (no law-specific JP-ZH model is published). Default chosen with
+# evaluate.py on references/gold/ (references/evaluation.md): multilingual-e5-large finds the right
+# counterpart within the top 10 more often (0.85-0.97 vs 0.76-0.91 for MiniLM). MiniLM is the light option.
+DEFAULT_MODEL = "intfloat/multilingual-e5-large"
+LIGHT_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+MODEL_INFO = {  # download size (GB), license
+    "intfloat/multilingual-e5-large": (2.24, "MIT"),
+    "sentence-transformers/paraphrase-multilingual-mpnet-base-v2": (1.0, "Apache-2.0"),
+    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": (0.22, "Apache-2.0"),
+}
+
+
+def model_size(model: str) -> str:
+    gb = (MODEL_INFO.get(model) or (None,))[0]
+    return f"{gb}GB" if gb else "サイズ不明"
 
 
 def slug(model: str) -> str:
@@ -148,9 +162,11 @@ def check(model: str) -> dict:
         note = "埋め込みをすぐ使えます。"
     elif not backend:
         note = ("埋め込み用のパッケージがありません。対応候補はモデルの判定(bundle.py)で探します。使うには pip install fastembed "
-                "(PyPI への通信許可が必要)のあと、初回にモデル(既定 0.22GB)を Hugging Face から取得します(数分)。")
+                f"(PyPI への通信許可が必要)のあと、初回にモデル({model_size(model)})を Hugging Face から取得します(数分。"
+                f"軽い代わりは --model {LIGHT_MODEL}、0.22GB)。")
     elif hub:
-        note = "モデルが手元にありません。初回取得(既定 0.22GB、数分)をすれば使えます。それまでは対応候補をモデルの判定(bundle.py)で探します。"
+        note = (f"モデルが手元にありません。初回取得({model_size(model)}、数分)をすれば使えます。それまでは対応候補をモデルの判定"
+                f"(bundle.py)で探します。軽い代わりは --model {LIGHT_MODEL}(0.22GB、上位10件の正解率はやや低い)。")
     else:
         note = (f"モデルが手元になく、{endpoint} に接続できません。対応候補はモデルの判定(bundle.py)で探します。"
                 f"使うには {endpoint} への通信を許可してからモデルを取得します。")

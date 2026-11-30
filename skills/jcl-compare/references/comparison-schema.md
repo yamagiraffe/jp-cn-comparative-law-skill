@@ -1,12 +1,14 @@
-# 比較 JSON jcl-comparison/0.1
+# 比較 JSON jcl-comparison/0.2
 
-エージェントが書き、`verify.py` が検証し、`report.py` が報告にする。実例は `examples/kihon_x_code/comparison.json`。
+エージェントが書き、`verify.py` が検証し、`report.py` が報告にする。実例は `examples/kihon_x_code/comparison.json`(0.1 の形。今も読める)。
+
+0.2 では、各国の比較対象を複数の法令(法令群)にできる。一対多・多対多の比較(例: 日本の環境基本法+大気汚染防止法 × 中国の生态环境法典)のため。0.1 との違いは `laws` がリストになることと、`omission_check`・`law_map` が加わることだけで、`pairs`・`absences` の書き方は同じ(条文 id に法令ID が入っているので、どの法令の条かは id でわかる)。0.1 のファイル(`laws.JP` が1つのオブジェクト)は、法令1つの法令群として読む。
 
 エージェントは、この JSON を `work/parts/` に断片として分けて書き(`00_head.json`、組を2〜4個ずつ入れた `10_…json`、`90_tail.json`)、`scripts/assemble.py work/parts -o work/comparison.json` で結合する。断片は下の形の一部分を持つ JSON オブジェクトで、リストの項目は結合時につなげる。リスト以外の項目が断片どうしで食い違うとエラーになる。
 
 ```jsonc
 {
-  "schema": "jcl-comparison/0.1",
+  "schema": "jcl-comparison/0.2",
   "report_language": "ja",          // ユーザーが質問に使った言語の BCP 47 タグ(ja / en / zh-CN など。_ 区切りも許す)。未記入は ja とみなし警告(V13)
   "question": "比較の問い(一文)",
   "approach": {                     // 必須。references/approaches.md
@@ -21,13 +23,31 @@
   "structure": {"JP": "構成の要約", "CN": "...", "comparison": "構成の違い"},   // structural のとき必須
   "context_sources": [{"claim": "背景の主張", "source": "出典(URL・文献)", "basis": "source | speculation"}],  // contextual のとき必須
   "historical": false,              // 現行でない版を意図して比べるときだけ true(approach=historical なら不要)
-  "laws": {
-    "JP": {"file": "jp.json"},      // この JSON からの相対パスか絶対パス
-    "CN": {"file": "cn.json"}       // verify.py が title, 版, 取得日時, 出典URL, content_sha256 を書き足す
+  "laws": {                         // 各国の法令群。1つだけでもリストにする(0.1 の {"file": ...} も読める)
+    "JP": [
+      {"file": "jp/405AC0000000091.json",   // この JSON からの相対パスか絶対パス
+       "role": "primary",                   // primary(問いの中心)| related。任意
+       "selected_by": "user",               // user(ユーザーが指定)| suggested(漏れの確認で提案し、ユーザーが加えると決めた)
+       "reason": "…"},                      // suggested のときは加えた理由
+      {"file": "jp/343AC0000000097.json", "role": "related", "selected_by": "suggested",
+       "reason": "環境基本法の公害防止を具体化する個別法。第3条以下に排出基準"}
+    ],
+    "CN": [{"file": "cn/生态环境法典.json", "role": "primary", "selected_by": "user"}]
+  },                                // verify.py が各法令に title, law_id, 版, 取得日時, 出典URL, content_sha256 を書き足す
+  "omission_check": {               // 0.2 で必須(無いと V14 の警告)。漏れの確認の記録
+    "method": "lawset.py cited(引用されている法令)と e-Gov の法令名検索「大気」",
+    "candidates": [                 // ユーザーに知らせた法令と、その結果
+      {"side": "JP", "title": "大気汚染防止法", "reason": "環境基本法第16条の環境基準を…", "decision": "added"},
+      {"side": "JP", "title": "水質汚濁防止法", "reason": "…", "decision": "declined"}   // added | declined | out_of_scope | pending
+    ]
   },
+  "law_map": [                      // 任意。法令・章の大まかな対応(bundle.py の map の groups と同じ書き方)
+    {"jp": ["環境基本法"], "cn": ["生态环境法典:总则"]},
+    {"jp": ["343AC0000000097"], "cn": ["生态环境法典:大气污染防治", "生态环境法典:法律责任"], "note": "罰則は法典では法律责任编"}
+  ],
   "scope": {                        // 省略可。V9(未検討の条)の判定に使う
-    "JP": {"label": "報告に出す範囲の説明", "chapter": "総則"},          // path の title に含まれる文字列
-    "CN": {"label": "...", "chapter": "基本规定", "articles": ["CN:...:art1"]}  // articles で明示してもよい
+    "JP": {"label": "報告に出す範囲の説明", "chapter": "総則"},          // その国のすべての法令に当てる。chapter は path の title に含まれる文字列
+    "CN": [{"law": "生态环境法典", "label": "...", "chapter": "基本规定", "articles": ["CN:...:art1"]}]  // リストなら法令ごと。載せた法令だけが範囲
   },
   "pairs": [
     {
@@ -84,4 +104,12 @@
 - 以前の名前 `topic_ja`・`summary_ja`・`translation_ja` は、報告言語が ja のときだけ読む(新しい名前があればそちらを優先)。ほかの言語でこれらがあると V13 の警告。
 - report.py の固定文言は ja / en / zh(簡体字)。繁体字(zh-Hant / zh-TW / zh-HK / zh-MO)やほかの言語は英語で出る。
 
-`verify.py` が追加するフィールド: `laws.*` のメタデータ、`evidence[].verified`、`absences[].search_hits` / `verified`、`coverage`、`verification`(検査結果の一覧)。
+## 法令群(0.2)
+
+- **法令は、ユーザーが指定したものを基本にする。** エージェントは漏れを確かめて(`scripts/lawset.py cited` と法令一覧の検索)ユーザーに知らせ、ユーザーが加えると決めたものだけを `selected_by: "suggested"` で加える。エージェントの判断だけで加えない。確かめた方法と結果を `omission_check` に書く(`lawset.py cited` の出力の `omission_check` が下書きになる)。
+- 1つの法令は1回だけ入れる(版違いも不可。V1)。下位法令(政令・省令・行政法规など)は現時点では入れない(V14 の警告)。
+- `law_map` の項目、`map.json` の項目、`scope` の `law` は、法令ID か題名(「中华人民共和国」は省略可)で法令を指す。「題名:章など」と書くとその法令の中だけ(「大気汚染防止法:第二章」「生态环境法典:10-20」)。法令を付けない項目は、その国のすべての法令に当たる。
+- `absences` の `search_terms` は、その国の法令群のすべての法令で検索する。主張は「比較対象の法令群に見当たらない」の意味で書く(`claim`)。`verify.py` が検索した法令を `searched_laws` に書き、報告にも出る。
+- 法令群の報告では、条名の前に法令名が付く(「大気汚染防止法 第三条」)。
+
+`verify.py` が追加するフィールド: `laws.*` のメタデータ、`evidence[].verified`、`absences[].search_hits` / `searched_laws` / `verified`、`coverage`(法令群なら法令ごとの `by_law` も)、`verification`(検査結果の一覧)。
