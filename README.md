@@ -33,6 +33,7 @@ Works with Claude (web, desktop and Claude Code), Codex, Gemini CLI, Cursor, Git
 - **Official, current text**: A plain AI agent relies on memory or web search, so it answers without looking at the original text. At worst, it makes up articles that do not exist, or cites news stories or someone's blog post. This skill fetches the current text from the official legal databases: Japanese law from the [e-Gov Law API v2](https://laws.e-gov.go.jp/apitop/) and Chinese law from the [National Database of Laws and Regulations](https://flk.npc.gov.cn/).
 - **Catches the usual AI mistakes**: When AI compares statutes, it tends to paraphrase quotes or declare that a provision is missing without checking properly. And when you ask "Did you really use the original text?", it confidently answers "Yes!", yet somehow you can't quite believe it, right? This skill makes the AI agent verify the articles it handles against the original text fetched from the official databases. Anything the agent is unsure about is marked 要確認 (needs review).
 - **An approach that fits the question**: Choose from functional, textual, structural, regulatory intensity comparison and more. A functional comparison matches articles by what they do, so jurisdictions can be compared even when their laws are organized differently.
+- **Same procedure in any field of law**: corresponding articles are found by semantic similarity (embeddings) or by a model reading the articles, not by field-specific dictionaries. Environmental law, labour law and any other field go through the same steps.
 - **Handles differences in kanji forms**: The world is full of AIs that can't tell kanji forms apart, and it gets really frustrating. This skill handles differences in character forms (for now, between the kanji used in Japan and simplified Chinese characters). For example, 环境 and 環境 are matched as the same term. Translations of statute text are labelled as unofficial reference translations.
 - **Nothing extra to install**: Python 3.10+ is all you need. Embedding-based search for corresponding articles is also included, but it is heavy, so it is optional.
 
@@ -123,13 +124,21 @@ Each report states the version, effective date, retrieval time and source URL of
 - Network access to the e-Gov Law API (`laws.e-gov.go.jp`) and the National Database (`flk.npc.gov.cn`, `flkoss.obs-bj2.cucloud.cn`) when fetching.
 
 <details>
-<summary><b>Semantic similarity with embeddings (optional, recommended)</b></summary>
+<summary><b>How candidates are found: embeddings (optional, recommended) or a model reading the articles</b></summary>
 
 <br>
 
 `jcl-compare` can measure how close two articles are in meaning with multilingual sentence embeddings and use it to rank alignment candidates. On the gold sets, a correct article is in the top 10 for 0.86–0.91 of articles (environmental law) and 0.88 (labour law) ([`evaluation.md`](skills/jcl-compare/references/evaluation.md)). Everything else works without it.
 
 At the start of a comparison, the agent runs `python3 scripts/embed.py --check` to see within seconds whether embeddings are usable right now (library and model already present). If not, it installs and downloads nothing and has a model read the articles to pick candidates instead: lightweight sub-agents such as Haiku where sub-agents are available (Claude Code), or the agent itself where they are not (claude.ai), one bundle of articles at a time after narrowing by chapter (`bundle.py`). Because this uses many tokens, it shows you the estimated token count first and asks before going ahead. No field-specific dictionaries are used, so it works the same way in any field of law. If you ask for embeddings, it explains what is needed and asks for your consent.
+
+| Method | When | Top candidate correct (labour law) | Correct in top 3 (labour law) | Rough cost |
+|---|---|---|---|---|
+| 1. Embeddings | library and model already present | 0.44 | 0.56 | almost none (no model calls) |
+| 2. Lightweight sub-agents | Claude Code etc. | 0.81 | 1.00 | about 55,000 tokens of fixed overhead per sub-agent, plus the articles |
+| 3. The agent itself | claude.ai etc. | not measured (same bundles as 2) | not measured | the articles only (less than 2 for two small laws) |
+
+Figures are from the provisional Labour Contract Act × Labour Contract Law gold set. Every method only produces candidates: the agent decides the correspondences after reading the articles, and the report's limitations say which method produced the candidates.
 
 1. Install one library (fastembed is lighter and does not need PyTorch):
 
@@ -160,6 +169,8 @@ At the start of a comparison, the agent runs `python3 scripts/embed.py --check` 
 - The flk.npc.gov.cn API is undocumented and may change without notice. If fetching Chinese law fails, check the jcl-cn skill first.
 - Installation has been checked on Claude Code, Codex and Gemini CLI (the plugin loads and all three skills are found). Cursor and GitHub Copilot have not been checked yet, and full comparisons have so far been run only with Claude.
 - Tested mainly on environmental law (Basic Environment Act × Ecological Environment Code). For labour law (Labour Contract Act × Labour Contract Law) only candidate accuracy has been measured. All gold sets are provisional, written by an agent and not yet reviewed by a legal expert.
+- A comparison result (`jcl-comparison/0.1`) holds only one law per country, so the search behind a "no provision" claim covers that one law only. Subordinate regulations such as enforcement orders are out of scope unless you ask for them, and the report says so.
+- When a model reads the articles (methods 2 and 3), it almost never answers that there is no corresponding article. The agent checks "no counterpart" by reading the articles.
 
 ## For developers
 
