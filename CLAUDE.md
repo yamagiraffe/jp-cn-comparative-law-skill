@@ -32,7 +32,7 @@ The contract between fetchers and the comparer is **`jcl-law/0.1`** (one law = o
 All scripts are Python 3.10+ stdlib only (fetchers 3.9+). Embeddings optionally need `pip install fastembed` (or sentence-transformers); tests don't.
 
 ```sh
-# jcl-compare (run from repo root; uses tests/fixtures/env-law/)
+# jcl-compare (run from repo root; uses tests/fixtures/env-law/ and tests/fixtures/labor/)
 python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
 python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py -k test_align_runs   # single test
 
@@ -48,22 +48,26 @@ All tests are offline (fixtures / synthetic data). Typical jcl-compare run (from
 
 ```sh
 python3 scripts/normalize.py RAW.json -o work/jp.json
-python3 scripts/embed.py --check                                             # embeddings usable now? (no install/download; exit 1 = cosine only)
+python3 scripts/embed.py --check                                             # embeddings usable now? (no install/download; exit 1 = use bundle.py)
 python3 scripts/embed.py work/jp.json work/cn.json --out-dir work/emb        # optional
 python3 scripts/align.py work/jp.json work/cn.json --chapter-cn 总则 \
     --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
+# no embeddings: model reads the articles (tier 2 sub-agents / tier 3 the agent itself)
+python3 scripts/bundle.py outline work/jp.json work/cn.json                 # chapters -> agent writes work/map.json
+python3 scripts/bundle.py make work/jp.json work/cn.json --map work/map.json --out-dir work/bundles   # prints token estimate; ask user first
+python3 scripts/bundle.py merge work/bundles -o work/cand.json --md work/cand.md
 python3 scripts/assemble.py work/parts -o work/comparison.json   # agent writes comparison JSON in parts
 python3 scripts/verify.py work/comparison.json     # -> comparison.verified.json; fix until 0 errors
 python3 scripts/report.py work/comparison.verified.json -o work/report.md
-python3 scripts/evaluate.py                        # scores align.py against references/gold/
+python3 scripts/evaluate.py                        # scores align.py against references/gold/ (--candidates GOLD CAND for any candidates file)
 ```
 
 ## Architecture notes
 
 - **Fetchers keep source text verbatim** (only e-Gov ruby readings dropped). All comparison-oriented normalization (ids, plain text, hashes, 簡体字↔日本字体 unification via `kanji_map.py`) belongs in `jcl-compare/scripts/normalize.py`, not in the fetchers. Shared helpers (numerals, label→num, `load_law`, schema constants) live in `jcl_common.py`.
 - **Article numbering**: `num` is Arabic; JP 枝番 `14の2` → `14-2`, CN `第X条之一` → `X-1`, bulk-deleted ranges `30:31`. CN 款 corresponds to JP 項 (not 款).
-- **`align.py` only proposes candidates** (dimension/term/kanji overlap + optional embedding similarity, weights tuned by `evaluate.py`, results in `references/evaluation.md`). The agent decides correspondences after reading articles with `lawtool.py`.
-- **`verify.py` is the guardrail**: quotes must exist verbatim in the source, articles must exist, "stricter/looser" claims need a stated basis, "no provision" claims are checked against `absences` search terms, non-current laws and per-approach requirements (`references/approaches.json`) are enforced, false friends (`terms.json`) produce warnings, confidence < 0.9 → 要確認. `examples/kihon_x_code/` must keep verifying (tested).
+- **Candidates come from a 3-tier fallback, never from field-specific dictionaries** (removed: they only worked for environmental law): 1) `align.py --embeddings` (semantic similarity + a little kanji overlap, weights tuned by `evaluate.py`, results in `references/evaluation.md`), 2) lightweight sub-agents judging `bundle.py` bundles (chapters narrowed first), 3) the agent judging the same bundles itself. Tiers 2/3 must show the user `bundle.py make`'s token estimate and get a go-ahead first. They are candidates only: the agent decides correspondences after reading articles with `lawtool.py`.
+- **`verify.py` is the guardrail**: quotes must exist verbatim in the source, articles must exist, "stricter/looser" claims need a stated basis, "no provision" claims are checked against `absences` search terms, non-current laws and per-approach requirements (`references/approaches.json`) are enforced, false friends (`false_friends.json`) produce warnings, confidence < 0.9 → 要確認. `examples/kihon_x_code/` must keep verifying (tested).
 - **jcl-jp** fetches the whole law once via `/law_data/{law_id}` and slices locally, because `elm`-scoped fetches lose the chapter `path`. Exit codes are meaningful (`2` = ambiguous name → candidates on stdout, `3` = some articles missing); same pattern in `flk.py` (`2` choose, `3` not found, `4` article missing).
 - **jcl-cn**: article text is never in the API — it parses the DOCX. Version selection prefers 有效 → 尚未生效 → 已修改 → 已废止. Many CN environmental laws were repealed by 生态环境法典 (effective 2026-08-15, Art. 1242); use `flk.py successor` and the 法典 for comparisons. The API is undocumented and may change; confirmed vs. guessed facts are listed in its SKILL.md.
 

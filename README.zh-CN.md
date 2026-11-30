@@ -8,7 +8,7 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#环境要求)
-[![Version](https://img.shields.io/badge/version-0.6.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.7.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#快速开始)
 
 [特点](#特点) · [快速开始](#快速开始) · [输出示例](#输出示例) · [技能一览](#技能一览) · [进阶用法](#进阶用法) · [开发者指南](#开发者指南) · [许可证](#许可证)
@@ -127,9 +127,9 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 <br>
 
-`jcl-compare` 可以用多语言句向量衡量条文之间的语义接近程度,用于对应候选的排序。在标准答案集上的评估中,首位候选的正确率从 0.24–0.37 提升到 0.55–0.69([`evaluation.md`](skills/jcl-compare/references/evaluation.md))。不使用也不影响其他功能。
+`jcl-compare` 可以用多语言句向量衡量条文之间的语义接近程度,用于对应候选的排序。在标准答案集上的评估中,前10位候选中包含正确条文的比例为 0.86–0.91(环境法)、0.88(劳动法)([`evaluation.md`](skills/jcl-compare/references/evaluation.md))。不使用也不影响其他功能。
 
-开始比较时,智能体会运行 `python3 scripts/embed.py --check`,在几秒内确认 embedding 是否立即可用(库和模型是否已在本地)。如不可用,不会安装或下载任何东西,而是仅用余弦相似度继续,并告知用户。如果你要求使用 embedding,智能体会说明所需准备并征求同意。
+开始比较时,智能体会运行 `python3 scripts/embed.py --check`,在几秒内确认 embedding 是否立即可用(库和模型是否已在本地)。如不可用,不会安装或下载任何东西,而是让模型阅读条文来挑选对应候选:能使用子智能体的环境(Claude Code 等)交给 Haiku 等轻量模型的子智能体,不能使用的环境(claude.ai 等)由智能体自己,按章缩小范围后逐个条文组判断(`bundle.py`)。由于会消耗较多 token,开始前会先给出预计 token 数并征求同意。不使用按领域编写的词典,因此任何法律领域都按同样的流程运行。如果你要求使用 embedding,智能体会说明所需准备并征求同意。
 
 1. 安装其中一个库(fastembed 不需要 PyTorch,更轻量):
 
@@ -159,7 +159,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 - 尚未确认:安装 fastembed 后,`embed.py --check` 能否正确识别已缓存的模型;比较过程中的进度提示能否在 claude.ai 上显示。
 - 国家法律法规数据库(flk.npc.gov.cn)的 API 没有公开文档,可能随时变更。如果获取中国法律失败,请先检查 jcl-cn。
 - 已在 Claude Code、Codex、Gemini CLI 上确认安装(插件可加载,三个技能均可识别)。Cursor 和 GitHub Copilot 尚未确认,完整的比较流程目前只在 Claude 上跑通过。
-- 主要在环境法(环境基本法 × 生态环境法典)上测试过,其他领域测试较少。
+- 主要在环境法(环境基本法 × 生态环境法典)上测试过。劳动法(劳动契约法 × 劳动合同法)只测量了对应候选的精度。所有标准答案集都是智能体编写的暂定版本,尚未经过法律专家审阅。
 
 ## 开发者指南
 
@@ -174,6 +174,7 @@ skills/
   jcl-compare/     SKILL.md, scripts/, references/(通用 schema、流程、方法论、评估), examples/, tests/
 tests/
   fixtures/env-law/{jp,cn}/   测试用的已获取数据(环境法)
+  fixtures/labor/{jp,cn}/     测试用的已获取数据(劳动法)
 plugin.json                     Agent Plugins 清单(Codex、Cursor)
 gemini-extension.json           Gemini CLI 扩展清单
 .claude-plugin/                 plugin.json(Claude)、marketplace.json(Claude Code、Codex)
@@ -181,7 +182,7 @@ gemini-extension.json           Gemini CLI 扩展清单
 
 ### 关于测试数据
 
-测试用例以环境法为对象。在中国,2026-08-15 施行的《中华人民共和国生态环境法典》废止了《环境保护法》等法律,因此日本的《环境基本法》等与法典中的条文进行对应。
+主要测试用例以环境法为对象。在中国,2026-08-15 施行的《中华人民共和国生态环境法典》废止了《环境保护法》等法律,因此日本的《环境基本法》等与法典中的条文进行对应。为确认技能没有偏向环境法,还加入了劳动法(劳动契约法 × 劳动合同法)的组合。
 
 <details>
 <summary><b>重新打包插件</b></summary>

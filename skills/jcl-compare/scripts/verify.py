@@ -21,7 +21,7 @@ Checks (each result is ok / warn / error):
      where functionally equivalent mechanisms were looked for
      (equivalents_considered). Error under the functional approach, warn otherwise
   V12 false friends: an "equivalent" pair whose two sides use a term pair listed
-     in references/terms.json false_friends gets a warning with the note
+     in references/false_friends.json gets a warning with the note
   V13 report language: report_language is recorded (warn if missing; treated
      as "ja"). V4 also warns when a quote whose source language differs from
      the report language has no reference translation (translation)
@@ -42,7 +42,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jcl_common import (COMPARISON_SCHEMA, article_index, dump_json, field, iter_articles,  # noqa: E402
-                        load_json, load_law, needs_translation, norm_text, report_lang, sha256)
+                        load_json, load_law, needs_translation, norm_text, path_matches, report_lang, sha256)
 from kanji_map import to_common  # noqa: E402
 
 RELATIONS = {"equivalent", "partial", "broader_jp", "broader_cn", "jp_only", "cn_only", "not_comparable"}
@@ -53,7 +53,7 @@ APPROACH_DEF = load_json(REF / "approaches.json")
 APPROACHES = {a["id"]: a for a in APPROACH_DEF["approaches"]}
 PURPOSES = set(APPROACH_DEF.get("purposes") or {})
 EMPHASES = set(APPROACH_DEF.get("emphasis") or {})
-FALSE_FRIENDS = load_json(REF / "terms.json").get("false_friends") or []
+FALSE_FRIENDS = load_json(REF / "false_friends.json").get("false_friends") or []
 
 
 class Results:
@@ -366,7 +366,7 @@ def main():
                 continue
             if nums is not None and a["id"] not in nums:
                 continue
-            if chap and not any(chap in (p.get("title") or "") for p in a.get("path") or []):
+            if chap and not path_matches(a, chap):
                 continue
             in_scope.append(a)
         missing = [a.get("label") or a["num"] for a in in_scope if a["id"] not in referenced[side]]

@@ -155,6 +155,22 @@ def iter_articles(law: dict, include_suppl: bool = False):
                 yield a
 
 
+def path_matches(article: dict, needle: str | None) -> bool:
+    """True if `needle` names one of the article's parts/chapters/sections.
+
+    Matches the number label ("第二章"), the title ("劳动合同的订立"), the plain title,
+    or label + title, ignoring whitespace, so "第二章", "总则" and "第一编 总则" all work on
+    both JP paths (number inside title) and CN paths (number in label)."""
+    if not needle:
+        return True
+    key = re.sub(r"\s+", "", needle)
+    for p in article.get("path") or []:
+        label, title, plain = (re.sub(r"\s+", "", p.get(k) or "") for k in ("label", "title", "title_plain"))
+        if any(key in x for x in (label, title, plain, label + title, label + plain) if x):
+            return True
+    return False
+
+
 def load_json(path: str | Path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 

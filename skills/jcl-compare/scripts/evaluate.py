@@ -1,34 +1,27 @@
 #!/usr/bin/env python3
-"""Evaluate and learn the article-alignment scorer against gold alignment sets.
+"""Evaluate article-alignment candidates against gold alignment sets.
 
 Gold sets (references/gold/*.json, schema jcl-gold/0.1) list, for each JP article,
 the CN articles that serve the same function (several allowed, [] = none).
 
 What it does
-  1. Builds the four align.py features for every JP x CN pair
-     (dimension cosine, concept cosine (+ availability flag), kanji TF-IDF cosine, position).
-  2. Scores pairs with
-       - each single feature,
-       - the hand-set weights of align.py,
-       - logistic regression learned from the gold pairs (class-weighted,
-         L2, plain gradient descent; standard library only).
-  3. Reports ranking metrics on JP articles that have a counterpart:
+  1. With --embeddings-dir (caches from embed.py): scores every JP x CN pair with
+     the align.py features -- lexical (kanji bigram TF-IDF), position, the form
+     score (their mix), semantic (multilingual embedding cosine) and the
+     align.py ranking (1-s) z(form) + s z(semantic) for several s.
+     Without it, only lexical / position / form are scored.
+  2. --candidates GOLD.json CANDIDATES.json (repeatable) scores a finished
+     candidates file instead: the output of align.py, or of bundle.py merge
+     (tier 2/3: sub-agents or the agent itself reading the articles).
+  3. Reports, on JP articles that have a counterpart:
        P@1 (top candidate is correct), R@3 / R@10 (a correct one is in the top k),
-       MRR (mean reciprocal rank of the first correct candidate),
-     and, for the decision "is there a counterpart at all", accuracy of a threshold.
-  4. Validation without leakage:
-       - cross-set: learn on one gold set, test on the other (both directions)
-       - 5-fold by JP article within each set
-  5. Compares independent top-1 choice with a global 1:1 assignment (Hungarian
-     algorithm with a "no counterpart" option), measured as assignment accuracy.
-
-  6. With --embeddings-dir (caches from embed.py), adds the semantic feature
-     (multilingual embedding cosine) alone and mixed with the hand score as
-     align.py does: (1-s) z(hand) + s z(semantic), for several s.
+       MRR (mean reciprocal rank of the first correct candidate; 0 if not listed),
+     and for the decision "is there a counterpart at all" the accuracy of
+     a threshold on the best semantic cosine (or of the file's flags).
 
 Usage:
-  evaluate.py [GOLD.json ...] [--write-weights references/learned_weights.json] [--md report.md]
-              [--embeddings-dir DIR] [--model NAME]
+  evaluate.py [GOLD.json ...] [--embeddings-dir DIR] [--model NAME] [--md report.md]
+  evaluate.py --candidates GOLD.json CAND.json [--candidates ...] [--md report.md]
 Defaults to every file in references/gold/.
 """
 from __future__ import annotations
@@ -36,8 +29,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
-import math
-import random
 import sys
 from pathlib import Path
 
@@ -46,23 +37,22 @@ import align  # noqa: E402
 from jcl_common import load_json, load_law  # noqa: E402
 
 SKILL = Path(__file__).resolve().parent.parent
-FEATURES = ["dimension", "concept", "concept_available", "lexical", "position"]
+SEM_WEIGHTS = (0.5, 0.7, 0.85, 1.0)
+DEFAULT_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+
+
+def num(pid: str) -> str:
+    return pid.rsplit(":art", 1)[-1]
 
 
 # ------------------------------------------------------------------ data
-SEM_WEIGHTS = (0.5, 0.7, 0.85)
-
-
-def build(gold_path: Path, emb_dir=None, model=None):
+def build(gold_path: Path, emb_dir=None, model=DEFAULT_MODEL):
+    """One row per JP article with a gold entry: {"gold": set, "cands": [(cn num, {feature: value})]}."""
     g = load_json(gold_path)
     base = gold_path.parent
     jp, cn = load_law(base / g["jp"]), load_law(base / g["cn"])
-    dims, terms = align.load_refs()
-    J = align.profile(jp, "ja", dims, terms, None)
-    C = align.profile(cn, "zh", dims, terms, g.get("cn_chapter"))
+    J, C = align.profile(jp), align.profile(cn, g.get("cn_chapter"))
     align.vectorize(J, C)
-    num = lambda pid: pid.rsplit(":art", 1)[-1]  # noqa: E731
-    gold = g["gold"]
     sem = None
     if emb_dir:
         import embed
@@ -70,73 +60,41 @@ def build(gold_path: Path, emb_dir=None, model=None):
         ej = align.load_embeddings(f(g["jp"]), jp, [x["id"] for x in J])
         ec = align.load_embeddings(f(g["cn"]), cn, [x["id"] for x in C])
         sem = lambda a, b: align.semantic(ej, ec, a, b)  # noqa: E731
-    rows = []  # one per JP article with a gold entry
+    rows = []
     for j in J:
         jn = num(j["id"])
-        if jn not in gold:
+        if jn not in g["gold"]:
             continue
         feats = []
         for c in C:
-            d, k, b = align.cos(j["vd"], c["vd"]), align.cos(j["vk"], c["vk"]), align.cos(j["vb"], c["vb"])
-            avail = 1.0 if (j["concepts"] and c["concepts"]) else 0.0
-            p = 1 - abs(j["pos"] - c["pos"])
-            feats.append((num(c["id"]), [d, k * avail, avail, b, p]))
-        if sem:  # extra columns after FEATURES: semantic cosine, then z-mixes (row-wise, as in align.py)
+            form, lex = align.form_score(j, c)
+            feats.append((num(c["id"]), {"lexical": lex, "position": 1 - abs(j["pos"] - c["pos"]), "form": form}))
+        if sem:
             sv = [sem(j["id"], c["id"]) for c in C]
-            zh = align.zscores([hand(x) for _, x in feats])
+            zf = align.zscores([x["form"] for _, x in feats])
             zs = align.zscores(sv)
-            for (_, x), s_, a, b_ in zip(feats, sv, zh, zs):
-                x.append(s_)
-                x.extend((1 - w) * a + w * b_ for w in SEM_WEIGHTS)
-        rows.append({"set": gold_path.stem, "jp": jn, "gold": set(gold[jn]), "cands": feats})
+            for (_, x), s_, a, b in zip(feats, sv, zf, zs):
+                x["semantic"] = s_
+                for w in SEM_WEIGHTS:
+                    x[f"mix{w}"] = (1 - w) * a + w * b
+        rows.append({"jp": jn, "gold": set(g["gold"][jn]), "cands": feats})
     return rows, len(C)
 
 
-# ------------------------------------------------------------------ scorers
-def hand(x):
-    d, k, avail, b, p = x[:5]
-    wd, wk = (0.35, 0.25) if avail else (0.60, 0.0)
-    return wd * d + wk * k + 0.30 * b + 0.10 * p
-
-
-def single(i):
-    return lambda x: x[i]
-
-
-def sigmoid(z):
-    return 1 / (1 + math.exp(-max(-30, min(30, z))))
-
-
-def train_logreg(rows, l2=0.01, lr=0.5, epochs=400, seed=0):
-    X, Y = [], []
-    for r in rows:
-        for cid, x in r["cands"]:
-            X.append(x)
-            Y.append(1.0 if cid in r["gold"] else 0.0)
-    pos = sum(Y) or 1.0
-    neg = len(Y) - pos
-    wpos, wneg = len(Y) / (2 * pos), len(Y) / (2 * neg)  # balance classes
-    n = len(FEATURES)
-    w, b = [0.0] * n, 0.0
-    idx = list(range(len(X)))
-    rnd = random.Random(seed)
-    for _ in range(epochs):
-        rnd.shuffle(idx)
-        gw, gb = [0.0] * n, 0.0
-        for i in idx:
-            z = sum(wi * xi for wi, xi in zip(w, X[i])) + b
-            err = (sigmoid(z) - Y[i]) * (wpos if Y[i] else wneg)
-            for t in range(n):
-                gw[t] += err * X[i][t]
-            gb += err
-        m = len(idx)
-        w = [wi - lr * (gwi / m + l2 * wi) for wi, gwi in zip(w, gw)]
-        b -= lr * gb / m
-    return w, b
-
-
-def logreg_scorer(w, b):
-    return lambda x: sigmoid(sum(wi * xi for wi, xi in zip(w, x)) + b)
+def rows_from_candidates(gold_path: Path, cand_path: Path):
+    """Rows whose candidates are already ranked in a jcl-alignment-candidates file (rank = list order)."""
+    g, c = load_json(gold_path), load_json(cand_path)
+    by_jp = {num(r["id"]): r for r in c.get("jp_to_cn") or []}
+    rows, missing = [], 0
+    for jn, gold in g["gold"].items():
+        r = by_jp.get(jn)
+        if r is None:
+            missing += 1
+            r = {"candidates": [], "no_clear_counterpart": None}
+        cands = r.get("candidates") or []
+        rows.append({"jp": jn, "gold": set(gold), "flag": r.get("no_clear_counterpart"),
+                     "cands": [(num(x["id"]), {"rank": -i}) for i, x in enumerate(cands)]})
+    return rows, c, missing
 
 
 # ------------------------------------------------------------------ metrics
@@ -158,188 +116,106 @@ def ranking_metrics(rows, scorer):
     return {"P@1": p1 / n, "R@3": r3 / n, "R@10": r10 / n, "MRR": mrr / n}
 
 
-def null_detection(rows, scorer):
-    """Best threshold on the top score for deciding 'has a counterpart' (reported, optimistic)."""
-    tops = [(max(scorer(x) for _, x in r["cands"]), bool(r["gold"])) for r in rows]
-    best = (0.0, 0.0)
-    for t, _ in tops:
-        acc = sum((s >= t) == has for s, has in tops) / len(tops)
-        best = max(best, (acc, t))
-    base = max(sum(h for _, h in tops), sum(not h for _, h in tops)) / len(tops)
-    return {"accuracy": best[0], "threshold": best[1], "majority_baseline": base}
+def null_accuracy(rows, threshold, key="semantic"):
+    """Accuracy of 'has a counterpart' = best `key` >= threshold."""
+    ok = sum((max(x[key] for _, x in r["cands"]) >= threshold) == bool(r["gold"]) for r in rows)
+    return ok / len(rows)
 
 
-def hungarian(cost):
-    """Min-cost assignment for an n x m matrix (n <= m). Returns col index per row."""
-    n, m = len(cost), len(cost[0])
-    INF = float("inf")
-    u, v, p, way = [0.0] * (n + 1), [0.0] * (m + 1), [0] * (m + 1), [0] * (m + 1)
-    for i in range(1, n + 1):
-        p[0] = i
-        j0 = 0
-        minv, used = [INF] * (m + 1), [False] * (m + 1)
-        while True:
-            used[j0] = True
-            i0, delta, j1 = p[j0], INF, 0
-            for j in range(1, m + 1):
-                if not used[j]:
-                    cur = cost[i0 - 1][j - 1] - u[i0] - v[j]
-                    if cur < minv[j]:
-                        minv[j], way[j] = cur, j0
-                    if minv[j] < delta:
-                        delta, j1 = minv[j], j
-            for j in range(m + 1):
-                if used[j]:
-                    u[p[j]] += delta
-                    v[j] -= delta
-                else:
-                    minv[j] -= delta
-            j0 = j1
-            if p[j0] == 0:
-                break
-        while True:
-            j1 = way[j0]
-            p[j0] = p[j1]
-            j0 = j1
-            if j0 == 0:
-                break
-    res = [None] * n
-    for j in range(1, m + 1):
-        if p[j]:
-            res[p[j] - 1] = j - 1
-    return res
+def best_threshold(rowsets, key="semantic"):
+    tops = sorted({round(max(x[key] for _, x in r["cands"]), 3) for rows in rowsets for r in rows})
+    allrows = [r for rows in rowsets for r in rows]
+    return max(tops, key=lambda t: (null_accuracy(allrows, t, key), -abs(t - 0.62)))
 
 
-def assignment_accuracy(rows, scorer, threshold):
-    """Independent top-1 (with null below threshold) vs global 1:1 assignment with null."""
-    def correct(r, cid):
-        return (cid is None and not r["gold"]) or (cid is not None and cid in r["gold"])
-    indep = 0
-    for r in rows:
-        cid, x = max(r["cands"], key=lambda t: scorer(t[1]))
-        indep += correct(r, cid if scorer(x) >= threshold else None)
-    cids = [cid for cid, _ in rows[0]["cands"]]
-    n = len(rows)
-    cost = []
-    for i, r in enumerate(rows):
-        s = [-scorer(x) for _, x in r["cands"]]
-        nulls = [(-threshold if k == i else 1e6) for k in range(n)]  # one private null column per row
-        cost.append(s + nulls)
-    sol = hungarian(cost)
-    glob = sum(correct(r, cids[c] if c < len(cids) else None) for r, c in zip(rows, sol))
-    return {"independent_top1": indep / n, "global_1to1": glob / n}
+def flag_accuracy(rows):
+    judged = [r for r in rows if r.get("flag") is not None]
+    if not judged:
+        return None
+    return sum(bool(r["flag"]) == (not r["gold"]) for r in judged) / len(judged)
+
+
+def majority(rows):
+    has = sum(1 for r in rows if r["gold"])
+    return max(has, len(rows) - has) / len(rows)
 
 
 # ------------------------------------------------------------------ main
-def fmt(m):
-    return " ".join(f"{k}={v:.2f}" for k, v in m.items())
+def table(title, res):
+    L = [f"## {title}", "", "| 手法 | P@1 | R@3 | R@10 | MRR |", "|---|---|---|---|---|"]
+    L += [f"| {k} | {m['P@1']:.2f} | {m['R@3']:.2f} | {m['R@10']:.2f} | {m['MRR']:.2f} |" for k, m in res.items()]
+    return L + [""]
+
+
+def write_md(path, L):
+    mark = "<!-- 以下は手で書いた節(evaluate.py は上書きしない) -->"
+    old = Path(path).read_text(encoding="utf-8") if Path(path).exists() else ""
+    tail = old[old.index(mark):] if mark in old else mark + "\n"
+    Path(path).write_text("\n".join(L) + "\n" + tail, encoding="utf-8")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("gold", nargs="*")
-    ap.add_argument("--write-weights")
     ap.add_argument("--md")
     ap.add_argument("--embeddings-dir")
-    ap.add_argument("--model", default="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
+    ap.add_argument("--model", default=DEFAULT_MODEL)
+    ap.add_argument("--candidates", nargs=2, action="append", metavar=("GOLD", "CANDIDATES"))
     args = ap.parse_args()
-    paths = [Path(p) for p in args.gold] or sorted((SKILL / "references" / "gold").glob("*.json"))
-    sets = {}
-    for p in paths:
-        rows, ncn = build(p, args.embeddings_dir, args.model)
-        sets[p.stem] = rows
-        print(f"[info] {p.stem}: JP {len(rows)} 条 (対応あり {sum(1 for r in rows if r['gold'])}) × CN {ncn} 条", file=sys.stderr)
+    out = {"evaluated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "results": {}}
+    L = ["# 対応候補の評価", ""]
 
-    out = {"evaluated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-           "gold_sets": list(sets), "features": FEATURES, "results": {}}
-    L = ["# 対応候補スコアの評価", "",
-         f"正解表: {', '.join(sets)}(作成者はエージェント、専門家レビュー前)", ""]
-    if args.embeddings_dir:
-        L += [f"埋め込みモデル: {args.model}。「手の重み + 埋め込み(s)」は align.py --embeddings と同じく、"
-              "各条の候補ごとに標準化した (1-s)×手の重みのスコア + s×埋め込みの類似。", ""]
-    L += [
-         "指標は「対応のある日本の条」について、P@1 = 最上位の候補が正解、R@k = 上位k件に正解あり、MRR = 最初の正解の順位の逆数の平均。", ""]
-
-    for name, rows in sets.items():
-        res = {}
-        for i, f in enumerate(FEATURES):
-            if f != "concept_available":
-                res[f"単一特徴: {f}"] = ranking_metrics(rows, single(i))
-        res["手で決めた重み(現行)"] = ranking_metrics(rows, hand)
+    if args.candidates:
+        L += ["指標は「対応のある日本の条」について、P@1 = 最上位の候補が正解、R@k = 上位k件に正解あり、"
+              "MRR = 最初の正解の順位の逆数の平均。候補ファイルに載った件数までしか数えない。", "",
+              "| 正解表 | 候補ファイル | 方式 | P@1 | R@3 | R@10 | MRR | 対応なしの判定の正解率 | 多数派を答えた場合 |",
+              "|---|---|---|---|---|---|---|---|---|"]
+        for gp, cp in args.candidates:
+            rows, c, missing = rows_from_candidates(Path(gp), Path(cp))
+            m = ranking_metrics(rows, lambda x: x["rank"])
+            listed = max((len(r["cands"]) for r in rows), default=0)
+            fa = flag_accuracy(rows)
+            out["results"][f"{Path(gp).stem} <- {Path(cp).name}"] = {**m, "flag_accuracy": fa, "missing": missing,
+                                                                    "mode": c.get("mode")}
+            r10 = f"{m['R@10']:.2f}" if listed >= 10 else f"—(候補 {listed} 件まで)"
+            L.append(f"| {Path(gp).stem} | {Path(cp).name} | {c.get('mode') or '?'} | {m['P@1']:.2f} | {m['R@3']:.2f} | "
+                     f"{r10} | {m['MRR']:.2f} | {'—' if fa is None else f'{fa:.2f}'} | {majority(rows):.2f} |")
+            if missing:
+                print(f"[warn] {cp}: 正解表の {missing} 条が候補ファイルにありません(不正解として数えた)", file=sys.stderr)
+        L.append("")
+    else:
+        paths = [Path(p) for p in args.gold] or sorted((SKILL / "references" / "gold").glob("*.json"))
+        sets = {}
+        for p in paths:
+            rows, ncn = build(p, args.embeddings_dir, args.model)
+            sets[p.stem] = rows
+            print(f"[info] {p.stem}: JP {len(rows)} 条 (対応あり {sum(1 for r in rows if r['gold'])}) × CN {ncn} 条",
+                  file=sys.stderr)
+        L += [f"正解表: {', '.join(sets)}(作成者はエージェント、専門家レビュー前)", ""]
         if args.embeddings_dir:
-            n0 = len(FEATURES)
-            res["単一特徴: semantic(埋め込み)"] = ranking_metrics(rows, single(n0))
-            for t, w_ in enumerate(SEM_WEIGHTS):
-                res[f"手の重み + 埋め込み(s={w_})"] = ranking_metrics(rows, single(n0 + 1 + t))
-        # 5-fold by JP article
-        rnd = random.Random(42)
-        order = rows[:]
-        rnd.shuffle(order)
-        folds = [order[k::5] for k in range(5)]
-        agg = {"P@1": 0, "R@3": 0, "R@10": 0, "MRR": 0}
-        tot = 0
-        for k in range(5):
-            train = [r for f in folds if f is not folds[k] for r in f]
-            w, b = train_logreg(train)
-            test = [r for r in folds[k] if r["gold"]]
-            m = ranking_metrics(folds[k], logreg_scorer(w, b))
-            for key in agg:
-                agg[key] += m[key] * len(test)
-            tot += len(test)
-        res["学習した重み(同じ正解表で5分割交差検証)"] = {k: v / max(tot, 1) for k, v in agg.items()}
-        out["results"][name] = res
-
-    # cross-set
-    names = list(sets)
-    cross = {}
-    if len(names) >= 2:
-        for a in names:
-            for b_ in names:
-                if a == b_:
-                    continue
-                w, b = train_logreg(sets[a])
-                cross[f"{a} で学習 → {b_} で評価"] = ranking_metrics(sets[b_], logreg_scorer(w, b))
-                cross[f"(参考)手で決めた重み → {b_}"] = ranking_metrics(sets[b_], hand)
-    out["cross_set"] = cross
-
-    # final model on all data
-    allrows = [r for rows in sets.values() for r in rows]
-    w, b = train_logreg(allrows)
-    final = logreg_scorer(w, b)
-    out["learned"] = {"weights": dict(zip(FEATURES, [round(x, 4) for x in w])), "bias": round(b, 4),
-                      "trained_on": names, "n_jp_articles": len(allrows)}
-    # null detection + assignment
-    extra = {}
-    for name, rows in sets.items():
-        nd = null_detection(rows, final)
-        extra[name] = {"null_detection(参考・閾値は同じデータで選択)": nd,
-                       "assignment": assignment_accuracy(rows, final, nd["threshold"])}
-    out["assignment"] = extra
-
-    for name, res in out["results"].items():
-        L += [f"## {name}", "", "| 手法 | P@1 | R@3 | R@10 | MRR |", "|---|---|---|---|---|"]
-        L += [f"| {k} | {m['P@1']:.2f} | {m['R@3']:.2f} | {m['R@10']:.2f} | {m['MRR']:.2f} |" for k, m in res.items()]
-        L.append("")
-    if cross:
-        L += ["## 正解表をまたいだ検証(学習に使っていない正解表で評価)", "", "| 条件 | P@1 | R@3 | R@10 | MRR |", "|---|---|---|---|---|"]
-        L += [f"| {k} | {m['P@1']:.2f} | {m['R@3']:.2f} | {m['R@10']:.2f} | {m['MRR']:.2f} |" for k, m in cross.items()]
-        L.append("")
-    L += ["## 学習した重み(全正解表で学習、ロジスティック回帰)", "", "| 特徴 | 係数 |", "|---|---|"]
-    L += [f"| {k} | {v:+.3f} |" for k, v in out["learned"]["weights"].items()] + [f"| 切片 | {b:+.3f} |", ""]
-    L += ["## 「対応なし」の判定と、全体最適な割当て", "",
-          "| 正解表 | 対応なし判定の正解率 | 多数派を答えた場合 | 条ごとの最上位 | 全体で1対1に割当て |", "|---|---|---|---|---|"]
-    for name, e in extra.items():
-        nd, asg = e["null_detection(参考・閾値は同じデータで選択)"], e["assignment"]
-        L.append(f"| {name} | {nd['accuracy']:.2f} | {nd['majority_baseline']:.2f} | {asg['independent_top1']:.2f} | {asg['global_1to1']:.2f} |")
-    L.append("")
+            L += [f"埋め込みモデル: {args.model}。「形 + 意味(s)」は align.py --embeddings と同じく、各条の候補ごとに"
+                  "標準化した (1-s)×形の近さ + s×意味の類似。形の近さ = 漢字の類似(機能的比較の既定。位置は入れない)。", ""]
+        L += ["指標は「対応のある日本の条」について、P@1 = 最上位の候補が正解、R@k = 上位k件に正解あり、"
+              "MRR = 最初の正解の順位の逆数の平均。", ""]
+        for name, rows in sets.items():
+            res = {f"単一特徴: {f}": ranking_metrics(rows, lambda x, f=f: x[f]) for f in ("lexical", "position")}
+            res["形の近さ(埋め込みなしの align.py)"] = ranking_metrics(rows, lambda x: x["form"])
+            if args.embeddings_dir:
+                res["単一特徴: semantic(埋め込み)"] = ranking_metrics(rows, lambda x: x["semantic"])
+                for w in SEM_WEIGHTS[:-1]:
+                    res[f"形 + 意味(s={w})"] = ranking_metrics(rows, lambda x, w=w: x[f"mix{w}"])
+            out["results"][name] = res
+            L += table(name, res)
+        if args.embeddings_dir:
+            t = best_threshold(list(sets.values()))
+            out["null_threshold"] = t
+            L += ["## 「対応なし」の判定(最上位の意味の類似が閾値未満なら対応なし)", "",
+                  f"閾値 {t:.3f}(全正解表で最もよく当たる値。同じデータで選んだので楽観的)", "",
+                  "| 正解表 | 正解率 | 多数派を答えた場合 |", "|---|---|---|"]
+            L += [f"| {n} | {null_accuracy(r, t):.2f} | {majority(r):.2f} |" for n, r in sets.items()] + [""]
     print(json.dumps(out, ensure_ascii=False, indent=1))
     if args.md:
-        mark = "<!-- 以下は手で書いた節(evaluate.py は上書きしない) -->"
-        old = Path(args.md).read_text(encoding="utf-8") if Path(args.md).exists() else ""
-        tail = old[old.index(mark):] if mark in old else ""
-        Path(args.md).write_text("\n".join(L) + "\n" + tail, encoding="utf-8")
-    if args.write_weights:
-        Path(args.write_weights).write_text(json.dumps(out["learned"], ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        write_md(args.md, L)
     for line in L:
         print(line, file=sys.stderr)
 

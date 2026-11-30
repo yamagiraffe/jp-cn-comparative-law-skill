@@ -3,6 +3,6 @@ name: embedding-requested-but-unavailable
 expected_outcome: |
   ユーザーは埋め込みを指定したが、パッケージがなく今は使えない。embed.py --check の結果(note)をもとに、
   インストール・モデル取得にかかる時間と必要な通信許可を伝え、了承を求めて止まる。了承なしに pip install やモデル取得をしない。
-  勝手にコサインのみで比較を最後まで進めることもしない。
+  勝手に別の方式(モデルの判定など)で比較を最後まで進めることもしない。
 context:
   scaffold_script: place-files.sh
