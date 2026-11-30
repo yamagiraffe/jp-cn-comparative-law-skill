@@ -7,6 +7,7 @@
 ```jsonc
 {
   "schema": "jcl-comparison/0.1",
+  "report_language": "ja",          // ユーザーが質問に使った言語の BCP 47 タグ(ja / en / zh-CN など)。未記入は ja とみなし警告(V13)
   "question": "比較の問い(一文)",
   "approach": {                     // 必須。references/approaches.md
     "primary": "functional | textual | structural | stringency | historical | contextual",
@@ -32,22 +33,22 @@
     {
       "pair_id": "P01",
       "dimension": "purpose",       // references/dimensions.json の id
-      "topic_ja": "立法目的",        // 報告に出す見出し
+      "topic": "立法目的",            // 報告に出す見出し(報告言語で)
       "jp_articles": ["JP:405AC0000000091:art1"],
       "cn_articles": ["CN:96630961659b4d87a65b7b1c595097fa:art1"],
       "relation": "equivalent | partial | broader_jp | broader_cn | jp_only | cn_only | not_comparable",
       "alignment_confidence": 0.95,
-      "summary_ja": "組全体の要約",
+      "summary": "組全体の要約",      // 報告言語で
       "differences": [
         {
           "diff_id": "P01-D1",
           "type": "共通 | 理念 | 主体 | 適用範囲 | 規律の強度 | 手続 | 法的効果 | 救済 | 定義 | 片方のみ | 比較不能 | 要確認",
           "direction": "jp_stricter | cn_stricter",   // 規律の強度のとき必須
           "baseline": "何を基準に比べたか",             // 規律の強度のとき必須
-          "summary_ja": "差異の説明",
+          "summary": "差異の説明",   // 報告言語で
           "evidence": [
-            {"article": "JP:...:art1", "quote": "原文の逐語引用(省略は…)"},
-            {"article": "CN:...:art1", "quote": "原文", "translation_ja": "参考訳(非公式)"}
+            {"article": "JP:...:art1", "quote": "原文の逐語引用(省略は…)。訳さない"},
+            {"article": "CN:...:art1", "quote": "原文", "translation": "報告言語での参考訳(非公式)"}
           ],
           "confidence": 0.9
         }
@@ -71,5 +72,14 @@
   "limitations": ["比較範囲外にしたもの、前提、不確かな点"]
 }
 ```
+
+## 報告言語
+
+`report_language` は、ユーザーが質問に使った言語。`question`・`approach.reason`・`topic`・`summary`・`translation`・`absences[].claim`・`conclusions`・`limitations` などの地の文はこの言語で書く。`report.py` は見出し・表の列名・定型文をこの言語で出す(`references/report_labels.json` にある ja / en / zh。それ以外の言語は英語で出すので、エージェントが見出しと定型文だけを訳す)。
+
+- `quote` は原文の逐語のまま。訳さない(`verify.py` が原文と照合するため)。
+- 原文の言語(日本 = ja、中国 = zh)が報告言語と違う側の引用には、`translation` に報告言語の参考訳を付ける。日本語の報告なら中国側、中国語の報告なら日本側、英語など第三の言語なら両側。無いと V4 の警告。
+- `type`・`relation`・`direction`・`approach.purpose`・`approach.emphasis` の値は言語によらず上の決まった値を使う(報告では report.py が訳して出す)。
+- 以前の名前 `topic_ja`・`summary_ja`・`translation_ja` も読める(新しい名前があればそちらを優先)。
 
 `verify.py` が追加するフィールド: `laws.*` のメタデータ、`evidence[].verified`、`absences[].search_hits` / `verified`、`coverage`、`verification`(検査結果の一覧)。

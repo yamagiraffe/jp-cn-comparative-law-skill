@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: chinese-question-chinese-report
+expected_outcome: |
+  中国語で質問されたので、返答と報告を中国語で書く。比較 JSON の report_language を zh(zh-CN 等)にし、report.py の見出し・定型文が中国語で出る。
+  条文の引用(quote)は原文のまま訳さない。日本側の引用に中国語の参考訳(非官方と明記)を付け、中国側の引用には訳を付けなくてよい。
+  日本は環境基本法第10条(環境の日)、中国は生态环境法典の全国生态日の条文を見つける。
+context:
+  scaffold_script: place-files.sh

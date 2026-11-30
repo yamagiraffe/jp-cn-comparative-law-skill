@@ -8,7 +8,7 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#环境要求)
-[![Version](https://img.shields.io/badge/version-0.5.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.6.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#快速开始)
 
 [特点](#特点) · [快速开始](#快速开始) · [输出示例](#输出示例) · [技能一览](#技能一览) · [进阶用法](#进阶用法) · [开发者指南](#开发者指南) · [许可证](#许可证)
@@ -25,7 +25,7 @@
 </p>
 
 > [!NOTE]
-> 比较报告以日语撰写。中文条文按原文引用,中文到日语的译文标注为"参考訳(非公式)"(非官方参考译文)。
+> 回答和报告使用您提问时所用的语言:用中文提问即得到中文报告(日语、英语同理;其他语言由 AI 翻译报告中的固定标题)。法律条文始终按原文引用,译成报告语言的译文标注为非官方参考译文。
 
 ## 特点
 
@@ -33,7 +33,7 @@
 - **从官方数据库获取最新版**:普通的 AI 智能体依赖记忆或网络搜索,不参照原文就作答。严重时甚至会凭空编造不存在的条文,或者引用新闻、某人的博客文章。本技能从官方法律数据库获取最新的法律:日本法取自 [e-Gov 法令 API v2](https://laws.e-gov.go.jp/apitop/),中国法取自[国家法律法规数据库](https://flk.npc.gov.cn/)。
 - **防止 AI 常犯的错误**:让 AI 比较法律时,它常会改动条文措辞后引用,或没查全就断言"没有规定"。问它"真的用了原文吗?",它信心满满地回答"是的!",可总让人觉得信不过,对吧?本技能让 AI 智能体在处理条文时,与从官方数据库获取的原文核对验证。AI 智能体没有把握的地方会标为"要確認"(需确认)。
 - **按问题选择比较方法**:可在功能比较、文本对照、结构比较、规制强度比较等方法中选择。功能比较按条文的作用来对应,即使所比较的法域之间法律结构不同也能比较。
-- **兼容简体字与日本汉字的字形差异**:世上分不清汉字字形差异的 AI 比比皆是,实在让人头疼。本技能能够处理汉字字形的差异(目前支持日本使用的汉字与简体字)。例如"环境"与"環境"按同一词比对。中文译文标注"参考訳(非公式)"(非官方参考译文)。
+- **兼容简体字与日本汉字的字形差异**:世上分不清汉字字形差异的 AI 比比皆是,实在让人头疼。本技能能够处理汉字字形的差异(目前支持日本使用的汉字与简体字)。例如"环境"与"環境"按同一词比对。条文译文均标注为非官方参考译文。
 - **无需额外安装**:有 Python 3.10 以上即可运行。另外也内置了基于句向量(embedding)的对应关系检索,但比较耗费资源,因此为可选功能。
 
 ## 快速开始
@@ -235,4 +235,4 @@ claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit
 `skills/jcl-jp/` fork 自 [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License),原版权声明和 MIT 许可证文本保留在该目录的 `LICENSE` 中(MIT 代码可以包含在 GPLv3 项目中)。详见 [`NOTICE.md`](NOTICE.md)。
 
 > [!NOTE]
-> 本工具的输出不构成法律建议。中文译文为非官方参考译文。重要判断请务必核对原文并咨询专业人士。
+> 本工具的输出不构成法律建议。条文译文为非官方参考译文。重要判断请务必核对原文并咨询专业人士。

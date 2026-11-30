@@ -1,0 +1,427 @@
+{
+  "_note": "report.py が報告の固定文言(見出し・表の列名・定型文)に使う。キーは report_language の主タグ(ja / en / zh)。表にない言語は en で出し、エージェントが見出しと定型文だけをユーザーの言語に訳す(引用は訳さない)。ja のアプローチ名・説明・軸は approaches.json から読む。",
+  "fallback": "en",
+  "ja": {
+    "sep": "、",
+    "draft_banner": "> ⚠ **検証未了の下書き**: 自動検証でエラーが {n} 件残っています。結論として使わないでください。",
+    "title": "{jp} と {cn} の比較",
+    "question": "**問い:** {q}",
+    "laws_heading": "## 対象法令と版",
+    "laws_header": "| | 法令名 | この版の施行日 | 公布日 | 状態 | 取得日時 | 出典 |",
+    "side": {
+      "JP": "日本",
+      "CN": "中国"
+    },
+    "unknown": "不明",
+    "status": {
+      "in_force": "現行(施行中)",
+      "not_yet_in_force": "未施行",
+      "amended": "改正前の版",
+      "repealed": "廃止",
+      "unknown": "不明"
+    },
+    "scope": "比較範囲: 日本 = {jp}、中国 = {cn}",
+    "scope_whole": "全体",
+    "historical": "> この比較には現行でない版が含まれます(過去法との比較)。",
+    "approach_heading": "## 比較のアプローチ",
+    "chosen_by": {
+      "user": "ご指定",
+      "agent": "エージェントが問いから判断"
+    },
+    "approach_line": "**{name}**({who})。{summary}",
+    "secondary": "補助: {x}",
+    "user_request": "ご指定の内容: 「{x}」",
+    "purpose_line": "比較の目的: {purpose}。重点: {emphasis}",
+    "not_given": "未記入",
+    "position": "位置づけ: {x}",
+    "reason": "選んだ理由: {x}",
+    "unit_limits": "対応の単位: {unit}。このアプローチの限界: {limits}",
+    "other_approaches": "別のアプローチ(機能的比較・文言対照・構造比較・規制強度比較・沿革比較・文脈的比較)で見直したい場合は、指定してください。",
+    "structure_heading": "## 法令の構成",
+    "structure_compare": "比較",
+    "summary_heading": "## 要旨",
+    "summary_missing": "(要旨未記入)",
+    "table_heading": "## 対応表",
+    "table_header": "| # | 観点 | 日本 | 中国 | 関係 | 主な差異 | 確認 |",
+    "needs_review": "要確認",
+    "details_heading": "## 詳細",
+    "pair_line": "日本: {jp} / 中国: {cn} / 関係: {rel} (対応の確信度 {conf})",
+    "equivalents": "代わりの仕組みの探索: {x}",
+    "direction_line": "(評価: {dir}。基準: {baseline})",
+    "verified": "✓原文照合済",
+    "unverified": "✗未照合",
+    "quote": "{label}「{quote}」",
+    "translation": "参考訳(非公式)",
+    "absences_heading": "## 一方にしか見当たらない規定",
+    "absence_side": "{side}側に見当たらない:",
+    "absence_ok": "検索で裏付け済",
+    "absence_ng": "⚠検索語がヒットしており未確定",
+    "absence_terms": "(探した語: {terms}。{ok})",
+    "absence_note": " 補足: {x}",
+    "context_heading": "## 背景(条文の外の情報)",
+    "speculation": "推測(出典なし)",
+    "source": "出典: {x}",
+    "verification_heading": "## 検証結果",
+    "quotes_line": "- 引用の原文照合: {ok} / {total} 件一致",
+    "errors_line": "- エラー {e} 件、警告 {w} 件(検証日時 {at})",
+    "coverage_line": "- {side}側の対象 {n} 条のうち {r} 条を検討",
+    "coverage_missing": "(未検討: {x})",
+    "issues_summary": "検証の指摘一覧",
+    "notes_heading": "## 留意事項",
+    "notes": [
+      "{translation_note}",
+      "日本の法令データは e-Gov法令検索による参考提供で、法的な正本は官報です。中国の法令データは国家法律法规数据库によります。",
+      "対応関係は条文の機能に基づく判断で、条番号や訳語の一致だけによるものではありません。下位法令・通達・判例・運用は比較範囲外です(明記した場合を除く)。",
+      "「片方にしかない」「規定が見当たらない」は、比較した条文の中に見当たらないという意味です。同じ働きをする仕組みが、他の法令、下位法令、判例、契約慣行や運用にある可能性があります。",
+      "本報告は法令の文言比較であり、法的助言ではありません。"
+    ],
+    "translation_note": "中国法の日本語訳はすべて参考訳(非公式)です。解釈は原文によってください。",
+    "relation": {
+      "equivalent": "ほぼ同等",
+      "partial": "一部対応",
+      "broader_jp": "日本の方が広い",
+      "broader_cn": "中国の方が広い",
+      "jp_only": "日本のみ",
+      "cn_only": "中国のみ",
+      "not_comparable": "比較不能"
+    },
+    "direction": {
+      "jp_stricter": "日本の方が厳格",
+      "cn_stricter": "中国の方が厳格"
+    },
+    "diff_type": {},
+    "purpose": {},
+    "emphasis": {},
+    "colon": ": ",
+    "mark": " 〔{m}〕",
+    "paren": "({x})"
+  },
+  "en": {
+    "sep": ", ",
+    "draft_banner": "> ⚠ **Unverified draft**: automatic verification still reports {n} error(s). Do not rely on its conclusions.",
+    "title": "Comparison of {jp} and {cn}",
+    "question": "**Question:** {q}",
+    "laws_heading": "## Laws and versions compared",
+    "laws_header": "| | Law | Effective date of this version | Promulgated | Status | Retrieved | Source |",
+    "side": {
+      "JP": "Japan",
+      "CN": "China"
+    },
+    "unknown": "unknown",
+    "status": {
+      "in_force": "In force",
+      "not_yet_in_force": "Not yet in force",
+      "amended": "Superseded version",
+      "repealed": "Repealed",
+      "unknown": "Unknown"
+    },
+    "scope": "Scope: Japan = {jp}; China = {cn}",
+    "scope_whole": "whole law",
+    "historical": "> This comparison includes a version that is not current (comparison with past law).",
+    "approach_heading": "## Comparative approach",
+    "chosen_by": {
+      "user": "as you specified",
+      "agent": "chosen by the agent from your question"
+    },
+    "approach_line": "**{name}** ({who}). {summary}",
+    "secondary": "Supplementary: {x}",
+    "user_request": "Your instruction: \"{x}\"",
+    "purpose_line": "Purpose of the comparison: {purpose}. Emphasis: {emphasis}",
+    "not_given": "not stated",
+    "position": "Position: {x}",
+    "reason": "Why this approach: {x}",
+    "unit_limits": "Unit of correspondence: {unit}. Limits of this approach: {limits}",
+    "other_approaches": "If you would like the comparison redone with another approach (functional, textual, structural, stringency, historical or contextual), say which.",
+    "structure_heading": "## Structure of the laws",
+    "structure_compare": "Comparison",
+    "summary_heading": "## Summary",
+    "summary_missing": "(no summary given)",
+    "table_heading": "## Correspondence table",
+    "table_header": "| # | Topic | Japan | China | Relation | Main difference | Check |",
+    "needs_review": "Needs review",
+    "details_heading": "## Details",
+    "pair_line": "Japan: {jp} / China: {cn} / Relation: {rel} (alignment confidence {conf})",
+    "equivalents": "Search for functional equivalents: {x}",
+    "direction_line": " (Assessment: {dir}. Baseline: {baseline})",
+    "verified": "✓ verified against the source",
+    "unverified": "✗ not verified",
+    "quote": "{label} \"{quote}\"",
+    "translation": "Reference translation (unofficial)",
+    "absences_heading": "## Provisions found on one side only",
+    "absence_side": "Not found in {side}:",
+    "absence_ok": "confirmed by search",
+    "absence_ng": "⚠ search terms matched, not confirmed",
+    "absence_terms": " (Search terms: {terms}. {ok})",
+    "absence_note": " Note: {x}",
+    "context_heading": "## Background (information outside the statutory text)",
+    "speculation": "speculation (no source)",
+    "source": "Source: {x}",
+    "verification_heading": "## Verification",
+    "quotes_line": "- Quotes checked against the source text: {ok} / {total} matched",
+    "errors_line": "- {e} error(s), {w} warning(s) (verified at {at})",
+    "coverage_line": "- {side}: {r} of {n} articles in scope examined",
+    "coverage_missing": " (not examined: {x})",
+    "issues_summary": "Verification findings",
+    "notes_heading": "## Notes",
+    "notes": [
+      "{translation_note}",
+      "Japanese statutory data is provided for reference by e-Gov Law Search; the legally authoritative text is the Official Gazette (官報). Chinese statutory data is from the National Database of Laws and Regulations (国家法律法规数据库).",
+      "Correspondences are based on what the provisions do, not merely on matching article numbers or translated terms. Subordinate regulations, administrative circulars, case law and practice are outside the scope unless stated.",
+      "\"Found on one side only\" and \"no such provision\" mean only that nothing was found in the provisions compared. A mechanism with the same function may exist in other laws, subordinate regulations, case law, contractual practice or administration.",
+      "This report compares statutory text and is not legal advice."
+    ],
+    "translation_note": "All translations of Japanese and Chinese provisions in this report are unofficial reference translations. Rely on the original text for interpretation.",
+    "relation": {
+      "equivalent": "Largely equivalent",
+      "partial": "Partial correspondence",
+      "broader_jp": "Japan broader",
+      "broader_cn": "China broader",
+      "jp_only": "Japan only",
+      "cn_only": "China only",
+      "not_comparable": "Not comparable"
+    },
+    "direction": {
+      "jp_stricter": "Japan stricter",
+      "cn_stricter": "China stricter"
+    },
+    "diff_type": {
+      "共通": "Common ground",
+      "理念": "Principles",
+      "主体": "Addressees",
+      "適用範囲": "Scope of application",
+      "規律の強度": "Stringency",
+      "手続": "Procedure",
+      "法的効果": "Legal effect",
+      "救済": "Remedies",
+      "定義": "Definitions",
+      "片方のみ": "One side only",
+      "比較不能": "Not comparable",
+      "要確認": "Needs review"
+    },
+    "purpose": {
+      "認識": "understanding",
+      "解釈": "interpretation",
+      "立法": "legislation",
+      "統一": "harmonization",
+      "実務": "practice"
+    },
+    "emphasis": {
+      "共通点": "similarities",
+      "相違点": "differences",
+      "両方": "both"
+    },
+    "axes": {
+      "micro": "micro-comparison (a specific institution)",
+      "macro": "macro-comparison (the legal system as a whole)",
+      "institutional": "institutional comparison (form of provisions and institutions)",
+      "functional": "functional comparison (how institutions work)",
+      "doctrinal": "doctrinal comparison (positive law in force)",
+      "cultural": "legal-cultural comparison (history, culture, non-legal norms)"
+    },
+    "approaches": {
+      "functional": {
+        "name": "Functional comparison",
+        "summary": "Compares how each legal system deals with the same social problem. Provisions are matched by what they do (who must do what, with what effect), not by article numbers or terms.",
+        "unit": "institutions and functions (one-to-many and many-to-many matches allowed)",
+        "limits": "Judging what a provision does involves interpretation. Mechanisms with the same function in case law, subordinate regulations, contractual practice or administration cannot be found from the statutory text alone."
+      },
+      "textual": {
+        "name": "Textual comparison",
+        "summary": "Sets corresponding provisions side by side and compares terms, how obligations are phrased (shall / shall endeavour, 应当 / 可以, etc.) and the presence of exceptions or provisos, phrase by phrase.",
+        "unit": "articles and paragraphs (normally one-to-one, quoted at paragraph level)",
+        "limits": "The same word can mean different things in different legal systems. A difference in wording is not necessarily a difference in substance."
+      },
+      "structural": {
+        "name": "Structural comparison",
+        "summary": "Compares how the laws are organized: parts and chapters, the split between general and specific provisions, what is left to subordinate regulations, and whether the law is codified.",
+        "unit": "parts, chapters and sections (articles cited as examples)",
+        "limits": "Structure shows differences in drafting technique, not how strict the rules are."
+      },
+      "stringency": {
+        "name": "Stringency comparison",
+        "summary": "For elements that can be compared by number or degree (limit values, amount and type of penalties, whether permits or notifications are required, deadlines), compares which side is stricter and by how much.",
+        "unit": "regulatory items (limit values, penalties, procedural requirements)",
+        "limits": "Figures are often in subordinate regulations or standards rather than the statute. If those are out of scope, say the item cannot be compared. Currency conversions are approximate."
+      },
+      "historical": {
+        "name": "Historical comparison",
+        "summary": "Compares in light of how the laws were enacted and amended, changes from old to new law, and foreign influence (e.g. Basic Act for Environmental Pollution Control → Basic Environment Act; 环境保护法 → 生态环境法典).",
+        "unit": "versions and amendments (including old versions)",
+        "limits": "In this version, old texts are compared in a separate comparison (old vs. old, or old vs. current). Legislative reasons are known only as far as amendment records and related documents show."
+      },
+      "contextual": {
+        "name": "Contextual comparison",
+        "summary": "Compares in light of premises outside the text: political system, administrative organization, enforcement and legal culture.",
+        "unit": "institutions (text plus background)",
+        "limits": "This skill fetches statutory text only. Background explanations must cite sources; general statements without a source are marked as speculation."
+      }
+    },
+    "colon": ": ",
+    "mark": " [{m}]",
+    "paren": " ({x})"
+  },
+  "zh": {
+    "sep": "、",
+    "draft_banner": "> ⚠ **未完成验证的草稿**:自动验证仍有 {n} 处错误。请勿将其作为结论使用。",
+    "title": "{jp} 与 {cn} 的比较",
+    "question": "**问题:** {q}",
+    "laws_heading": "## 比较对象法律及版本",
+    "laws_header": "| | 法律名称 | 本版本施行日期 | 公布日期 | 状态 | 获取时间 | 来源 |",
+    "side": {
+      "JP": "日本",
+      "CN": "中国"
+    },
+    "unknown": "不明",
+    "status": {
+      "in_force": "现行有效",
+      "not_yet_in_force": "尚未生效",
+      "amended": "修改前版本",
+      "repealed": "已废止",
+      "unknown": "不明"
+    },
+    "scope": "比较范围:日本 = {jp};中国 = {cn}",
+    "scope_whole": "全部",
+    "historical": "> 本比较包含非现行版本(与旧法的比较)。",
+    "approach_heading": "## 比较方法",
+    "chosen_by": {
+      "user": "按您的指定",
+      "agent": "由智能体根据问题判断"
+    },
+    "approach_line": "**{name}**({who})。{summary}",
+    "secondary": "辅助方法:{x}",
+    "user_request": "您的指定:「{x}」",
+    "purpose_line": "比较目的:{purpose}。重点:{emphasis}",
+    "not_given": "未填写",
+    "position": "定位:{x}",
+    "reason": "选择理由:{x}",
+    "unit_limits": "对应单位:{unit}。本方法的局限:{limits}",
+    "other_approaches": "如需改用其他方法(功能比较、文字对照、结构比较、规制强度比较、沿革比较、语境比较)重新比较,请指定。",
+    "structure_heading": "## 法律结构",
+    "structure_compare": "比较",
+    "summary_heading": "## 要点",
+    "summary_missing": "(未填写要点)",
+    "table_heading": "## 对照表",
+    "table_header": "| # | 观点 | 日本 | 中国 | 关系 | 主要差异 | 确认 |",
+    "needs_review": "需确认",
+    "details_heading": "## 详细",
+    "pair_line": "日本:{jp} / 中国:{cn} / 关系:{rel}(对应置信度 {conf})",
+    "equivalents": "功能等同机制的检索范围:{x}",
+    "direction_line": "(评价:{dir}。基准:{baseline})",
+    "verified": "✓已与原文核对",
+    "unverified": "✗未核对",
+    "quote": "{label}「{quote}」",
+    "translation": "参考译文(非官方)",
+    "absences_heading": "## 仅一方可见的规定",
+    "absence_side": "{side}方未见:",
+    "absence_ok": "已通过检索确认",
+    "absence_ng": "⚠检索词有命中,尚未确定",
+    "absence_terms": "(检索词:{terms}。{ok})",
+    "absence_note": " 补充:{x}",
+    "context_heading": "## 背景(条文以外的信息)",
+    "speculation": "推测(无出处)",
+    "source": "出处:{x}",
+    "verification_heading": "## 验证结果",
+    "quotes_line": "- 引文与原文核对:{ok} / {total} 处一致",
+    "errors_line": "- 错误 {e} 处,警告 {w} 处(验证时间 {at})",
+    "coverage_line": "- {side}方范围内 {n} 条中已讨论 {r} 条",
+    "coverage_missing": "(未讨论:{x})",
+    "issues_summary": "验证指出的问题",
+    "notes_heading": "## 注意事项",
+    "notes": [
+      "{translation_note}",
+      "日本法律数据来自 e-Gov 法令检索,仅供参考,具有法律效力的文本为《官报》。中国法律数据来自国家法律法规数据库。",
+      "对应关系依据条文的功能判断,而非仅凭条号或译词一致。下位法规、通知、判例及实务运用不在比较范围内(另有说明的除外)。",
+      "「仅一方有」「未见规定」仅指在所比较的条文中未见。功能相同的机制可能存在于其他法律、下位法规、判例、合同惯例或实务运用中。",
+      "本报告为法律条文的文字比较,不构成法律意见。"
+    ],
+    "translation_note": "日本法条文的中文译文均为参考译文(非官方)。解释请以原文为准。",
+    "relation": {
+      "equivalent": "基本相同",
+      "partial": "部分对应",
+      "broader_jp": "日本范围更广",
+      "broader_cn": "中国范围更广",
+      "jp_only": "仅日本有",
+      "cn_only": "仅中国有",
+      "not_comparable": "无法比较"
+    },
+    "direction": {
+      "jp_stricter": "日本更严格",
+      "cn_stricter": "中国更严格"
+    },
+    "diff_type": {
+      "共通": "共同点",
+      "理念": "理念",
+      "主体": "主体",
+      "適用範囲": "适用范围",
+      "規律の強度": "规制强度",
+      "手続": "程序",
+      "法的効果": "法律效果",
+      "救済": "救济",
+      "定義": "定义",
+      "片方のみ": "仅一方有",
+      "比較不能": "无法比较",
+      "要確認": "需确认"
+    },
+    "purpose": {
+      "認識": "认识",
+      "解釈": "解释",
+      "立法": "立法",
+      "統一": "统一",
+      "実務": "实务"
+    },
+    "emphasis": {
+      "共通点": "共同点",
+      "相違点": "不同点",
+      "両方": "两者"
+    },
+    "axes": {
+      "micro": "微观比较(特定制度)",
+      "macro": "宏观比较(整个法律体系)",
+      "institutional": "制度比较(条文与制度的形式)",
+      "functional": "功能比较(制度的作用)",
+      "doctrinal": "教义学比较(现行实在法)",
+      "cultural": "法文化比较(历史、文化、法以外的规范)"
+    },
+    "approaches": {
+      "functional": {
+        "name": "功能比较",
+        "summary": "比较两国法律如何应对同一社会问题。不按条号或用语,而按条文的作用(要求谁做什么、产生何种效果)建立对应。",
+        "unit": "制度与功能(允许一对多、多对多对应)",
+        "limits": "判断条文的作用离不开解释。功能相同的机制若存在于判例、下位法规、合同惯例或实务运用中,仅凭条文无法发现。"
+      },
+      "textual": {
+        "name": "文字与条文对照",
+        "summary": "将对应条文并列,按词句比较用语、义务的表述方式(しなければならない/努める、应当/可以等)以及有无例外或但书。",
+        "unit": "条、款(原则上一对一,按款引用)",
+        "limits": "法律体系不同,同一词语的含义可能不同。文字差异不一定等于实质差异。"
+      },
+      "structural": {
+        "name": "结构与体系比较",
+        "summary": "比较法律的编排(编、章结构,总则与分则的划分,法律规定与委托下位法规的事项,是否法典化)。",
+        "unit": "编、章、节(条文作为示例引用)",
+        "limits": "结构反映立法技术的差异,但不反映规制内容的严格程度。"
+      },
+      "stringency": {
+        "name": "规制强度比较",
+        "summary": "对可按数值或等级比较的要素(标准值、罚则的数额与种类、是否需要许可或备案、期限等),比较哪一方更严格、严格多少。",
+        "unit": "规制项目(标准值、罚则、程序要件)",
+        "limits": "数值常见于下位法规(实施条例、标准)而非法律本文。若不在范围内,应写明无法比较。汇率换算仅供参考。"
+      },
+      "historical": {
+        "name": "沿革与继受比较",
+        "summary": "结合制定与修改的经过、旧法到新法的变化及外国法的影响进行比较(例:公害对策基本法→环境基本法,环境保护法→生态环境法典)。",
+        "unit": "版本与修改(含旧版本)",
+        "limits": "在本版本中,旧版本条文另作比较(旧版之间,或旧版与现行版)。立法理由仅能从修改记录及相关文件中得知。"
+      },
+      "contextual": {
+        "name": "语境比较",
+        "summary": "结合政治体制、行政组织、执法机制、法文化等条文以外的前提进行比较。",
+        "unit": "制度(条文+背景)",
+        "limits": "本技能只获取法律条文。背景说明须注明出处,无出处的一般论述标明为推测。"
+      }
+    },
+    "colon": ":",
+    "mark": " 〔{m}〕",
+    "paren": "({x})"
+  }
+}

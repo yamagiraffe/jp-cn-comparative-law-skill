@@ -22,6 +22,9 @@ Checks (each result is ok / warn / error):
      (equivalents_considered). Error under the functional approach, warn otherwise
   V12 false friends: an "equivalent" pair whose two sides use a term pair listed
      in references/terms.json false_friends gets a warning with the note
+  V13 report language: report_language is recorded (warn if missing; treated
+     as "ja"). V4 also warns when a quote whose source language differs from
+     the report language has no reference translation (translation)
 
 Usage: verify.py COMPARISON.json [-o verified.json] [--max-age 30]
 Writes a copy of the comparison with a "verification" block added
@@ -38,8 +41,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jcl_common import (COMPARISON_SCHEMA, article_index, dump_json, iter_articles,  # noqa: E402
-                        load_json, load_law, norm_text, sha256)
+from jcl_common import (COMPARISON_SCHEMA, article_index, dump_json, field, iter_articles,  # noqa: E402
+                        load_json, load_law, needs_translation, norm_text, report_lang, sha256)
 from kanji_map import to_common  # noqa: E402
 
 RELATIONS = {"equivalent", "partial", "broader_jp", "broader_cn", "jp_only", "cn_only", "not_comparable"}
@@ -104,6 +107,15 @@ def main():
     R = Results()
     if comp.get("schema") != COMPARISON_SCHEMA:
         R.add("error", "V0", "schema", f"schema が {COMPARISON_SCHEMA} ではありません")
+
+    # ---- V13 report language (the language the user asked in)
+    rl = comp.get("report_language")
+    if rl is None:
+        R.add("warn", "V13", "report_language",
+              "report_language がありません。ja とみなします。ユーザーが質問に使った言語の BCP 47 タグ(ja / en / zh-CN など)を書くこと")
+    elif not isinstance(rl, str) or not re.fullmatch(r"[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8})*", rl.strip()):
+        R.add("error", "V13", "report_language", f"report_language は BCP 47 の言語タグ(ja / en / zh-CN など): {rl!r}")
+    lang = report_lang(comp)
 
     # ---- V10 approach (who chose which comparative method, and why)
     ap = comp.get("approach") or {}
@@ -227,8 +239,8 @@ def main():
                 if not ok:
                     R.add("error", "V4", did, f"{aid} に引用文が見つかりません(類似度 {ratio:.2f})",
                           quote=q, closest=near)
-                if s == "CN" and not ev.get("translation_ja"):
-                    R.add("warn", "V4", did, f"{aid} の引用に参考訳(translation_ja)がありません")
+                if needs_translation(s, lang) and not field(ev, "translation"):
+                    R.add("warn", "V4", did, f"{aid} の引用に報告言語({lang})の参考訳(translation)がありません")
             if d.get("type") not in ("片方のみ",) and sides != {"JP", "CN"}:
                 R.add("error", "V5", did, f"両法域の根拠引用が必要です(現在: {sorted(sides) or 'なし'})")
             if d.get("type") == "片方のみ" and not sides:
