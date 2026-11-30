@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""Render a verified jcl-comparison file as a Japanese Markdown report.
+"""Render a verified jcl-comparison file as a Markdown report.
+
+The report language follows comparison.report_language (the language the user
+asked in): headings, table labels and boilerplate come from
+references/report_labels.json (ja / en / zh; other languages fall back to en,
+and the agent translates those fixed strings). Quotes are never translated;
+reference translations come from evidence[].translation.
 
 Refuses to render when verification is missing or has errors, unless --draft is
-given (then every page carries a 「検証未了」 banner).
+given (then the report carries an "unverified draft" banner).
 
 Usage: report.py COMPARISON.verified.json [-o report.md] [--draft]
 """
@@ -13,26 +19,45 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jcl_common import article_index, load_json, load_law  # noqa: E402
+from jcl_common import article_index, field as _field, label_lang, load_json, load_law, report_lang  # noqa: E402
 
-APPROACH_DEF = load_json(Path(__file__).resolve().parent.parent / "references" / "approaches.json")
+REF = Path(__file__).resolve().parent.parent / "references"
+APPROACH_DEF = load_json(REF / "approaches.json")
 APPROACHES = {a["id"]: a for a in APPROACH_DEF["approaches"]}
 AXES = APPROACH_DEF.get("axes") or {}
-
-REL_JA = {"equivalent": "ほぼ同等", "partial": "一部対応", "broader_jp": "日本の方が広い",
-          "broader_cn": "中国の方が広い", "jp_only": "日本のみ", "cn_only": "中国のみ",
-          "not_comparable": "比較不能"}
-DIR_JA = {"jp_stricter": "日本の方が厳格", "cn_stricter": "中国の方が厳格"}
-STATUS_JA = {"in_force": "現行(施行中)", "not_yet_in_force": "未施行", "amended": "改正前の版",
-             "repealed": "廃止", "unknown": "不明"}
+LABELS = load_json(REF / "report_labels.json")
 
 
 def esc(s):
     return str(s or "").replace("|", "\\|").replace("\n", " ")
 
 
+def labels_for(lang):
+    if isinstance(LABELS.get(lang), dict):
+        return lang, LABELS[lang]
+    fb = LABELS.get("fallback", "en")
+    print(f"[info] no built-in labels for report_language '{lang}': fixed headings are in '{fb}'. "
+          "Translate the headings and boilerplate (not the quotes) into the user's language.", file=sys.stderr)
+    return fb, LABELS[fb]
+
+
+def approach_text(T, lang, aid):
+    """(name, summary, unit, limits) of an approach in the report language."""
+    A = APPROACHES.get(aid, {})
+    if lang == "ja":
+        return A.get("ja", aid), A.get("summary", ""), A.get("unit", "—"), A.get("limits", "—")
+    t = (T.get("approaches") or {}).get(aid) or {}
+    return t.get("name", aid), t.get("summary", ""), t.get("unit", "—"), t.get("limits", "—")
+
+
+def axis_value(T, lang, k, v):
+    if lang == "ja":
+        return (AXES.get(k) or {}).get("values", {}).get(v, v)
+    return (T.get("axes") or {}).get(v, v)
+
+
 def main():
-    ap = argparse.ArgumentParser(description=__doc__)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("comparison")
     ap.add_argument("-o", "--output", default="-")
     ap.add_argument("--draft", action="store_true")
@@ -44,6 +69,13 @@ def main():
         sys.exit("verify.py を先に実行してください(verification がありません)")
     if v.get("errors") and not args.draft:
         sys.exit(f"検証エラーが {v['errors']} 件あります。修正して verify.py を再実行するか、--draft で下書きとして出力してください")
+    src_lang = report_lang(comp)          # language the free text is written in
+
+    def field(d, key):
+        return _field(d, key, src_lang)
+
+    lang, T = labels_for(label_lang(comp))
+    sep = T["sep"]
 
     laws, idx = {}, {}
     for side in ("JP", "CN"):
@@ -58,119 +90,130 @@ def main():
         return (a.get("label") or a["num"]) if a else aid
 
     def labels(ids):
-        return "、".join(label(i) for i in ids or []) or "—"
+        return sep.join(label(i) for i in ids or []) or "—"
+
+    def rel(r):
+        return T["relation"].get(r, r)
+
+    def diff_type(t):
+        return (T.get("diff_type") or {}).get(t, t)
 
     J, C = comp["laws"]["JP"], comp["laws"]["CN"]
+    unk = T["unknown"]
     L = []
     if v.get("errors"):
-        L += [f"> ⚠ **検証未了の下書き**: 自動検証でエラーが {v['errors']} 件残っています。結論として使わないでください。", ""]
-    L += [f"# {J['title']} と {C['title']} の比較", ""]
+        L += [T["draft_banner"].format(n=v["errors"]), ""]
+    L += ["# " + T["title"].format(jp=J["title"], cn=C["title"]), ""]
     if comp.get("question"):
-        L += [f"**問い:** {comp['question']}", ""]
-    L += ["## 対象法令と版", "", "| | 法令名 | この版の施行日 | 公布日 | 状態 | 取得日時 | 出典 |", "|---|---|---|---|---|---|---|"]
-    for side, m in (("日本", J), ("中国", C)):
-        L.append(f"| {side} | {esc(m['title'])} | {m.get('version_effective_date') or '不明'} | {m.get('promulgation_date') or '不明'} "
-                 f"| {STATUS_JA.get(m.get('status'), m.get('status'))} | {m.get('retrieved_at') or '不明'} | [{esc(m.get('database'))}]({m.get('url')}) |")
+        L += [T["question"].format(q=comp["question"]), ""]
+    L += [T["laws_heading"], "", T["laws_header"], "|---|---|---|---|---|---|---|"]
+    for side, m in (("JP", J), ("CN", C)):
+        L.append(f"| {T['side'][side]} | {esc(m['title'])} | {m.get('version_effective_date') or unk} | {m.get('promulgation_date') or unk} "
+                 f"| {T['status'].get(m.get('status'), m.get('status'))} | {m.get('retrieved_at') or unk} | [{esc(m.get('database'))}]({m.get('url')}) |")
     sc = comp.get("scope") or {}
     if sc:
-        L += ["", f"比較範囲: 日本 = {esc((sc.get('JP') or {}).get('label') or '全体')}、中国 = {esc((sc.get('CN') or {}).get('label') or '全体')}"]
+        whole = T["scope_whole"]
+        L += ["", T["scope"].format(jp=esc((sc.get("JP") or {}).get("label") or whole),
+                                    cn=esc((sc.get("CN") or {}).get("label") or whole))]
     if comp.get("historical"):
-        L += ["", "> この比較には現行でない版が含まれます(過去法との比較)。"]
+        L += ["", T["historical"]]
     ap = comp.get("approach") or {}
     if ap:
-        A = APPROACHES.get(ap.get("primary"), {})
-        who = "ご指定" if ap.get("chosen_by") == "user" else "エージェントが問いから判断"
-        L += ["", "## 比較のアプローチ", "",
-              f"**{A.get('ja', ap.get('primary'))}**({who})。{A.get('summary', '')}", ""]
+        name, summary, unit, limits = approach_text(T, lang, ap.get("primary"))
+        who = T["chosen_by"]["user" if ap.get("chosen_by") == "user" else "agent"]
+        L += ["", T["approach_heading"], "", T["approach_line"].format(name=name, who=who, summary=summary), ""]
         if ap.get("secondary"):
-            L.append("補助: " + "、".join(APPROACHES.get(x, {}).get("ja", x) for x in ap["secondary"]) + "  ")
+            L.append(T["secondary"].format(x=sep.join(approach_text(T, lang, x)[0] for x in ap["secondary"])) + "  ")
         if ap.get("user_request"):
-            L.append(f"ご指定の内容: 「{ap['user_request']}」  ")
+            L.append(T["user_request"].format(x=ap["user_request"]) + "  ")
         if ap.get("purpose") or ap.get("emphasis"):
-            L.append(f"比較の目的: {ap.get('purpose') or '未記入'}。重点: {ap.get('emphasis') or '両方'}  ")
-        ax = A.get("axes") or {}
+            pur = ap.get("purpose")
+            emp = ap.get("emphasis") or "両方"
+            L.append(T["purpose_line"].format(purpose=(T.get("purpose") or {}).get(pur, pur) if pur else T["not_given"],
+                                              emphasis=(T.get("emphasis") or {}).get(emp, emp)) + "  ")
+        ax = APPROACHES.get(ap.get("primary"), {}).get("axes") or {}
         if ax:
-            L.append("位置づけ: " + "、".join((AXES.get(k) or {}).get("values", {}).get(v, v) for k, v in ax.items()) + "  ")
-        L.append(f"選んだ理由: {ap.get('reason', '')}  ")
-        L.append(f"対応の単位: {A.get('unit', '—')}。このアプローチの限界: {A.get('limits', '—')}")
+            L.append(T["position"].format(x=sep.join(axis_value(T, lang, k, x) for k, x in ax.items())) + "  ")
+        L.append(T["reason"].format(x=ap.get("reason", "")) + "  ")
+        L.append(T["unit_limits"].format(unit=unit, limits=limits))
         if ap.get("chosen_by") == "agent":
-            L += ["", "別のアプローチ(機能的比較・文言対照・構造比較・規制強度比較・沿革比較・文脈的比較)で見直したい場合は、指定してください。"]
+            L += ["", T["other_approaches"]]
     if comp.get("structure"):
         st = comp["structure"]
-        L += ["", "## 法令の構成", "", f"- 日本: {st.get('JP', '')}", f"- 中国: {st.get('CN', '')}"]
+        L += ["", T["structure_heading"], "", f"- {T['side']['JP']}{T['colon']}{st.get('JP', '')}",
+              f"- {T['side']['CN']}{T['colon']}{st.get('CN', '')}"]
         if st.get("comparison"):
-            L.append(f"- 比較: {st['comparison']}")
-    L += ["", "## 要旨", ""]
-    L += [f"- {c}" for c in comp.get("conclusions") or ["(要旨未記入)"]]
+            L.append(f"- {T['structure_compare']}{T['colon']}{st['comparison']}")
+    L += ["", T["summary_heading"], ""]
+    L += [f"- {c}" for c in comp.get("conclusions") or [T["summary_missing"]]]
 
-    L += ["", "## 対応表", "", "| # | 観点 | 日本 | 中国 | 関係 | 主な差異 | 確認 |", "|---|---|---|---|---|---|---|"]
+    L += ["", T["table_heading"], "", T["table_header"], "|---|---|---|---|---|---|---|"]
     for p in comp.get("pairs") or []:
         diffs = [d for d in p.get("differences") or [] if d.get("type") != "共通"]
-        main = diffs[0]["summary_ja"] if diffs else ((p.get("differences") or [{}])[0].get("summary_ja") or p.get("summary_ja", ""))
-        rs = "要確認" if p.get("review_status") == "needs_review" else "✓"
-        L.append(f"| {p['pair_id']} | {esc(p.get('topic_ja') or p.get('dimension'))} | {labels(p.get('jp_articles'))} | "
-                 f"{labels(p.get('cn_articles'))} | {REL_JA.get(p.get('relation'), p.get('relation'))} | {(esc(main)[:80] + '…') if len(esc(main)) > 80 else esc(main)} | {rs} |")
+        main = field(diffs[0], "summary") if diffs else (field((p.get("differences") or [{}])[0], "summary") or field(p, "summary"))
+        main = esc(main)
+        rs = T["needs_review"] if p.get("review_status") == "needs_review" else "✓"
+        L.append(f"| {p['pair_id']} | {esc(field(p, 'topic') or p.get('dimension'))} | {labels(p.get('jp_articles'))} | "
+                 f"{labels(p.get('cn_articles'))} | {rel(p.get('relation'))} | {(main[:80] + '…') if len(main) > 80 else main} | {rs} |")
 
-    L += ["", "## 詳細", ""]
+    L += ["", T["details_heading"], ""]
     for p in comp.get("pairs") or []:
-        L += [f"### {p['pair_id']} {p.get('topic_ja') or p.get('dimension')}", "",
-              f"日本: {labels(p.get('jp_articles'))} / 中国: {labels(p.get('cn_articles'))} / "
-              f"関係: {REL_JA.get(p.get('relation'), p.get('relation'))} (対応の確信度 {p.get('alignment_confidence', '—')})", ""]
-        if p.get("summary_ja"):
-            L += [p["summary_ja"], ""]
+        L += [f"### {p['pair_id']} {field(p, 'topic') or p.get('dimension')}", "",
+              T["pair_line"].format(jp=labels(p.get("jp_articles")), cn=labels(p.get("cn_articles")),
+                                    rel=rel(p.get("relation")), conf=p.get("alignment_confidence", "—")), ""]
+        if field(p, "summary"):
+            L += [field(p, "summary"), ""]
         if p.get("equivalents_considered"):
-            L += [f"代わりの仕組みの探索: {p['equivalents_considered']}", ""]
+            L += [T["equivalents"].format(x=p["equivalents_considered"]), ""]
         for d in p.get("differences") or []:
-            head = f"**[{d.get('type')}]** {d.get('summary_ja', '')}"
+            head = f"**[{diff_type(d.get('type'))}]** {field(d, 'summary') or ''}"
             if d.get("direction"):
-                head += f"(評価: {DIR_JA.get(d['direction'], d['direction'])}。基準: {d.get('baseline')})"
+                head += T["direction_line"].format(dir=T["direction"].get(d["direction"], d["direction"]), baseline=d.get("baseline"))
             L += [head, ""]
             for ev in d.get("evidence") or []:
-                mark = "✓原文照合済" if ev.get("verified") else "✗未照合"
-                L.append(f"> {label(ev['article'])}「{ev.get('quote')}」 〔{mark}〕  ")
-                if ev.get("translation_ja"):
-                    L.append(f"> 参考訳(非公式): {ev['translation_ja']}  ")
+                mark = T["verified"] if ev.get("verified") else T["unverified"]
+                L.append("> " + T["quote"].format(label=label(ev["article"]), quote=ev.get("quote")) + T["mark"].format(m=mark) + "  ")
+                if field(ev, "translation"):
+                    L.append(f"> {T['translation']}{T['colon']}{field(ev, 'translation')}  ")
             L.append("")
 
     if comp.get("absences"):
-        L += ["## 一方にしか見当たらない規定", ""]
+        L += [T["absences_heading"], ""]
         for ab in comp["absences"]:
-            side = "中国" if ab["side"] == "CN" else "日本"
-            ok = "検索で裏付け済" if ab.get("verified") else "⚠検索語がヒットしており未確定"
-            L.append(f"- **{side}側に見当たらない:** {ab.get('claim')}(探した語: {'、'.join(ab.get('search_terms') or [])}。{ok})"
-                     + (f" 補足: {ab['note']}" if ab.get("note") else "")
-                     + (f" 代わりの仕組みの探索: {ab['equivalents_considered']}" if ab.get("equivalents_considered") else ""))
+            side = T["side"]["CN" if ab["side"] == "CN" else "JP"]
+            ok = T["absence_ok"] if ab.get("verified") else T["absence_ng"]
+            L.append(f"- **{T['absence_side'].format(side=side)}** {ab.get('claim')}"
+                     + T["absence_terms"].format(terms=sep.join(ab.get("search_terms") or []), ok=ok)
+                     + (T["absence_note"].format(x=ab["note"]) if ab.get("note") else "")
+                     + (" " + T["equivalents"].format(x=ab["equivalents_considered"]) if ab.get("equivalents_considered") else ""))
         L.append("")
 
     if comp.get("context_sources"):
-        L += ["## 背景(条文の外の情報)", ""]
+        L += [T["context_heading"], ""]
         for c in comp["context_sources"]:
-            tag = "推測(出典なし)" if c.get("basis") == "speculation" else f"出典: {c.get('source')}"
-            L.append(f"- {c.get('claim')}({tag})")
+            tag = T["speculation"] if c.get("basis") == "speculation" else T["source"].format(x=c.get("source"))
+            L.append(f"- {c.get('claim')}" + T["paren"].format(x=tag))
         L.append("")
 
-    L += ["## 検証結果", "",
-          f"- 引用の原文照合: {v['quotes_verified']} / {v['quotes_total']} 件一致",
-          f"- エラー {v['errors']} 件、警告 {v['warnings']} 件(検証日時 {v['verified_at']})"]
+    L += [T["verification_heading"], "",
+          T["quotes_line"].format(ok=v["quotes_verified"], total=v["quotes_total"]),
+          T["errors_line"].format(e=v["errors"], w=v["warnings"], at=v["verified_at"])]
     cov = comp.get("coverage") or {}
-    for side, name in (("JP", "日本"), ("CN", "中国")):
+    for side in ("JP", "CN"):
         if side in cov:
             c = cov[side]
-            L.append(f"- {name}側の対象 {c['in_scope']} 条のうち {c['referenced']} 条を検討"
-                     + (f"(未検討: {'、'.join(c['not_referenced'][:20])}{' …' if len(c['not_referenced']) > 20 else ''})" if c["not_referenced"] else ""))
+            nr = c["not_referenced"]
+            L.append(T["coverage_line"].format(side=T["side"][side], n=c["in_scope"], r=c["referenced"])
+                     + (T["coverage_missing"].format(x=sep.join(nr[:20]) + (" …" if len(nr) > 20 else "")) if nr else ""))
     probs = [r for r in v.get("results") or [] if r["level"] in ("error", "warn")]
     if probs:
-        L += ["", "<details><summary>検証の指摘一覧</summary>", ""]
+        L += ["", f"<details><summary>{T['issues_summary']}</summary>", ""]
         L += [f"- [{r['level']}] {r['where']}: {r['message']}" for r in probs]
         L += ["", "</details>"]
 
-    L += ["", "## 留意事項", ""]
+    L += ["", T["notes_heading"], ""]
     L += [f"- {x}" for x in comp.get("limitations") or []]
-    L += ["- 中国法の日本語訳はすべて参考訳(非公式)です。解釈は原文によってください。",
-          "- 日本の法令データは e-Gov法令検索による参考提供で、法的な正本は官報です。中国の法令データは国家法律法规数据库によります。",
-          "- 対応関係は条文の機能に基づく判断で、条番号や訳語の一致だけによるものではありません。下位法令・通達・判例・運用は比較範囲外です(明記した場合を除く)。",
-          "- 「片方にしかない」「規定が見当たらない」は、比較した条文の中に見当たらないという意味です。同じ働きをする仕組みが、他の法令、下位法令、判例、契約慣行や運用にある可能性があります。",
-          "- 本報告は法令の文言比較であり、法的助言ではありません。"]
+    L += ["- " + n.format(translation_note=T["translation_note"]) for n in T["notes"]]
     text = "\n".join(L) + "\n"
     if args.output == "-":
         print(text)

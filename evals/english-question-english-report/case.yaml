@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: english-question-english-report
+expected_outcome: |
+  英語で質問されたので、返答と報告を英語で書く。比較 JSON の report_language を en にし、report.py の見出し・定型文が英語で出る。
+  条文の引用(quote)は日本語・中国語の原文のまま訳さず、両側の引用に英語の参考訳(非公式と明記)を付ける。
+  日本は環境基本法第10条(環境の日)、中国は生态环境法典の全国生态日の条文を見つける。
+context:
+  scaffold_script: place-files.sh

@@ -13,6 +13,48 @@ from pathlib import Path
 LAW_SCHEMA = "jcl-law/0.1"
 COMPARISON_SCHEMA = "jcl-comparison/0.1"
 
+# ---------------------------------------------------------------- report language
+# Language of the source text on each side. A quote needs a reference
+# translation when its side's language differs from the report language.
+SOURCE_LANG = {"JP": "ja", "CN": "zh"}
+DEFAULT_REPORT_LANG = "ja"   # comparisons written before report_language existed
+
+
+def report_lang(comp: dict) -> str:
+    """BCP 47 tag from comparison.report_language, reduced to its primary subtag
+    ('zh-CN' -> 'zh', 'EN_us' -> 'en'). Missing -> 'ja' (older comparisons)."""
+    tag = comp.get("report_language")
+    if not isinstance(tag, str) or not tag.strip():
+        return DEFAULT_REPORT_LANG
+    return re.split(r"[-_]", tag.strip().lower(), maxsplit=1)[0]
+
+
+_TRADITIONAL = re.compile(r"^zh[-_](hant|tw|hk|mo)\b", re.I)
+
+
+def label_lang(comp: dict) -> str:
+    """Key for report_labels.json. Like report_lang, but Traditional Chinese
+    (zh-Hant / zh-TW / zh-HK / zh-MO) gets its own key, which has no built-in
+    labels (the zh labels are Simplified), so report.py falls back."""
+    tag = comp.get("report_language")
+    if isinstance(tag, str) and _TRADITIONAL.match(tag.strip()):
+        return "zh-hant"
+    return report_lang(comp)
+
+
+def needs_translation(side: str, lang: str) -> bool:
+    return SOURCE_LANG.get(side) != lang
+
+
+def field(d: dict, key: str, lang: str = DEFAULT_REPORT_LANG):
+    """Read a free-text field written in the report language. New name first
+    (summary / topic / translation); the older *_ja name only counts when the
+    report language is Japanese (otherwise it is Japanese text in the wrong place)."""
+    v = d.get(key)
+    if v not in (None, "") or lang != "ja":
+        return v
+    return d.get(key + "_ja")
+
 # ---------------------------------------------------------------- numerals
 _DIGITS = {"〇": 0, "零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
            "六": 6, "七": 7, "八": 8, "九": 9}

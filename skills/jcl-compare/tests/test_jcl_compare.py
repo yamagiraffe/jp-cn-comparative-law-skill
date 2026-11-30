@@ -247,6 +247,127 @@ class Approaches(unittest.TestCase):
             self.assertEqual(c["structure_outline"]["CN"][0]["first"], "第一条")
 
 
+@unittest.skipUnless(JP_KIHON.exists() and CN_CODE.exists(), "fixtures missing")
+class ReportLanguage(unittest.TestCase):
+    """報告はユーザーが質問に使った言語(report_language)で出し、引用は原文のまま。"""
+
+    def _base(self, lang=None):
+        comp = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+        for s in ("JP", "CN"):
+            comp["laws"][s]["file"] = str((EXAMPLE.parent / comp["laws"][s]["file"]).resolve())
+        if lang is None:
+            comp.pop("report_language", None)
+        else:
+            comp["report_language"] = lang
+        return comp
+
+    def _run(self, comp):
+        with tempfile.TemporaryDirectory() as t:
+            src = Path(t) / "c.json"
+            src.write_text(json.dumps(comp, ensure_ascii=False), encoding="utf-8")
+            v = run(SKILL / "scripts" / "verify.py", src)
+            r = run(SKILL / "scripts" / "report.py", Path(t) / "c.verified.json", "-o", Path(t) / "r.md")
+            md = (Path(t) / "r.md").read_text(encoding="utf-8") if r.returncode == 0 else ""
+            return v, r, md
+
+    def test_japanese_report(self):
+        v, r, md = self._run(self._base("ja"))
+        self.assertEqual(v.returncode, 0, v.stderr)
+        self.assertNotIn("V13", v.stderr)
+        self.assertNotIn("V4", v.stderr)          # CN quotes carry translations; JP quotes need none
+        for s in ("## 対応表", "## 留意事項", "参考訳(非公式)", "中国法の日本語訳はすべて参考訳(非公式)"):
+            self.assertIn(s, md)
+
+    def test_english_report(self):
+        comp = self._base("en")
+        quote = comp["pairs"][0]["differences"][0]["evidence"][0]["quote"]
+        v, r, md = self._run(comp)
+        self.assertEqual(v.returncode, 0, v.stderr)
+        self.assertRegex(v.stderr, r"V4.*JP:")    # JP quotes now need an English translation
+        self.assertRegex(v.stderr, r"V4.*CN:")    # a Japanese translation_ja does not count
+        self.assertRegex(v.stderr, r"V13.*translation_ja")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("Reference translation (unofficial)", md)   # translation_ja is not shown
+        for ev in comp["pairs"][0]["differences"][0]["evidence"]:
+            ev["translation"] = "An English reference translation"
+        v, r, md = self._run(comp)
+        for s in ("## Correspondence table", "## Notes", "Reference translation (unofficial): An English", "Functional comparison"):
+            self.assertIn(s, md)
+        for s in ("## 対応表", "## 留意事項", "原文照合済", "日本語訳"):
+            self.assertNotIn(s, md)
+        self.assertIn(quote, md)                  # quotes stay in the original
+
+    def test_chinese_report(self):
+        comp = self._base("zh-CN")
+        for p in comp["pairs"]:                   # translations are written in the report language
+            for d in p["differences"]:
+                for ev in d["evidence"]:
+                    ev.pop("translation_ja", None)
+                    if ev["article"].startswith("JP:"):
+                        ev["translation"] = "参考译文"
+        v, r, md = self._run(comp)
+        self.assertEqual(v.returncode, 0, v.stderr)
+        self.assertNotIn("V4", v.stderr)          # CN quotes need no translation in a Chinese report
+        for s in ("## 对照表", "## 注意事项", "参考译文(非官方)", "功能比较"):
+            self.assertIn(s, md)
+        self.assertNotIn("## 対応表", md)
+
+    def test_missing_language_warns_and_defaults_to_japanese(self):
+        v, r, md = self._run(self._base(None))
+        self.assertEqual(v.returncode, 0, v.stderr)
+        self.assertIn("V13", v.stderr)
+        self.assertIn("## 対応表", md)
+
+    def test_invalid_language_is_error(self):
+        v, r, md = self._run(self._base("日本語"))
+        self.assertEqual(v.returncode, 1)
+        self.assertIn("V13", v.stderr)
+
+    def test_other_language_falls_back_to_english_labels(self):
+        for lang in ("ko", "zh-TW", "zh-Hant"):
+            v, r, md = self._run(self._base(lang))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("## Correspondence table", md, lang)
+            self.assertIn("Translate the headings", r.stderr, lang)
+
+    def test_reserved_label_keys_are_not_languages(self):
+        with tempfile.TemporaryDirectory() as t:
+            comp = self._base("fallback")
+            src = Path(t) / "c.json"
+            src.write_text(json.dumps(comp, ensure_ascii=False), encoding="utf-8")
+            run(SKILL / "scripts" / "verify.py", src)
+            r = run(SKILL / "scripts" / "report.py", Path(t) / "c.verified.json", "--draft", "-o", Path(t) / "r.md")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("## Correspondence table", (Path(t) / "r.md").read_text(encoding="utf-8"))
+
+    def test_new_field_names(self):
+        comp = self._base("ja")
+        p = comp["pairs"][0]
+        p["topic"], p["summary"] = p.pop("topic_ja"), p.pop("summary_ja")
+        d = p["differences"][0]
+        d["summary"] = d.pop("summary_ja")
+        v, r, md = self._run(comp)
+        self.assertEqual(v.returncode, 0, v.stderr)
+        self.assertIn(f"### P01 {p['topic']}", md)
+        self.assertIn(d["summary"], md)
+
+    def test_labels_complete(self):
+        labels = json.loads((SKILL / "references" / "report_labels.json").read_text(encoding="utf-8"))
+        approaches = json.loads((SKILL / "references" / "approaches.json").read_text(encoding="utf-8"))
+        import verify
+        for lang in ("en", "zh"):
+            T = labels[lang]
+            self.assertEqual(set(T), set(labels["ja"]) | {"axes", "approaches"}, lang)
+            self.assertEqual(set(T["approaches"]), {a["id"] for a in approaches["approaches"]}, lang)
+            for a in T["approaches"].values():
+                self.assertEqual(set(a), {"name", "summary", "unit", "limits"}, lang)
+            self.assertEqual(set(T["diff_type"]), verify.DIFF_TYPES, lang)
+            self.assertEqual(set(T["purpose"]), set(approaches["purposes"]), lang)
+            self.assertEqual(set(T["emphasis"]), set(approaches["emphasis"]), lang)
+            axis_values = {v for ax in approaches["axes"].values() for v in ax["values"]}
+            self.assertEqual(set(T["axes"]), axis_values, lang)
+
+
 class Assemble(unittest.TestCase):
     def test_parts_roundtrip(self):
         ex = json.loads(EXAMPLE.read_text(encoding="utf-8"))

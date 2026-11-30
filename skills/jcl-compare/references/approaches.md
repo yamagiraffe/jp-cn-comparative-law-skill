@@ -1,6 +1,6 @@
 # 比較のアプローチと選び方
 
-比較法には複数のアプローチがあり、問いによって向き不向きがある。定義は `approaches.json`(verify.py / report.py が読む)、根拠は `methodology.md`(滝沢正『比較法』と『比較法ハンドブック』の方法論の章の要約)。
+比較法には複数のアプローチがあり、問いによって向き不向きがある。定義は `approaches.json`(verify.py / report.py が読む)、根拠は `methodology.md`(滝沢正『比較法』と『比較法ハンドブック』の方法論の章の要約)。アプローチを足したり説明を変えたりしたときは、報告用の英語・中国語の名前と説明(`report_labels.json` の `en` / `zh` の `approaches`)も合わせて直す。
 
 ## 決めること
 

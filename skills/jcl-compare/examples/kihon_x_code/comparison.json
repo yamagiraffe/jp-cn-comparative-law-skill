@@ -1,5 +1,6 @@
 {
   "schema": "jcl-comparison/0.1",
+  "report_language": "ja",
   "question": "日本の環境基本法の総則(第1条〜第12条)は、中国の現行の環境基本法制(生态环境法典 第一编总则 第一章基本规定)とどう対応し、どこが違うか",
   "approach": {
     "primary": "functional",

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A set of Agent Skills (not an app) for comparing Japanese and Chinese statutes article by article. Each directory under `skills/` is a self-contained skill (`SKILL.md` + `scripts/` + `references/` + `tests/`). Docs and user-facing text are in Japanese.
+A set of Agent Skills (not an app) for comparing Japanese and Chinese statutes article by article. Each directory under `skills/` is a self-contained skill (`SKILL.md` + `scripts/` + `references/` + `tests/`). Docs are in Japanese; replies and reports follow the language the user asks in (`report_language`, fixed report strings in `skills/jcl-compare/references/report_labels.json`).
 
 The same `skills/` is shipped to several agents through manifests at the repo root; keep `name`/`version`/`description` in sync (tested in `test_jcl_compare.py`, class `Packaging`):
 
@@ -79,6 +79,6 @@ Humans decide two things: what to build (an approved plan) and whether it ships 
 
 ## Conventions
 
-- Domain rules in `skills/jcl-compare/SKILL.md` ("守ること") are enforced by `verify.py`/`report.py`: never assert anything not in the source text, label CN translations 参考訳(非公式), state versions/dates/sources.
+- Domain rules in `skills/jcl-compare/SKILL.md` ("守ること") are enforced by `verify.py`/`report.py`: never assert anything not in the source text, label translations of quotes (the side whose language differs from `report_language`) as unofficial reference translations (参考訳(非公式) in Japanese reports), state versions/dates/sources.
 - Licensing: repo is GPLv3; `skills/jcl-jp/` is an MIT fork of HighBridgeDragon/jp-law-skill — keep its `LICENSE` and `NOTICE.md` intact.
 - The repo will be published as-is. Dev-only files are gitignored: caches/outputs (`out/`, `cache/`, `work/`, `*.emb.json`) and `.claude/` (its `skills/` holds symlinks to `skills/*` so the in-development skills load in this project). Fixed test data goes in `tests/fixtures/`.
