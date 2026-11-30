@@ -70,7 +70,10 @@ SEM_THRESHOLD = 0.62  # unknown models
 
 
 def sem_threshold(model) -> float:
-    return SEM_THRESHOLDS.get(str(model or "").split("/")[-1], SEM_THRESHOLD)
+    name = str(model or "").split("/")[-1]
+    if name in SEM_THRESHOLDS:
+        return SEM_THRESHOLDS[name]
+    return SEM_THRESHOLDS["multilingual-e5-large"] if "e5" in name.lower() else SEM_THRESHOLD
 
 
 def bigrams(text: str) -> Counter:
@@ -172,7 +175,8 @@ def load_embeddings_many(paths, laws, ids):
         merged["model"] = e.get("model")
         cs = (e.get("law") or {}).get("content_sha256")
         if cs and by_sha and cs not in by_sha:
-            print(f"[warn] {p}: 法令データが埋め込み作成後に変わっています。embed.py を再実行してください", file=sys.stderr)
+            print(f"[warn] {p}: 今の法令データより古い埋め込みなので使いません。embed.py を再実行してください", file=sys.stderr)
+            continue
         merged["vec"].update(vec)
         merged["desc"].update({i: x["v"] for i, x in (e.get("desc_vectors") or {}).items()})
     missing = [i for i in ids if i not in merged["vec"]]
@@ -339,6 +343,8 @@ def main():
                                        "cn_label": next(c["label"] for c in C if c["id"] == b),
                                        "semantic": round(sem[(x["id"], b)], 3)})
     for x, bs, cands in cn_top:
+        if not cands and groups:
+            continue  # outside every group of the map: not compared at all
         out["cn_to_jp"].append({"id": x["id"], "label": x["label"], "chapter": x["chapter"],
                                 "excerpt": x["excerpt"], "no_clear_counterpart": no_cp(bs),
                                 "candidates": [cand(o, s, r, m) for o, s, r, m in cands]})

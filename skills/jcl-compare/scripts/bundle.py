@@ -38,7 +38,8 @@ map.json (coarse narrowing, written by the agent from the outline):
               {"jp": ["10-14", "14-2"], "cn": ["第二章"]},
               {"jp": ["343AC0000000097"], "cn": ["生态环境法典:大气污染防治", "生态环境法典:法律责任"]}]}
   Each entry is a part / chapter / section name or number as the outline shows
-  it ("第二章", "总则", "第一编 总则"; whitespace ignored), a range of top-level
+  it ("第二章", "总则", "第一编 总则"; whitespace ignored; "第二编/第一章" when a code repeats
+  chapter numbers in every part; "第二章" does not take in 第二章の二), a range of top-level
   article numbers ("10-14", the numbers in the outline's 番号 column), or one
   article number ("14-2" = 第十四条の二, "10-1" = 第十条之一). In a law set, put the
   law in front: its law id or title alone (the whole law), or "LAW:entry"
@@ -249,7 +250,11 @@ def cmd_make(args):
         units = [("all", " + ".join(law_title(lw) for lw in jlaws), J)]
     out = Path(args.out_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    for old in list(out.glob("bundle_*.md")) + list(out.glob("bundle_*.answer.json")):
+    olds = list(out.glob("bundle_*.answer.json"))
+    if olds:
+        print(f"[warn] {out} にある以前の答え {len(olds)} 件を消します(束を作り直すため)。判定済みの単位を残すなら別の --out-dir に make する",
+              file=sys.stderr)
+    for old in list(out.glob("bundle_*.md")) + olds:
         old.unlink()  # answers to earlier bundles must not pass as answers to these
     bundles, k, unit_rows = [], 0, []
     for uid, utitle, UJ in units:
@@ -276,10 +281,10 @@ def cmd_make(args):
     unnarrowed = est_tokens("\n\n".join(render(a, law=titles if multi else None) for a in C)) * math.ceil(len(J) / args.size)
     warnings = []
     for u in unit_rows:
-        t3 = u["estimate"]["tier3_self"]["main_context_tokens"]
+        t3 = u["estimate"]["tier3_self"]["input_tokens"]
         if t3 > args.warn_tokens:
             warnings.append(f"「{u['title']}」の束だけで約{t3:,} トークン(段階3で1回の実行に読む量の下限)。"
-                            f"目安 {args.warn_tokens:,} を超えています。この単位をさらに章で分ける(--chapter-jp)、"
+                            f"目安 {args.warn_tokens:,} を超えています。この単位をさらに章で分ける(--chapter-jp を付け、別の --out-dir に make する)、"
                             "map を狭める、段階2か埋め込みを使う、のどれかをユーザーに提案すること")
     if est["tier2_subagents"]["input_tokens"] > args.warn_total:
         warnings.append(f"全体で段階2 約{est['tier2_subagents']['input_tokens']:,} / 段階3 約{est['tier3_self']['input_tokens']:,} "
@@ -326,12 +331,15 @@ def cmd_merge(args):
     jidx = {a["id"]: a for lw in jlaws for a in lw.get("articles") or []}
     cidx = {a["id"]: a for lw in claws for a in lw.get("articles") or []}
     bundles = man["bundles"]
+    uid = None
     if args.unit:
         law, rest = law_of_key(args.unit, jlaws)
         uid = law_id(law) if law and not rest else args.unit
         bundles = [b for b in bundles if b.get("unit") == uid]
         if not bundles:
             sys.exit(f"単位 {args.unit} の束がありません(manifest.json の units を見る)")
+        if law and not rest:
+            ents["jp"] = [e for e in ents["jp"] if e.get("law_id") == uid] or ents["jp"]
     problems, rows = [], {}
     for b in bundles:
         p = d / b["answer"]
@@ -419,7 +427,8 @@ def cmd_merge(args):
     for cid in pooled:
         hits = sorted(inverse.get(cid, []), key=lambda t: (-t[1], t[2]))
         cn_to_jp.append({"id": cid, "label": lab(cidx[cid]), "chapter": chapter_of(cidx[cid]), "excerpt": excerpt(cidx[cid]),
-                         "no_clear_counterpart": not hits,
+                         # with --unit, other JP laws may still pick this CN article: no verdict
+                         "no_clear_counterpart": None if uid else not hits,
                          "candidates": [{"id": j, "label": lab(jidx[j]), "score": conf, "detail": {"confidence": conf},
                                          "why": why, "excerpt": excerpt(jidx[j])} for j, conf, _, why in hits]})
     def side(es, n):
@@ -427,9 +436,10 @@ def cmd_merge(args):
         return {"file": files[0], "files": files, "title": " + ".join(e["title"] for e in es), "articles": n}
 
     out = {"schema": SCHEMA, "jp": side(ents["jp"], len(jp_to_cn)), "cn": side(ents["cn"], len(pooled)),
-           "unit": args.unit,
+           "unit": uid,
            "mode": "llm", "approach": None,
-           "method": "モデルが条文を読んで選んだ候補(bundle.py、章で絞った束ごと)。score はモデルの確信度。候補であり確定ではない",
+           "method": "モデルが条文を読んで選んだ候補(bundle.py、章で絞った束ごと)。score はモデルの確信度。候補であり確定ではない"
+                     + (f"。単位 {uid} だけの結果: cn_to_jp と mutual_best はほかの単位の答えを含まない" if uid else ""),
            "embedding_model": None, "map": man.get("map"), "mutual_best": mutual,
            "jp_to_cn": jp_to_cn, "cn_to_jp": cn_to_jp}
     dump_json(out, args.output)
@@ -443,7 +453,8 @@ def cmd_merge(args):
             L.append(f"- **{r['label']}** {r['caption'] or ''}{mark}: " +
                      "; ".join(f"{c['label']}({c['score']:.1f}: {c['why'] or ''})" for c in r["candidates"]))
         L += ["", "## 中国側でどの日本の条にも選ばれなかった条", ""]
-        L.append("、".join(r["label"] for r in cn_to_jp if r["no_clear_counterpart"]) or "なし")
+        L.append("(単位ごとの結果なので判定しない。ほかの単位の日本の法令が選ぶかもしれない)" if uid else
+                 "、".join(r["label"] for r in cn_to_jp if r["no_clear_counterpart"]) or "なし")
         Path(args.md).write_text("\n".join(L) + "\n", encoding="utf-8")
     print(f"[info] 日本 {len(jp_to_cn)} 条の候補を統合(対応なし {sum(r['no_clear_counterpart'] for r in jp_to_cn)} 条、"
           f"相互に最上位 {len(mutual)} 組)", file=sys.stderr)

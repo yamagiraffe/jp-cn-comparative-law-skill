@@ -16,7 +16,7 @@ COMPARISON_SCHEMAS = ("jcl-comparison/0.1", COMPARISON_SCHEMA)   # 0.1 = one law
 SIDES = ("JP", "CN")
 # law_type values of statutes (法律レベル). Other types (政令・省令・行政法规・部门规章 …) are
 # subordinate legislation, which law sets do not include for now.
-STATUTE_TYPES = {"JP": {"Act", "Constitution", "法律", "憲法"}, "CN": {"法律", "宪法", "有关法律问题和重大问题的决定"}}
+STATUTE_TYPES = {"JP": {"Act", "Constitution", "法律", "憲法"}, "CN": {"法律", "宪法", "法律解释", "有关法律问题和重大问题的决定"}}
 
 # ---------------------------------------------------------------- report language
 # Language of the source text on each side. A quote needs a reference
@@ -169,8 +169,14 @@ def path_matches(article: dict, needle: str | None) -> bool:
     if not needle:
         return True
     key = re.sub(r"\s+", "", needle)
+    # A bare number label ("第二章") names that chapter only: not 第二章の二 (JP) and not "第十二章".
+    numkey = re.fullmatch(r"第[0-9０-９一二三四五六七八九十百千〇零两]+[編编章節节款目]", key)
     for p in article.get("path") or []:
         label, title, plain = (re.sub(r"\s+", "", p.get(k) or "") for k in ("label", "title", "title_plain"))
+        if numkey:
+            if label == key or re.match(re.escape(key) + r"(?![の之0-9０-９一二三四五六七八九十百千〇零两])", title):
+                return True
+            continue
         if any(key in x for x in (label, title, plain, label + title, label + plain) if x):
             return True
     return False
@@ -270,7 +276,8 @@ def law_of_key(key: str, laws: list[dict]):
 
 def selects(a: dict, key: str) -> bool:
     """Does one selector (no law part) pick article `a`?  '16' / '14-2' (one article), '10-14' (range of
-    top-level numbers), or a part / chapter / section name or number ('第二章', '总则')."""
+    top-level numbers), or a part / chapter / section name or number ('第二章', '总则'; '第二编/第一章'
+    when a chapter number repeats in every part of a code)."""
     key = str(key).strip()
     if not key:
         return True
@@ -282,6 +289,8 @@ def selects(a: dict, key: str) -> bool:
         return bool(t) and int(m.group(1)) <= int(t.group()) <= int(m.group(2))
     if re.fullmatch(r"[\d\s:-]+", key):
         return False
+    if "/" in key:  # "第二编/第一章": every level must match (a chapter number alone matches it in every part)
+        return all(path_matches(a, part) for part in key.split("/") if part.strip())
     return path_matches(a, key)
 
 

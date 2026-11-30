@@ -46,7 +46,7 @@ def jp_title(raw: str) -> str:
     """Trim words before the title: 'によつては環境基本法' -> '環境基本法', '又は鉱山保安法' -> '鉱山保安法'.
     Only markers that do not occur inside law titles are cut at (not の・及び・並びに, which titles use)."""
     m = None
-    for m in re.finditer(r"(?:について|に関して|において|によつて|に規定する|に係る|には|では|とは|又は|若しくは|は)"
+    for m in re.finditer(r"(?:について|に関して|において|によつて|に規定する|には|では|とは|又は|若しくは|は)"
                          r"(?=[一-鿿゠-ヿ])", raw):
         pass
     t = raw[m.end():] if m else raw
@@ -67,13 +67,14 @@ def cited(sides: dict, min_count: int) -> dict:
     for side in ("JP", "CN"):
         in_set = {law_title(x) for _, x in sides[side]}
         in_set |= {re.sub(r"^中华人民共和国", "", t) for t in in_set}
+        in_set_numbers = {(x.get("law") or {}).get("law_number") for _, x in sides[side]} - {None, ""}
         for _, law in sides[side]:
             for a in iter_articles(law, include_suppl=False):
                 text = a.get("text") or ""
                 pairs = ([(jp_title(m.group(1)), m.group(2)) for m in JP_CITE.finditer(text)] if side == "JP"
                          else [(m.group(1), None) for m in CN_CITE.finditer(text)])
                 for title, number in pairs:
-                    if title in in_set or re.sub(r"^中华人民共和国", "", title) in in_set:
+                    if title in in_set or re.sub(r"^中华人民共和国", "", title) in in_set or number in in_set_numbers:
                         continue
                     key = (side, number or re.sub(r"^中华人民共和国", "", title))
                     r = found.setdefault(key, {"side": side, "titles": {}, "law_number": number,

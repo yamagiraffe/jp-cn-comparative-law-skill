@@ -686,6 +686,9 @@ class LawSets(unittest.TestCase):
         self.assertEqual(nums(["3"]), {"JP:405AC0000000091:art3", self.TAIKI3})  # no law: every law of the side
         self.assertEqual(len(nums(["環境基本法"])), sum(1 for a in laws[0]["articles"] if not a.get("deleted")))
         self.assertEqual(unknown_law_keys(["水質汚濁防止法:第二章", "第二章", "30:31"], laws), ["水質汚濁防止法:第二章"])
+        # a chapter number names that chapter only (not 第二章の二 … of 大気汚染防止法)
+        ch2 = [a for a in select_articles(laws, ["大気汚染防止法:第二章"])]
+        self.assertTrue(ch2 and all(a["path"][0]["title"].replace("　", " ").startswith("第二章 ") for a in ch2), ch2[:1])
 
     MAP = {"groups": [{"jp": ["環境基本法"], "cn": ["生态环境法典:基本规定"]},
                       {"jp": ["大気汚染防止法:1-5"], "cn": ["大气污染防治"]}]}
@@ -732,7 +735,9 @@ class LawSets(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             c = json.loads((Path(t) / "c.json").read_text(encoding="utf-8"))
             self.assertEqual(len(c["jp_to_cn"]), sum(len(b["jp"]) for b in unit))
-            self.assertEqual(len(c["jp"]["files"]), 2)
+            self.assertEqual(len(c["jp"]["files"]), 1)  # only the unit's law
+            self.assertEqual(c["unit"], "343AC0000000097")
+            self.assertTrue(all(r["no_clear_counterpart"] is None for r in c["cn_to_jp"]))  # other units not seen
             self.assertTrue(c["jp_to_cn"][0]["label"].startswith("大気汚染防止法 "))
             bad = {"groups": [{"jp": ["水質汚濁防止法"], "cn": ["总则"]}]}
             r = self._make(t, mp=bad)
