@@ -86,6 +86,14 @@
       "related_articles": ["JP:...:art2"],
       "reviewed_hits": [],                           // ヒットを読んで無関係と判断した条の id
       "note": "reviewed_hits の理由",
+      "db_search": [                                 // 任意。lawset.py hits が書く(公式DBの全文検索で、法令群の外を確かめた結果)
+        {"side": "CN", "query": "所称公害", "source": "国家法律法规数据库 全文検索(searchRange=2)", "retrieved_at": "...",
+         "file_mtime": null,                         // e-Gov の応答には日付がないので、日本側は retrieved_at が null で保存ファイルの更新時刻をここに
+         "total": 3, "total_unit": "law versions",   // 日本側は "sentences"(ヒットした文の数)
+         "truncated": false, "exact": false, "in_set": ["中华人民共和国生态环境法典"],
+         "outside_set": [{"title": "...", "law_id": "...", "law_type": "法律", "kind": "statute", "status": "in_force",
+                          "matches": null, "snippet": null}], "not_current_skipped": 0}  // 古い版(已修改・已废止)にだけある法令の数
+      ],
       "equivalents_considered": "代わりの仕組み(別の条・別の法律・下位法令・判例・慣行)を探した範囲。範囲外は「範囲外のため未確認」"  // 必須(V11)
     }
   ],
@@ -110,6 +118,7 @@
 - 1つの法令は1回だけ入れる(版違いも不可。V1)。下位法令(政令・省令・行政法规など)は現時点では入れない(V14 の警告)。
 - `law_map` の項目、`map.json` の項目、`scope` の `law` は、法令ID か題名(「中华人民共和国」は省略可)で法令を指す。「題名:章など」と書くとその法令の中だけ(「大気汚染防止法:第二章」「生态环境法典:10-20」)。法令を付けない項目は、その国のすべての法令に当たる。
 - `absences` の `search_terms` は、その国の法令群のすべての法令で検索する。主張は「比較対象の法令群に見当たらない」の意味で書く(`claim`)。`verify.py` が検索した法令を `searched_laws` に書き、報告にも出る。
+- 法令群の外は `absences[].db_search`(`lawset.py hits` の出力)で示す。外の現行の法律に語があると V7 の警告(`omission_check` に決定があれば出ない)。`db_search` がないと情報だけ。`exact: false`(flk)は語の一部でも当たる検索なので、ヒットは読んで確かめる手がかり。
 - 法令群の報告では、条名の前に法令名が付く(「大気汚染防止法 第三条」)。
 
 `verify.py` が追加するフィールド: `laws.*` のメタデータ、`evidence[].verified`、`absences[].search_hits` / `searched_laws` / `verified`、`coverage`(法令群なら法令ごとの `by_law` も)、`verification`(検査結果の一覧)。

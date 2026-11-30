@@ -116,7 +116,7 @@ law_id を選んで再実行する）/ `3` 一部の条が見つからない（�
 | やりたいこと | コマンド |
 |---|---|
 | 法令名で探す | `bash scripts/search-laws.sh 大気汚染 10` |
-| 本文のキーワード検索 | `bash scripts/search-keyword.sh 環境基準 10`（AND/OR/NOT、ワイルドカード可） |
+| 本文のキーワード検索 | `bash scripts/search-keyword.sh 環境基準 10`（AND/OR/NOT、ワイルドカード可。`--law-type Act` で法律だけ。件数はヒットした文の数） |
 | 改正履歴 | `bash scripts/fetch-revisions.sh 405AC0000000091` |
 | 生 JSON がほしい | `bash scripts/fetch-law.sh 405AC0000000091 MainProvision-Article_16` |
 

@@ -8,7 +8,7 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#环境要求)
-[![Version](https://img.shields.io/badge/version-0.8.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.9.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#快速开始)
 
 [特点](#特点) · [快速开始](#快速开始) · [新手入门](#新手入门) · [输出示例](#输出示例) · [技能一览](#技能一览) · [进阶用法](#进阶用法) · [开发者指南](#开发者指南) · [许可证](#许可证)
@@ -395,7 +395,7 @@ Claude Code 和 Codex 任选其一。拿不准时,选与你已付费的 AI 服�
 - 国家法律法规数据库(flk.npc.gov.cn)的 API 没有公开文档,可能随时变更。如果获取中国法律失败,请先检查 jcl-cn。
 - 已在 Claude Code、Codex、Gemini CLI 上确认安装(插件可加载,三个技能均可识别)。Cursor 和 GitHub Copilot 尚未确认,完整的比较流程目前只在 Claude 上跑通过。
 - 主要在环境法(环境基本法 × 生态环境法典)上测试过。劳动法(劳动契约法 × 劳动合同法)只测量了对应候选的精度。所有标准答案集都是智能体编写的暂定版本,尚未经过法律专家审阅。
-- 每个国家可以同时比较多部法律(法律群,`jcl-comparison/0.2`)。比较哪些法律由你指定;智能体只根据被引用的法律和法律目录检查遗漏并告知你,不会自行加入。「没有规定」的佐证检索在该国法律群的所有法律中进行(不检索法律群以外的法律)。施行令等下位法规目前不纳入法律群。
+- 每个国家可以同时比较多部法律(法律群,`jcl-comparison/0.2`)。比较哪些法律由你指定;智能体只根据被引用的法律和法律目录检查遗漏并告知你,不会自行加入。「没有规定」的佐证检索在该国法律群的所有法律中进行;法律群以外的法律通过官方数据库的全文检索确认,如检索到该用语,报告会注明结论仅限于法律群范围(中国的全文检索也会匹配用语的一部分,因此只作为线索)。施行令等下位法规目前不纳入法律群。
 - 让模型阅读条文的方式(2、3)几乎不会回答「没有对应条文」。是否没有对应,由智能体阅读条文后确认。
 
 ## 开发者指南
