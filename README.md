@@ -102,7 +102,7 @@ This section is for readers who normally chat with Claude or ChatGPT in a web br
 
 ### Why your own computer?
 
-To find corresponding articles, the cheapest and fastest method is to run an **embedding model** (a small pretrained AI model that measures how close two articles are in meaning) on your machine. The skills also work in claude.ai on the web ([Quick start](#claudeai-web--desktop)), but its code execution environment is set up afresh for each conversation, so the embedding model would have to be installed and downloaded every time. In practice the agent usually falls back to having a model read the articles (described below), which uses many more tokens.
+To find corresponding articles, the cheapest and fastest method is to run an **embedding model** (a pretrained AI model that measures how close two articles are in meaning) on your machine. The skills also work in claude.ai on the web ([Quick start](#claudeai-web--desktop)), but its code execution environment is set up afresh for each conversation, so the embedding model would have to be installed and downloaded every time. In practice the agent usually falls back to having a model read the articles (described below), which uses many more tokens.
 
 We therefore recommend installing a **coding agent** (an AI such as Claude Code or Codex that works on your computer by running commands) and adding these skills and the embedding model to it. Once set up, you just ask in plain language, as in a chat.
 
@@ -126,8 +126,8 @@ The steps are:
 
 ### 1. What you need
 
-- **A computer**: macOS 13 or later, Windows 10 (1809 or later) or 11, or Linux (Ubuntu 20.04 or later, etc.), with at least 4 GB of RAM. About 1 GB of extra disk space if you use embeddings.
-- **An internet connection**: laws are fetched from the e-Gov Law API (`laws.e-gov.go.jp`) and the National Database of Laws and Regulations (`flk.npc.gov.cn`, `flkoss.obs-bj2.cucloud.cn`). The embedding model is downloaded once from Hugging Face (`huggingface.co` and related hosts). If your university or company network restricts these sites, ask your administrator.
+- **A computer**: macOS 13 or later, Windows 10 (1809 or later) or 11, or Linux (Ubuntu 20.04 or later, etc.), with at least 4 GB of RAM. Embeddings need disk space for the library and the model. Models range from about 0.2 to 2.2 GB, and the default model may change, so leaving about 3 GB free is a safe margin.
+- **An internet connection**: laws are fetched from the e-Gov Law API (`laws.e-gov.go.jp`) and the National Database of Laws and Regulations (`flk.npc.gov.cn`, `flkoss.obs-bj2.cucloud.cn`). The embedding model is downloaded once from Hugging Face (`huggingface.co` and related hosts); this can be a download of up to about 2 GB. If your university or company network restricts these sites, ask your administrator.
 - **A paid AI account** (one of):
   - Claude Code: a Claude Pro, Max, Team or Enterprise plan, or an Anthropic Console account. The free plan does not include Claude Code.
   - Codex: a ChatGPT Plus, Pro, Business, Edu or Enterprise plan.
@@ -288,7 +288,7 @@ To do it yourself, run these in a terminal (outside the agent):
    setx FASTEMBED_CACHE_PATH "$env:USERPROFILE\.cache\fastembed"
    ```
 
-3. Download the model (about 0.22 GB for the default model; a few minutes):
+3. Download the model. Depending on the model it is about 0.2 to 2.2 GB, which can take tens of minutes on a slow connection, so do this when you have time and a fast connection:
 
    ```sh
    python3 -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"

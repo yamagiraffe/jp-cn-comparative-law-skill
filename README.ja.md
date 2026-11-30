@@ -102,7 +102,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 ### なぜ手元のパソコンなのか
 
-このスキルは、対応する条文を探すときに、条文の意味の近さを測る**埋め込みモデル**(学習済みの小さなAIモデル)を手元で動かすのが最も安く速い方法です。Web版の Claude でもスキル自体は使えますが([クイックスタート](#claude-web版デスクトップ版))、コード実行の環境が会話ごとに用意し直されるため、埋め込みモデルを使うには毎回インストールとダウンロードが必要になり、たいていは次に説明する「モデルが条文を読む方式」になってトークンを多く使います。
+このスキルは、対応する条文を探すときに、条文の意味の近さを測る**埋め込みモデル**(学習済みのAIモデル)を手元で動かすのが最も安く速い方法です。Web版の Claude でもスキル自体は使えますが([クイックスタート](#claude-web版デスクトップ版))、コード実行の環境が会話ごとに用意し直されるため、埋め込みモデルを使うには毎回インストールとダウンロードが必要になり、たいていは次に説明する「モデルが条文を読む方式」になってトークンを多く使います。
 
 そこで、手元のパソコンに**コーディングエージェント**(Claude Code や Codex など、パソコン上でコマンドを実行しながら作業してくれるAI)を入れ、そこにこのスキルと埋め込みモデルを入れて使うことを勧めます。一度準備すれば、あとはチャットと同じように日本語で頼むだけです。
 
@@ -126,8 +126,8 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 ### 1. 必要なもの
 
-- **パソコン**: macOS 13 以降、Windows 10(1809 以降)または 11、Linux(Ubuntu 20.04 以降など)。メモリ 4GB 以上。空き容量は、埋め込みを使うならあと 1GB ほど。
-- **インターネット接続**: 法令は e-Gov法令API(`laws.e-gov.go.jp`)と国家法律法规数据库(`flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn`)から取得します。埋め込みモデルは初回だけ Hugging Face(`huggingface.co` など)から取得します。大学や会社のネットワークでこれらへの接続が制限されている場合は、管理者に確認してください。
+- **パソコン**: macOS 13 以降、Windows 10(1809 以降)または 11、Linux(Ubuntu 20.04 以降など)。メモリ 4GB 以上。埋め込みを使うなら、ライブラリとモデルのための空き容量が要ります。モデルの大きさは選ぶモデルによって約 0.2〜2.2GB で、既定のモデルは今後変わることがあるので、余裕をみて 3GB ほど空けておくと安心です。
+- **インターネット接続**: 法令は e-Gov法令API(`laws.e-gov.go.jp`)と国家法律法规数据库(`flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn`)から取得します。埋め込みモデルは初回だけ Hugging Face(`huggingface.co` など)から取得します(最大 2GB 程度のダウンロードになります)。大学や会社のネットワークでこれらへの接続が制限されている場合は、管理者に確認してください。
 - **有料のAIサービスのアカウント**(どちらか一つ):
   - Claude Code: Claude の Pro・Max・Team・Enterprise プラン、または Anthropic Console のアカウント。無料プランでは使えません。
   - Codex: ChatGPT の Plus・Pro・Business・Edu・Enterprise プラン。
@@ -288,7 +288,7 @@ Claude Code か Codex のどちらかを入れます。迷ったら、普段使�
    setx FASTEMBED_CACHE_PATH "$env:USERPROFILE\.cache\fastembed"
    ```
 
-3. モデルをダウンロードします(既定のモデルで約 0.22GB、数分)。
+3. モデルをダウンロードします。大きさはモデルによって約 0.2〜2.2GB で、回線によっては数十分かかります。時間のとれるときに、速い回線で行ってください。
 
    ```sh
    python3 -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"

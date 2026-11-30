@@ -102,7 +102,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 ### 为什么要在自己的电脑上使用
 
-查找相互对应的条文时,最便宜、最快的方法是在本机运行 **embedding 模型**(一种测量两条条文语义相近程度的预训练小型 AI 模型)。网页版 claude.ai 也能使用这些技能([快速开始](#claudeai网页版--桌面版)),但它的代码执行环境每次对话都会重新准备,每次都要重新安装和下载 embedding 模型,实际上大多会改用下文所述"由模型阅读条文"的方式,消耗的 token 更多。
+查找相互对应的条文时,最便宜、最快的方法是在本机运行 **embedding 模型**(一种测量两条条文语义相近程度的预训练 AI 模型)。网页版 claude.ai 也能使用这些技能([快速开始](#claudeai网页版--桌面版)),但它的代码执行环境每次对话都会重新准备,每次都要重新安装和下载 embedding 模型,实际上大多会改用下文所述"由模型阅读条文"的方式,消耗的 token 更多。
 
 因此,我们建议在自己的电脑上安装**编程智能体**(Claude Code、Codex 等通过执行命令在电脑上完成工作的 AI),再装上这套技能和 embedding 模型。准备好之后,像聊天一样用自然语言提问即可。
 
@@ -126,8 +126,8 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 ### 1. 所需条件
 
-- **电脑**:macOS 13 及以上,Windows 10(1809 及以上)或 11,Linux(Ubuntu 20.04 及以上等)。内存 4GB 以上。使用 embedding 时另需约 1GB 磁盘空间。
-- **网络连接**:法律从 e-Gov 法令 API(`laws.e-gov.go.jp`)和国家法律法规数据库(`flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn`)获取。embedding 模型仅首次从 Hugging Face(`huggingface.co` 等)下载。如果所在大学或单位的网络限制访问这些网站,请咨询管理员。
+- **电脑**:macOS 13 及以上,Windows 10(1809 及以上)或 11,Linux(Ubuntu 20.04 及以上等)。内存 4GB 以上。使用 embedding 时需要为库和模型留出磁盘空间。模型大小视所选模型约为 0.2~2.2GB,默认模型今后可能更换,建议预留约 3GB。
+- **网络连接**:法律从 e-Gov 法令 API(`laws.e-gov.go.jp`)和国家法律法规数据库(`flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn`)获取。embedding 模型仅首次从 Hugging Face(`huggingface.co` 等)下载(最多约 2GB)。如果所在大学或单位的网络限制访问这些网站,请咨询管理员。
 - **付费 AI 服务账号**(任选其一):
   - Claude Code:Claude 的 Pro、Max、Team、Enterprise 套餐,或 Anthropic Console 账号。免费套餐不能使用 Claude Code。
   - Codex:ChatGPT 的 Plus、Pro、Business、Edu、Enterprise 套餐。
@@ -288,7 +288,7 @@ Claude Code 和 Codex 任选其一。拿不准时,选与你已付费的 AI 服�
    setx FASTEMBED_CACHE_PATH "$env:USERPROFILE\.cache\fastembed"
    ```
 
-3. 下载模型(默认模型约 0.22GB,需要几分钟):
+3. 下载模型。大小视模型约为 0.2~2.2GB,网速慢时可能需要几十分钟,请在时间充裕、网速较快时进行:
 
    ```sh
    python3 -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
