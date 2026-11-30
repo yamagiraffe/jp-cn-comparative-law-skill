@@ -29,12 +29,12 @@ Works with Claude (web, desktop and Claude Code), Codex, Gemini CLI, Cursor, Git
 
 ## Features
 
-- **No uploading, no prompt writing**: comparing statutes in an AI chat usually means finding the texts, uploading them and writing detailed instructions. With this skill you just ask, for example, "Compare Japan's X Act with China's Y Law", and it takes care of fetching the articles and running the comparison.
-- **Official, current text**: a plain AI agent relies on memory or web search, so it may quote superseded wording or a repealed law. This skill fetches the text at the time you ask, from the [e-Gov Law API v2](https://laws.e-gov.go.jp/apitop/) for Japan and the [National Database of Laws and Regulations](https://flk.npc.gov.cn/) for China.
-- **Catches the usual AI mistakes**: when AI compares statutes, it tends to paraphrase quotes or declare that a provision is missing without checking. This skill checks every quote against the source and requires evidence for "no provision" and "stricter/looser" claims. Uncertain matches are marked 要確認 (needs review).
-- **An approach that fits the question**: functional, textual, structural, regulatory intensity and more. A functional comparison matches articles by what they do, so a standalone act can be compared with a differently organized code.
-- **Simplified and Japanese kanji unified**: 环境 and 環境 are matched as the same term. Translations of Chinese text are labelled 参考訳(非公式) (unofficial).
-- **Nothing extra to install**: Python 3.10+ is all you need. Optional sentence embeddings improve the alignment candidates.
+- **No statutes or prompts to prepare**: Legal scholars using AI, are you tired of hunting down statutes, uploading them to a chat and spelling out exactly how to compare them? With this skill you just ask, for example, "Compare Japan's X Act with China's Y Law", and it fetches the statutes, instructs itself how to compare them, and even organizes the correspondences and writes the report, all in one go.
+- **Official, current text**: A plain AI agent relies on memory or web search, so it answers without looking at the original text. At worst, it makes up articles that do not exist, or cites news stories or someone's blog post. This skill fetches the current text from the official legal databases: Japanese law from the [e-Gov Law API v2](https://laws.e-gov.go.jp/apitop/) and Chinese law from the [National Database of Laws and Regulations](https://flk.npc.gov.cn/).
+- **Catches the usual AI mistakes**: When AI compares statutes, it tends to paraphrase quotes or declare that a provision is missing without checking properly. And when you ask "Did you really use the original text?", it confidently answers "Yes!", yet somehow you can't quite believe it, right? This skill makes the AI agent verify the articles it handles against the original text fetched from the official databases. Anything the agent is unsure about is marked 要確認 (needs review).
+- **An approach that fits the question**: Choose from functional, textual, structural, regulatory intensity comparison and more. A functional comparison matches articles by what they do, so jurisdictions can be compared even when their laws are organized differently.
+- **Handles differences in kanji forms**: The world is full of AIs that can't tell kanji forms apart, and it gets really frustrating. This skill handles differences in character forms (for now, between the kanji used in Japan and simplified Chinese characters). For example, 环境 and 環境 are matched as the same term. Translations of Chinese text are labelled 参考訳(非公式) (unofficial).
+- **Nothing extra to install**: Python 3.10+ is all you need. Embedding-based search for corresponding articles is also included, but it is heavy, so it is optional.
 
 ## Quick start
 
@@ -230,9 +230,9 @@ claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit
 
 ## License
 
-Copyright (C) 2026 Kosei Yamada ([@yamagiraffe](https://github.com/yamagiraffe)). This repository is licensed under the [GNU General Public License v3.0](LICENSE).
+Author: Kosei Yamada (山田浩成, [@yamagiraffe](https://github.com/yamagiraffe)). This repository is licensed under the [GNU General Public License v3.0](LICENSE).
 
 `skills/jcl-jp/` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License); the original copyright notice and MIT license text are kept in that directory's `LICENSE` (MIT code may be included in a GPLv3 project). See [`NOTICE.md`](NOTICE.md) for details.
 
-> [!IMPORTANT]
+> [!NOTE]
 > The output of these tools is not legal advice. Translations of Chinese text are unofficial. Always confirm important conclusions against the original text and with a qualified professional.
