@@ -291,7 +291,7 @@ Claude Code か Codex のどちらかを入れます。迷ったら、普段使�
 3. モデルをダウンロードします。大きさはモデルによって約 0.2〜2.2GB で、回線によっては数十分かかります。時間のとれるときに、速い回線で行ってください。
 
    ```sh
-   python3 -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
+   python3 -c "from fastembed import TextEmbedding; TextEmbedding('intfloat/multilingual-e5-large')"
    # Windows は先頭の python3 を py に変える
    ```
 
@@ -415,6 +415,8 @@ tests/
 plugin.json                     Agent Plugins のマニフェスト(Codex・Cursor)
 gemini-extension.json           Gemini CLI 拡張機能のマニフェスト
 .claude-plugin/                 plugin.json(Claude)、marketplace.json(Claude Code・Codex)
+tools/build_trial_zip.py        GitHub を使わない人に配る試用zipの作成
+trial/                          試用zipに入れるエージェント向けの導入手順(INSTALL.md)、配布用の手順書
 ```
 
 ### テストデータについて
@@ -444,6 +446,19 @@ with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) 
                 z.write(p)
 EOF
 ```
+
+</details>
+
+<details>
+<summary><b>試用zipの作成(GitHub を使わない人への配布)</b></summary>
+
+<br>
+
+```sh
+python3 tools/build_trial_zip.py      # -> out/jcl-trial-<version>.zip
+```
+
+zip の中は `jcl-plugin/` フォルダ1つで、エージェント向けの導入手順 `INSTALL.md`([`trial/INSTALL.md`](trial/INSTALL.md))と、このフォルダ自身を指すローカルの marketplace が入ります。受け取った人が Claude Code などに「このzipを入れて」と頼むと、エージェントが `~/jcl-plugin` に展開してプラグインとして登録し、埋め込みモデルを準備するか尋ねます。配る手順書(A4 1枚、日英中)の原稿は [`trial/`](trial/) の `handout.*.html` で、ブラウザで開いてPDFに印刷できます。Claude Code での導入は確かめました。Codex はまだ確かめていません。
 
 </details>
 
