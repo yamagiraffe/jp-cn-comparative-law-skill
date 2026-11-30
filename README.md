@@ -8,7 +8,7 @@ AI agent skills that fetch current Japanese and Chinese statutes from the offici
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#requirements)
-[![Version](https://img.shields.io/badge/version-0.8.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.9.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#quick-start)
 
 [Features](#features) · [Quick start](#quick-start) · [Getting started from scratch](#getting-started-from-scratch) · [Sample output](#sample-output) · [Skills](#skills) · [Advanced usage](#advanced-usage) · [For developers](#for-developers) · [License](#license)
@@ -395,7 +395,7 @@ Figures are from the provisional Labour Contract Act × Labour Contract Law gold
 - The flk.npc.gov.cn API is undocumented and may change without notice. If fetching Chinese law fails, check the jcl-cn skill first.
 - Installation has been checked on Claude Code, Codex and Gemini CLI (the plugin loads and all three skills are found). Cursor and GitHub Copilot have not been checked yet, and full comparisons have so far been run only with Claude.
 - Tested mainly on environmental law (Basic Environment Act × Ecological Environment Code). For labour law (Labour Contract Act × Labour Contract Law) only candidate accuracy has been measured. All gold sets are provisional, written by an agent and not yet reviewed by a legal expert.
-- Each country can contribute several laws (a law set, `jcl-comparison/0.2`). You choose the laws; the agent only checks for omissions (laws the set cites, law-list searches) and tells you, without adding laws on its own. The search behind a "no provision" claim covers every law of that country's set (not laws outside it). Subordinate regulations such as enforcement orders are not included in law sets for now.
+- Each country can contribute several laws (a law set, `jcl-comparison/0.2`). You choose the laws; the agent only checks for omissions (laws the set cites, law-list searches) and tells you, without adding laws on its own. The search behind a "no provision" claim covers every law of that country's set; statutes outside the set are checked with the official databases' full-text search, and if the term turns up there the report says the claim covers the set only (the Chinese full-text search also matches parts of a term, so its hits are leads to check). Subordinate regulations such as enforcement orders are not included in law sets for now.
 - When a model reads the articles (methods 2 and 3), it almost never answers that there is no corresponding article. The agent checks "no counterpart" by reading the articles.
 
 ## For developers

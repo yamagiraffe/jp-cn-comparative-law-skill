@@ -16,7 +16,11 @@ Checks (each result is ok / warn / error):
   V6 strength comparisons (規律の強度) state direction AND baseline
   V7 absence claims: the search terms are searched in EVERY law of that side's
      set (whole text, supplementary provisions included); any hit contradicts
-     "no such provision" and is an error
+     "no such provision" and is an error. Optional absences[].db_search (from
+     lawset.py hits: full-text search of the official database) shows laws OUTSIDE
+     the set that contain the term: current statutes there are a warning (the
+     claim holds for the set only; the user decides in omission_check whether to
+     add them) unless omission_check already records a decision; no db_search is info
   V8 confidence < 0.9 -> review_status forced to needs_review
   V9 coverage: articles in scope that no pair / absence mentions (info)
   V10 approach: comparison approach recorded (who chose it and why) and the
@@ -54,7 +58,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jcl_common import (COMPARISON_SCHEMA, COMPARISON_SCHEMAS, SIDES, article_index, article_law_id,  # noqa: E402
                         dump_json, field, is_statute, iter_articles, law_entries, law_id, law_of_key, law_title,
                         load_json, load_law, needs_translation, norm_text, path_matches, report_lang, resolve,
-                        select_articles, sha256, unknown_law_keys)
+                        select_articles, sha256, short_title, unknown_law_keys)
 from kanji_map import to_common  # noqa: E402
 
 RELATIONS = {"equivalent", "partial", "broader_jp", "broader_cn", "jp_only", "cn_only", "not_comparable"}
@@ -331,6 +335,30 @@ def main():
         pr.setdefault("review_status", "confirmed")
 
     # ---- V7 absences
+    decided = {(c.get("side"), short_title(c.get("title") or "")): c.get("decision")
+               for c in (comp.get("omission_check") or {}).get("candidates") or [] if isinstance(c, dict)}
+
+    def check_db_search(ab, side, terms, where):
+        db = ab.get("db_search")
+        if not db:
+            R.add("info", "V7", where, "公式DBの全文検索(lawset.py hits)は未記録。法令群の外は確かめていない")
+            return
+        for e in db if isinstance(db, list) else [db]:
+            q = e.get("query")
+            if q not in terms:
+                R.add("warn", "V7", where, f"db_search の語「{q}」が search_terms にない")
+            if e.get("truncated"):
+                R.add("info", "V7", where, f"「{q}」の公式DB検索は結果が途中まで(全 {e.get('total')} 件)。語を絞ると確かめやすい")
+            open_ = [r.get("title") for r in e.get("outside_set") or []
+                     if r.get("kind") == "statute" and r.get("status") != "repealed"
+                     and decided.get((side, short_title(r.get("title") or ""))) in (None, "pending")]
+            if open_ and not e.get("truncated"):
+                R.add("warn", "V7", where,
+                      f"比較対象の外の法律 {len(open_)} 本にも「{q}」がある({'、'.join(open_[:5])}"
+                      f"{' ほか' if len(open_) > 5 else ''})。『規定なし』は法令群の範囲に限った主張として書き、"
+                      "加えるかはユーザーに確認して omission_check に決定を書く"
+                      + ("" if e.get("exact", side == "JP") else "(flk は語の一部でも当たるので、読んで確かめる)"))
+
     for i, ab in enumerate(comp.get("absences") or []):
         side = ab.get("side")
         where = f"absences[{i}]"
@@ -358,6 +386,7 @@ def main():
                   "読んで無関係なら reviewed_hits に id を入れて理由を note に書くこと",
                   hits=unexplained[:10])
         ab["verified"] = not unexplained
+        check_db_search(ab, side, terms, where)
         for r in ab.get("related_articles") or []:
             check_ids([r], side_of(r), where)
         referenced.setdefault(side_of((ab.get("related_articles") or [""])[0]) or "x", set()).update(ab.get("related_articles") or [])
@@ -474,7 +503,7 @@ def main():
                           "(検索範囲には入っている)")
 
     comp["verification"] = {
-        "tool": "jcl-compare/verify.py 0.2.0",
+        "tool": "jcl-compare/verify.py 0.3.0",
         "verified_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "errors": R.count("error"), "warnings": R.count("warn"),
         "quotes_total": sum(len(d.get("evidence") or []) for p in comp.get("pairs") or [] for d in p.get("differences") or []),

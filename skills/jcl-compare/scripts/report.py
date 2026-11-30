@@ -212,6 +212,18 @@ def main():
                     L.append(f"> {T['translation']}{T['colon']}{field(ev, 'translation')}  ")
             L.append("")
 
+    def db_line(ab):
+        db = ab.get("db_search")
+        if not db:
+            return ""
+        db = db if isinstance(db, list) else [db]
+        src = sep.join(dict.fromkeys(e.get("source") or "" for e in db))
+        out = list(dict.fromkeys(r.get("title") for e in db for r in e.get("outside_set") or []
+                                 if r.get("kind") == "statute" and r.get("status") != "repealed"))
+        if not out:
+            return T["absence_db_none"].format(src=src)
+        return T["absence_db"].format(src=src, n=len(out), laws=sep.join(out[:5]) + (" …" if len(out) > 5 else ""))
+
     if comp.get("absences"):
         L += [T["absences_heading"], ""]
         for ab in comp["absences"]:
@@ -221,6 +233,7 @@ def main():
                      + T["absence_terms"].format(terms=sep.join(ab.get("search_terms") or []), ok=ok)
                      + (T["absence_scope"].format(laws=sep.join(ab["searched_laws"]))
                         if ab.get("searched_laws") and multi.get(ab.get("side")) else "")
+                     + db_line(ab)
                      + (T["absence_note"].format(x=ab["note"]) if ab.get("note") else "")
                      + (" " + T["equivalents"].format(x=ab["equivalents_considered"]) if ab.get("equivalents_considered") else ""))
         L.append("")

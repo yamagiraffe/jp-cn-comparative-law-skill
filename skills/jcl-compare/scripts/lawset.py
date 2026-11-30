@@ -7,6 +7,7 @@ does the offline part: it lists the laws that the laws of the set cite in their
 own text, which are not in the set yet.
 
   lawset.py cited LAW.json ... [--min-count 1] [-o cited.json] [--md cited.md]
+  lawset.py hits LAW.json ... --search SIDE:TERM=FILE ... [--comparison C.json] [-o OUT] [--md hits.md]
 
   JP: 「道路運送車両法（昭和二十六年法律第百八十五号）」 -> title + law number. The law number is
       exact; the title is cut out heuristically and can keep a few words of the citing sentence.
@@ -24,16 +25,34 @@ accepts (selected_by "suggested"), and set each decision to added / declined /
 out_of_scope. Search the official law lists too (jcl-jp: search-laws.sh /
 search-keyword.sh; jcl-cn: flk.py search) for laws on the same subject that are
 not cited; record what you searched in omission_check.method.
+
+"hits" reads saved full-text searches of the official databases (run by the
+fetch skills; this script stays offline) and sorts the laws that contain the
+term into "in the set" and "outside the set":
+  JP: bash ../jcl-jp/scripts/search-keyword.sh --law-type Act TERM 500 > hits/jp-TERM.txt
+  CN: python3 ../jcl-cn/scripts/flk.py search TERM --scope text --laws-only --limit 100 > hits/cn-TERM.json
+It is used twice:
+  - "no provision" claims (absences): with --comparison, each absence whose
+    search_terms include TERM gets absences[].db_search, and verify.py warns when
+    statutes outside the set contain the term (the claim then holds for the set only).
+  - the omission check: current statutes outside the set become omission_check
+    candidates (decision "pending"; subordinate legislation "out_of_scope").
+    Tell the user; never add them yourself.
+e-Gov returns the matching sentences, so its hits are real occurrences. The flk
+full-text search returns no passage and also matches laws that contain only part
+of the term, so its hits are leads to read, not proof.
 """
 from __future__ import annotations
 
 import argparse
+import datetime as dt
+import json
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jcl_common import dump_json, iter_articles, law_id, law_title, load_sides  # noqa: E402
+from jcl_common import STATUTE_TYPES, dump_json, iter_articles, law_id, law_title, load_json, load_sides  # noqa: E402
 
 ERA = "明治|大正|昭和|平成|令和"
 JP_CITE = re.compile(r"([^\s、。「」『』（）()〔〕，,]{2,60}?)（((?:" + ERA + r")[^）]{1,20}?号)）")
@@ -105,6 +124,145 @@ def cited(sides: dict, min_count: int) -> dict:
                                 "decision": "pending" if r["kind"] == "statute" else "out_of_scope"} for r in rows]}}
 
 
+STATUS_RANK = {"in_force": 0, "not_yet_in_force": 1, "amended": 2, "unknown": 3, "repealed": 4}
+SOURCES = {"JP": "e-Gov法令API v2 /keyword", "CN": "国家法律法规数据库 全文検索(searchRange=2)"}
+
+
+def read_search(path: Path) -> dict:
+    """A saved search result: e-Gov /keyword JSON (search-keyword.sh also prints 【出典】 lines) or flk.py search JSON."""
+    s = path.read_text(encoding="utf-8")
+    if "{" not in s:
+        sys.exit(f"{path}: 検索結果の JSON が見つかりません")
+    return json.JSONDecoder().raw_decode(s[s.index("{"):])[0]
+
+
+def plain(t: str) -> str:
+    return re.sub(r"<[^>]*>", "", t or "").strip()
+
+
+def snippet(t: str, width: int = 70) -> str:
+    """The passage around the first highlighted match (e-Gov marks it with <span>)."""
+    i = (t or "").find("<span>")
+    p = plain(t)
+    if i < 0:
+        return p[:width]
+    i = len(plain(t[:i]))
+    a = max(0, i - width // 3)
+    return ("…" if a else "") + p[a:a + width] + ("…" if a + width < len(p) else "")
+
+
+def search_entry(side: str, term: str, path: Path, laws: list[dict]) -> dict:
+    d = read_search(path)
+    ids = {law_id(x) for x in laws} - {""}
+    titles = {re.sub(r"^中华人民共和国", "", law_title(x)) for x in laws}
+    rows = []
+    if "items" in d:      # e-Gov /keyword: one item per law, with the matching sentences
+        for it in d.get("items") or []:
+            li, ri = it.get("law_info") or {}, it.get("revision_info") or {}
+            sent = it.get("sentences") or []
+            rows.append({"title": ri.get("law_title") or "", "law_id": li.get("law_id"), "law_type": li.get("law_type"),
+                         "status": "in_force" if ri.get("repeal_status") in (None, "None") else "repealed",
+                         "matches": len(sent), "snippet": snippet(sent[0].get("text")) if sent else None})
+        total, truncated = d.get("total_count"), d.get("next_offset") is not None
+        retrieved = dt.datetime.fromtimestamp(path.stat().st_mtime, dt.timezone.utc).isoformat(timespec="seconds")
+    elif "rows" in d:     # flk.py search: one row per law version, no passage
+        best = {}
+        for r in d.get("rows") or []:
+            t = r.get("title") or ""
+            if t not in best or STATUS_RANK.get(r.get("status"), 3) < STATUS_RANK.get(best[t].get("status"), 3):
+                best[t] = r
+        rows = [{"title": t, "law_id": r.get("law_id"), "law_type": r.get("law_type"), "status": r.get("status"),
+                 "matches": None, "snippet": None} for t, r in best.items()]
+        total, truncated = d.get("total"), (d.get("total") or 0) > len(d.get("rows") or [])
+        retrieved = d.get("retrieved_at")
+    else:
+        sys.exit(f"{path}: e-Gov /keyword でも flk.py search でもない形式です")
+    inside, outside, repealed = [], [], 0
+    for r in rows:
+        if r["law_id"] in ids or re.sub(r"^中华人民共和国", "", r["title"]) in titles:
+            inside.append(r["title"])
+        elif r["status"] == "repealed":
+            repealed += 1
+        else:
+            r["kind"] = "statute" if r["law_type"] in STATUTE_TYPES[side] else "subordinate"
+            outside.append(r)
+    return {"side": side, "query": term, "source": SOURCES[side], "file": path.name, "retrieved_at": retrieved,
+            "total": total, "truncated": truncated, "exact": side == "JP", "in_set": inside,
+            "outside_set": outside, "repealed_skipped": repealed}
+
+
+def hits(sides: dict, searches: list[str]) -> dict:
+    entries = []
+    for spec in searches:
+        m = re.fullmatch(r"(JP|CN):(.+?)=(.+)", spec)
+        if not m:
+            sys.exit(f"--search は SIDE:TERM=FILE の形で指定します(例 JP:排出基準=hits/jp.txt): {spec}")
+        side, term, f = m.groups()
+        entries.append(search_entry(side, term, Path(f), [x for _, x in sides[side]]))
+    cands = {}
+    for e in entries:
+        if e["truncated"]:
+            # too many hits to list (typical of flk, which also matches parts of the term): narrow the term first
+            print(f"[warn] {e['side']}「{e['query']}」はヒットが多く結果が途中まで(全 {e['total']} 件)。"
+                  "漏れ確認の候補にはしない。語を絞って検索し直す", file=sys.stderr)
+            continue
+        for r in e["outside_set"]:
+            c = cands.setdefault((e["side"], r["title"]), {"side": e["side"], "title": r["title"], "terms": [],
+                                                           "decision": "pending" if r["kind"] == "statute"
+                                                           else "out_of_scope"})
+            c["terms"].append(e["query"] + (f"({r['matches']} 文)" if r["matches"] else ""))
+    terms = sorted({e["query"] for e in entries})
+    return {"schema": "jcl-lawset-hits/0.1", "db_search": entries,
+            "omission_check": {
+                "method": "公式DBの全文検索(" + "、".join(terms) + ")で比較対象の外の法令を確かめた",
+                "candidates": [{"side": c["side"], "title": c["title"],
+                                "reason": "公式DBの全文検索でヒット: " + "、".join(c["terms"])
+                                + ("" if c["side"] == "JP" else "(flk は語の一部でも当たる。読んで確かめる)"),
+                                "decision": c["decision"]} for c in cands.values()]}}
+
+
+def apply_to_comparison(comp: dict, out: dict) -> list[str]:
+    """Attach db_search to absences and merge the candidates into omission_check (existing decisions are kept)."""
+    notes, used = [], set()
+    for ab in comp.get("absences") or []:
+        mine = [e for e in out["db_search"] if e["side"] == ab.get("side") and e["query"] in (ab.get("search_terms") or [])]
+        if mine:
+            keep = [x for x in ab.get("db_search") or [] if x.get("query") not in {e["query"] for e in mine}]
+            ab["db_search"] = keep + mine
+            used |= {(e["side"], e["query"]) for e in mine}
+    for e in out["db_search"]:
+        if (e["side"], e["query"]) not in used:
+            notes.append(f"{e['side']}:{e['query']} はどの absences の search_terms にもない(漏れの確認の候補だけに使った)")
+    oc = comp.setdefault("omission_check", {})
+    have = {(c.get("side"), re.sub(r"^中华人民共和国", "", c.get("title") or "")): c for c in oc.get("candidates") or []}
+    for c in out["omission_check"]["candidates"]:
+        k = (c["side"], re.sub(r"^中华人民共和国", "", c["title"]))
+        if k in have:
+            if c["reason"] not in (have[k].get("reason") or ""):
+                have[k]["reason"] = ((have[k].get("reason") or "") + "; " + c["reason"]).lstrip("; ")
+        else:
+            oc.setdefault("candidates", []).append(c)
+    m = out["omission_check"]["method"]
+    if m not in (oc.get("method") or ""):
+        oc["method"] = ((oc.get("method") or "") + "; " + m).lstrip("; ")
+    return notes
+
+
+def hits_md(out: dict) -> str:
+    L = ["# 公式DBの全文検索: 比較対象の外にある法令", "",
+         "「規定なし」は比較対象の法令群に限った主張になる。外の法律を加えるかはユーザーが決める(エージェントの判断だけで加えない)。"
+         "下位法令は現時点では法令群に入れない。", ""]
+    for e in out["db_search"]:
+        L += [f"## {e['side']}「{e['query']}」({e['source']}、全 {e['total']} 件{'、途中まで' if e['truncated'] else ''})", "",
+              "比較対象の中: " + ("、".join(e["in_set"]) or "なし"), ""]
+        L += ["| 法令 | 種類 | 状態 | 該当箇所 |", "|---|---|---|---|"]
+        L += [f"| {r['title']} | {'法律' if r['kind'] == 'statute' else '下位法令など(対象外)'} | {r['status']} | "
+              f"{(str(r['matches']) + ' 文: ' + (r['snippet'] or '')) if r['matches'] else '(flk は該当箇所を返さない)'} |"
+              for r in e["outside_set"]] or ["| (なし) | | | |"]
+        L.append("")
+    return "\n".join(L)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -113,8 +271,27 @@ def main():
     c.add_argument("--min-count", type=int, default=1, help="list only laws cited by at least this many articles")
     c.add_argument("-o", "--output", default="-")
     c.add_argument("--md")
+    h = sub.add_parser("hits", help="sort saved official-DB full-text search results into in / outside the set")
+    h.add_argument("laws", nargs="+")
+    h.add_argument("--search", action="append", required=True, metavar="SIDE:TERM=FILE")
+    h.add_argument("--comparison", help="attach db_search to its absences and merge omission_check candidates")
+    h.add_argument("-o", "--output", default="-")
+    h.add_argument("--md")
     a = ap.parse_args()
     sides = load_sides(a.laws)
+    if a.cmd == "hits":
+        out = hits(sides, a.search)
+        if a.md:
+            Path(a.md).write_text(hits_md(out), encoding="utf-8")
+        if a.comparison:
+            comp = load_json(a.comparison)
+            for n in apply_to_comparison(comp, out):
+                print("[info] " + n, file=sys.stderr)
+            out = comp
+        dump_json(out, a.output)
+        n = sum(1 for c in (out.get("omission_check") or {}).get("candidates") or [] if c.get("decision") == "pending")
+        print(f"[info] 漏れ確認の候補(未決定): {n} 件。ユーザーに知らせて判断してもらう", file=sys.stderr)
+        return
     out = cited(sides, a.min_count)
     dump_json(out, a.output)
     if a.md:
