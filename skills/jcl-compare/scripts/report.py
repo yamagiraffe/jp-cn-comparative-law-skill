@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jcl_common import article_index, field, load_json, load_law, report_lang  # noqa: E402
+from jcl_common import article_index, field as _field, label_lang, load_json, load_law, report_lang  # noqa: E402
 
 REF = Path(__file__).resolve().parent.parent / "references"
 APPROACH_DEF = load_json(REF / "approaches.json")
@@ -33,7 +33,7 @@ def esc(s):
 
 
 def labels_for(lang):
-    if lang in LABELS and not lang.startswith("_"):
+    if isinstance(LABELS.get(lang), dict):
         return lang, LABELS[lang]
     fb = LABELS.get("fallback", "en")
     print(f"[info] no built-in labels for report_language '{lang}': fixed headings are in '{fb}'. "
@@ -69,7 +69,12 @@ def main():
         sys.exit("verify.py を先に実行してください(verification がありません)")
     if v.get("errors") and not args.draft:
         sys.exit(f"検証エラーが {v['errors']} 件あります。修正して verify.py を再実行するか、--draft で下書きとして出力してください")
-    lang, T = labels_for(report_lang(comp))
+    src_lang = report_lang(comp)          # language the free text is written in
+
+    def field(d, key):
+        return _field(d, key, src_lang)
+
+    lang, T = labels_for(label_lang(comp))
     sep = T["sep"]
 
     laws, idx = {}, {}

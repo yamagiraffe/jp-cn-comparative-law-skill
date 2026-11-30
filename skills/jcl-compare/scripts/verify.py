@@ -116,6 +116,13 @@ def main():
     elif not isinstance(rl, str) or not re.fullmatch(r"[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8})*", rl.strip()):
         R.add("error", "V13", "report_language", f"report_language は BCP 47 の言語タグ(ja / en / zh-CN など): {rl!r}")
     lang = report_lang(comp)
+    if lang != "ja":
+        old = sorted({k for p in comp.get("pairs") or [] for o in [p, *(p.get("differences") or []),
+                      *(e for d in p.get("differences") or [] for e in d.get("evidence") or [])]
+                      for k in o if k in ("topic_ja", "summary_ja", "translation_ja")})
+        if old:
+            R.add("warn", "V13", "report_language",
+                  f"報告言語が {lang} なのに日本語用の項目 {old} があります。報告には出ません。topic / summary / translation に報告言語で書くこと")
 
     # ---- V10 approach (who chose which comparative method, and why)
     ap = comp.get("approach") or {}
@@ -239,7 +246,7 @@ def main():
                 if not ok:
                     R.add("error", "V4", did, f"{aid} に引用文が見つかりません(類似度 {ratio:.2f})",
                           quote=q, closest=near)
-                if needs_translation(s, lang) and not field(ev, "translation"):
+                if needs_translation(s, lang) and not field(ev, "translation", lang):
                     R.add("warn", "V4", did, f"{aid} の引用に報告言語({lang})の参考訳(translation)がありません")
             if d.get("type") not in ("片方のみ",) and sides != {"JP", "CN"}:
                 R.add("error", "V5", did, f"両法域の根拠引用が必要です(現在: {sorted(sides) or 'なし'})")

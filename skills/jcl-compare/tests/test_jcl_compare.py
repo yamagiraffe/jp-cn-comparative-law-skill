@@ -284,8 +284,14 @@ class ReportLanguage(unittest.TestCase):
         v, r, md = self._run(comp)
         self.assertEqual(v.returncode, 0, v.stderr)
         self.assertRegex(v.stderr, r"V4.*JP:")    # JP quotes now need an English translation
+        self.assertRegex(v.stderr, r"V4.*CN:")    # a Japanese translation_ja does not count
+        self.assertRegex(v.stderr, r"V13.*translation_ja")
         self.assertEqual(r.returncode, 0, r.stderr)
-        for s in ("## Correspondence table", "## Notes", "Reference translation (unofficial)", "Functional comparison"):
+        self.assertNotIn("Reference translation (unofficial)", md)   # translation_ja is not shown
+        for ev in comp["pairs"][0]["differences"][0]["evidence"]:
+            ev["translation"] = "An English reference translation"
+        v, r, md = self._run(comp)
+        for s in ("## Correspondence table", "## Notes", "Reference translation (unofficial): An English", "Functional comparison"):
             self.assertIn(s, md)
         for s in ("## 対応表", "## 留意事項", "原文照合済", "日本語訳"):
             self.assertNotIn(s, md)
@@ -318,10 +324,21 @@ class ReportLanguage(unittest.TestCase):
         self.assertIn("V13", v.stderr)
 
     def test_other_language_falls_back_to_english_labels(self):
-        v, r, md = self._run(self._base("ko"))
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("## Correspondence table", md)
-        self.assertIn("Translate the headings", r.stderr)
+        for lang in ("ko", "zh-TW", "zh-Hant"):
+            v, r, md = self._run(self._base(lang))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("## Correspondence table", md, lang)
+            self.assertIn("Translate the headings", r.stderr, lang)
+
+    def test_reserved_label_keys_are_not_languages(self):
+        with tempfile.TemporaryDirectory() as t:
+            comp = self._base("fallback")
+            src = Path(t) / "c.json"
+            src.write_text(json.dumps(comp, ensure_ascii=False), encoding="utf-8")
+            run(SKILL / "scripts" / "verify.py", src)
+            r = run(SKILL / "scripts" / "report.py", Path(t) / "c.verified.json", "--draft", "-o", Path(t) / "r.md")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("## Correspondence table", (Path(t) / "r.md").read_text(encoding="utf-8"))
 
     def test_new_field_names(self):
         comp = self._base("ja")

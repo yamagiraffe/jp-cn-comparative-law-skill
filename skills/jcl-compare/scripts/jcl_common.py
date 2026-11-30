@@ -29,15 +29,31 @@ def report_lang(comp: dict) -> str:
     return re.split(r"[-_]", tag.strip().lower(), maxsplit=1)[0]
 
 
+_TRADITIONAL = re.compile(r"^zh[-_](hant|tw|hk|mo)\b", re.I)
+
+
+def label_lang(comp: dict) -> str:
+    """Key for report_labels.json. Like report_lang, but Traditional Chinese
+    (zh-Hant / zh-TW / zh-HK / zh-MO) gets its own key, which has no built-in
+    labels (the zh labels are Simplified), so report.py falls back."""
+    tag = comp.get("report_language")
+    if isinstance(tag, str) and _TRADITIONAL.match(tag.strip()):
+        return "zh-hant"
+    return report_lang(comp)
+
+
 def needs_translation(side: str, lang: str) -> bool:
     return SOURCE_LANG.get(side) != lang
 
 
-def field(d: dict, key: str):
+def field(d: dict, key: str, lang: str = DEFAULT_REPORT_LANG):
     """Read a free-text field written in the report language. New name first
-    (summary / topic / translation), then the older *_ja name."""
+    (summary / topic / translation); the older *_ja name only counts when the
+    report language is Japanese (otherwise it is Japanese text in the wrong place)."""
     v = d.get(key)
-    return v if v not in (None, "") else d.get(key + "_ja")
+    if v not in (None, "") or lang != "ja":
+        return v
+    return d.get(key + "_ja")
 
 # ---------------------------------------------------------------- numerals
 _DIGITS = {"〇": 0, "零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,

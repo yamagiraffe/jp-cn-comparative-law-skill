@@ -7,7 +7,7 @@
 ```jsonc
 {
   "schema": "jcl-comparison/0.1",
-  "report_language": "ja",          // ユーザーが質問に使った言語の BCP 47 タグ(ja / en / zh-CN など)。未記入は ja とみなし警告(V13)
+  "report_language": "ja",          // ユーザーが質問に使った言語の BCP 47 タグ(ja / en / zh-CN など。_ 区切りも許す)。未記入は ja とみなし警告(V13)
   "question": "比較の問い(一文)",
   "approach": {                     // 必須。references/approaches.md
     "primary": "functional | textual | structural | stringency | historical | contextual",
@@ -49,6 +49,7 @@
           "evidence": [
             {"article": "JP:...:art1", "quote": "原文の逐語引用(省略は…)。訳さない"},
             {"article": "CN:...:art1", "quote": "原文", "translation": "報告言語での参考訳(非公式)"}
+            // translation は原文の言語が報告言語と違う側に付ける。この例(ja)では中国側だけ。zh なら日本側、en なら両側
           ],
           "confidence": 0.9
         }
@@ -80,6 +81,7 @@
 - `quote` は原文の逐語のまま。訳さない(`verify.py` が原文と照合するため)。
 - 原文の言語(日本 = ja、中国 = zh)が報告言語と違う側の引用には、`translation` に報告言語の参考訳を付ける。日本語の報告なら中国側、中国語の報告なら日本側、英語など第三の言語なら両側。無いと V4 の警告。
 - `type`・`relation`・`direction`・`approach.purpose`・`approach.emphasis` の値は言語によらず上の決まった値を使う(報告では report.py が訳して出す)。
-- 以前の名前 `topic_ja`・`summary_ja`・`translation_ja` も読める(新しい名前があればそちらを優先)。
+- 以前の名前 `topic_ja`・`summary_ja`・`translation_ja` は、報告言語が ja のときだけ読む(新しい名前があればそちらを優先)。ほかの言語でこれらがあると V13 の警告。
+- report.py の固定文言は ja / en / zh(簡体字)。繁体字(zh-Hant / zh-TW / zh-HK / zh-MO)やほかの言語は英語で出る。
 
 `verify.py` が追加するフィールド: `laws.*` のメタデータ、`evidence[].verified`、`absences[].search_hits` / `verified`、`coverage`、`verification`(検査結果の一覧)。

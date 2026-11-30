@@ -79,6 +79,6 @@ Humans decide two things: what to build (an approved plan) and whether it ships 
 
 ## Conventions
 
-- Domain rules in `skills/jcl-compare/SKILL.md` ("守ること") are enforced by `verify.py`/`report.py`: never assert anything not in the source text, label CN translations 参考訳(非公式), state versions/dates/sources.
+- Domain rules in `skills/jcl-compare/SKILL.md` ("守ること") are enforced by `verify.py`/`report.py`: never assert anything not in the source text, label translations of quotes (the side whose language differs from `report_language`) as unofficial reference translations (参考訳(非公式) in Japanese reports), state versions/dates/sources.
 - Licensing: repo is GPLv3; `skills/jcl-jp/` is an MIT fork of HighBridgeDragon/jp-law-skill — keep its `LICENSE` and `NOTICE.md` intact.
 - The repo will be published as-is. Dev-only files are gitignored: caches/outputs (`out/`, `cache/`, `work/`, `*.emb.json`) and `.claude/` (its `skills/` holds symlinks to `skills/*` so the in-development skills load in this project). Fixed test data goes in `tests/fixtures/`.

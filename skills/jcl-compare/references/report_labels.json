@@ -271,13 +271,13 @@
       "JP": "日本",
       "CN": "中国"
     },
-    "unknown": "不明",
+    "unknown": "不详",
     "status": {
       "in_force": "现行有效",
       "not_yet_in_force": "尚未生效",
       "amended": "修改前版本",
       "repealed": "已废止",
-      "unknown": "不明"
+      "unknown": "不详"
     },
     "scope": "比较范围:日本 = {jp};中国 = {cn}",
     "scope_whole": "全部",
@@ -379,7 +379,7 @@
       "macro": "宏观比较(整个法律体系)",
       "institutional": "制度比较(条文与制度的形式)",
       "functional": "功能比较(制度的作用)",
-      "doctrinal": "教义学比较(现行实在法)",
+      "doctrinal": "法解释学比较(现行实在法)",
       "cultural": "法文化比较(历史、文化、法以外的规范)"
     },
     "approaches": {
