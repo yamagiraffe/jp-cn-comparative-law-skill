@@ -117,7 +117,9 @@
     },
     "laws_selected": "- {title}: {who}{reason}",
     "absence_db": " 公式DBの全文検索({src}): 比較対象の外の法律 {n} 本にも語がある({laws})。主張は比較対象の法令群の範囲に限る。",
-    "absence_db_none": " 公式DBの全文検索({src}): 比較対象の外の法律にヒットなし。"
+    "absence_db_none": " 公式DBの全文検索({src}): 比較対象の外の法律にヒットなし。",
+    "absence_db_maybe": " 公式DBの全文検索({src}): 比較対象の外の法律 {n} 本がヒットした({laws})。この検索は語の一部でも当たるため、語があるかは未確認。",
+    "absence_db_partial": " 公式DBの全文検索({src}): ヒットが多く結果は途中まで。比較対象の外は確かめきれていない。"
   },
   "en": {
     "sep": ", ",
@@ -303,8 +305,10 @@
       "suggested": "suggested by the omission check, added by the user"
     },
     "laws_selected": "- {title}: {who}{reason}",
-    "absence_db": " Official database full-text search ({src}): the term also appears in {n} statutes outside the compared laws ({laws}). The claim covers the compared laws only.",
-    "absence_db_none": " Official database full-text search ({src}): no statute outside the compared laws contains the term."
+    "absence_db": " Official database full-text search ({src}): the term also appears in statute(s) outside the compared laws ({n}: {laws}). The claim covers the compared laws only.",
+    "absence_db_none": " Official database full-text search ({src}): no statute outside the compared laws contains the term.",
+    "absence_db_maybe": " Official database full-text search ({src}): statute(s) outside the compared laws were returned ({n}: {laws}). This search also matches parts of a term, so whether they contain it is unconfirmed.",
+    "absence_db_partial": " Official database full-text search ({src}): too many hits, results are partial. Laws outside the compared ones were not fully checked."
   },
   "zh": {
     "sep": "、",
@@ -491,6 +495,8 @@
     },
     "laws_selected": "- {title}:{who}{reason}",
     "absence_db": " 官方数据库全文检索({src}):比较对象以外的 {n} 部法律中也有该用语({laws})。本结论仅限于比较对象的法律范围。",
-    "absence_db_none": " 官方数据库全文检索({src}):比较对象以外的法律中未检索到。"
+    "absence_db_none": " 官方数据库全文检索({src}):比较对象以外的法律中未检索到。",
+    "absence_db_maybe": " 官方数据库全文检索({src}):检索到比较对象以外的 {n} 部法律({laws})。该检索也会匹配用语的一部分,是否含有该用语尚未确认。",
+    "absence_db_partial": " 官方数据库全文检索({src}):检索结果过多,仅取得部分结果。比较对象以外的法律未能全部确认。"
   }
 }

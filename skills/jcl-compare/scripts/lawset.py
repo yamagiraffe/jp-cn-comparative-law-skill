@@ -7,7 +7,8 @@ does the offline part: it lists the laws that the laws of the set cite in their
 own text, which are not in the set yet.
 
   lawset.py cited LAW.json ... [--min-count 1] [-o cited.json] [--md cited.md]
-  lawset.py hits LAW.json ... --search SIDE:TERM=FILE ... [--comparison C.json] [-o OUT] [--md hits.md]
+  lawset.py hits LAW.json ... --search SIDE:TERM=FILE ... [-o hits.json] [--md hits.md]
+  lawset.py hits --search SIDE:TERM=FILE ... --comparison C.json [-o C.json]   (the set = C.json's laws)
 
   JP: 「道路運送車両法（昭和二十六年法律第百八十五号）」 -> title + law number. The law number is
       exact; the title is cut out heuristically and can keep a few words of the citing sentence.
@@ -47,12 +48,14 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jcl_common import STATUTE_TYPES, dump_json, iter_articles, law_id, law_title, load_json, load_sides  # noqa: E402
+from jcl_common import (STATUTE_TYPES, dump_json, iter_articles, law_entries, law_id, law_title, load_json,  # noqa: E402
+                        load_law, load_sides, resolve)
 
 ERA = "明治|大正|昭和|平成|令和"
 JP_CITE = re.compile(r"([^\s、。「」『』（）()〔〕，,]{2,60}?)（((?:" + ERA + r")[^）]{1,20}?号)）")
@@ -125,15 +128,22 @@ def cited(sides: dict, min_count: int) -> dict:
 
 
 STATUS_RANK = {"in_force": 0, "not_yet_in_force": 1, "amended": 2, "unknown": 3, "repealed": 4}
+DB_REASON = "公式DBの全文検索でヒット: "
+DB_METHOD = re.compile(r"(?:; )?公式DBの全文検索\([^)]*\)で比較対象の外の法令を確かめた")
+UNIT_JA = {"sentences": "文", "law versions": "件(版ごと)"}
 SOURCES = {"JP": "e-Gov法令API v2 /keyword", "CN": "国家法律法规数据库 全文検索(searchRange=2)"}
 
 
 def read_search(path: Path) -> dict:
     """A saved search result: e-Gov /keyword JSON (search-keyword.sh also prints 【出典】 lines) or flk.py search JSON."""
-    s = path.read_text(encoding="utf-8")
-    if "{" not in s:
-        sys.exit(f"{path}: 検索結果の JSON が見つかりません")
-    return json.JSONDecoder().raw_decode(s[s.index("{"):])[0]
+    try:
+        s = path.read_text(encoding="utf-8")
+        d = json.JSONDecoder().raw_decode(s[s.index("{"):])[0]
+    except (OSError, ValueError) as e:
+        sys.exit(f"{path}: 検索結果の JSON を読めません({e})")
+    if not (isinstance(d.get("items"), list) or isinstance(d.get("rows"), list)):
+        sys.exit(f"{path}: e-Gov /keyword(items のリスト)でも flk.py search(rows のリスト)でもない形式です")
+    return d
 
 
 def plain(t: str) -> str:
@@ -156,7 +166,8 @@ def search_entry(side: str, term: str, path: Path, laws: list[dict]) -> dict:
     ids = {law_id(x) for x in laws} - {""}
     titles = {re.sub(r"^中华人民共和国", "", law_title(x)) for x in laws}
     rows = []
-    if "items" in d:      # e-Gov /keyword: one item per law, with the matching sentences
+    mtime = None
+    if isinstance(d.get("items"), list):      # e-Gov /keyword: one item per law, with the matching sentences
         for it in d.get("items") or []:
             li, ri = it.get("law_info") or {}, it.get("revision_info") or {}
             sent = it.get("sentences") or []
@@ -164,8 +175,10 @@ def search_entry(side: str, term: str, path: Path, laws: list[dict]) -> dict:
                          "status": "in_force" if ri.get("repeal_status") in (None, "None") else "repealed",
                          "matches": len(sent), "snippet": snippet(sent[0].get("text")) if sent else None})
         total, truncated = d.get("total_count"), d.get("next_offset") is not None
-        retrieved = dt.datetime.fromtimestamp(path.stat().st_mtime, dt.timezone.utc).isoformat(timespec="seconds")
-    elif "rows" in d:     # flk.py search: one row per law version, no passage
+        unit = "sentences"
+        retrieved = None  # e-Gov's response has no date; the file's modification time is only a hint
+        mtime = dt.datetime.fromtimestamp(path.stat().st_mtime, dt.timezone.utc).isoformat(timespec="seconds")
+    else:     # flk.py search: one row per law version, no passage
         best = {}
         for r in d.get("rows") or []:
             t = r.get("title") or ""
@@ -174,21 +187,20 @@ def search_entry(side: str, term: str, path: Path, laws: list[dict]) -> dict:
         rows = [{"title": t, "law_id": r.get("law_id"), "law_type": r.get("law_type"), "status": r.get("status"),
                  "matches": None, "snippet": None} for t, r in best.items()]
         total, truncated = d.get("total"), (d.get("total") or 0) > len(d.get("rows") or [])
+        unit = "law versions"
         retrieved = d.get("retrieved_at")
-    else:
-        sys.exit(f"{path}: e-Gov /keyword でも flk.py search でもない形式です")
-    inside, outside, repealed = [], [], 0
+    inside, outside, not_current = [], [], 0
     for r in rows:
         if r["law_id"] in ids or re.sub(r"^中华人民共和国", "", r["title"]) in titles:
             inside.append(r["title"])
-        elif r["status"] == "repealed":
-            repealed += 1
+        elif r["status"] in ("repealed", "amended"):
+            not_current += 1   # only a repealed or superseded version contains the term
         else:
             r["kind"] = "statute" if r["law_type"] in STATUTE_TYPES[side] else "subordinate"
             outside.append(r)
     return {"side": side, "query": term, "source": SOURCES[side], "file": path.name, "retrieved_at": retrieved,
-            "total": total, "truncated": truncated, "exact": side == "JP", "in_set": inside,
-            "outside_set": outside, "repealed_skipped": repealed}
+            "file_mtime": mtime, "total": total, "total_unit": unit, "truncated": truncated, "exact": side == "JP",
+            "in_set": inside, "outside_set": outside, "not_current_skipped": not_current}
 
 
 def hits(sides: dict, searches: list[str]) -> dict:
@@ -203,7 +215,7 @@ def hits(sides: dict, searches: list[str]) -> dict:
     for e in entries:
         if e["truncated"]:
             # too many hits to list (typical of flk, which also matches parts of the term): narrow the term first
-            print(f"[warn] {e['side']}「{e['query']}」はヒットが多く結果が途中まで(全 {e['total']} 件)。"
+            print(f"[warn] {e['side']}「{e['query']}」はヒットが多く結果が途中まで(全 {e['total']} {UNIT_JA[e['total_unit']]})。"
                   "漏れ確認の候補にはしない。語を絞って検索し直す", file=sys.stderr)
             continue
         for r in e["outside_set"]:
@@ -216,7 +228,7 @@ def hits(sides: dict, searches: list[str]) -> dict:
             "omission_check": {
                 "method": "公式DBの全文検索(" + "、".join(terms) + ")で比較対象の外の法令を確かめた",
                 "candidates": [{"side": c["side"], "title": c["title"],
-                                "reason": "公式DBの全文検索でヒット: " + "、".join(c["terms"])
+                                "reason": DB_REASON + "、".join(c["terms"])
                                 + ("" if c["side"] == "JP" else "(flk は語の一部でも当たる。読んで確かめる)"),
                                 "decision": c["decision"]} for c in cands.values()]}}
 
@@ -237,14 +249,12 @@ def apply_to_comparison(comp: dict, out: dict) -> list[str]:
     have = {(c.get("side"), re.sub(r"^中华人民共和国", "", c.get("title") or "")): c for c in oc.get("candidates") or []}
     for c in out["omission_check"]["candidates"]:
         k = (c["side"], re.sub(r"^中华人民共和国", "", c["title"]))
-        if k in have:
-            if c["reason"] not in (have[k].get("reason") or ""):
-                have[k]["reason"] = ((have[k].get("reason") or "") + "; " + c["reason"]).lstrip("; ")
+        if k in have:   # keep the decision; replace an earlier hits reason instead of appending to it
+            old = re.split(r"(?:; )?" + re.escape(DB_REASON), have[k].get("reason") or "")[0]
+            have[k]["reason"] = (old + "; " + c["reason"]).lstrip("; ")
         else:
             oc.setdefault("candidates", []).append(c)
-    m = out["omission_check"]["method"]
-    if m not in (oc.get("method") or ""):
-        oc["method"] = ((oc.get("method") or "") + "; " + m).lstrip("; ")
+    oc["method"] = (DB_METHOD.sub("", oc.get("method") or "") + "; " + out["omission_check"]["method"]).lstrip("; ")
     return notes
 
 
@@ -253,7 +263,7 @@ def hits_md(out: dict) -> str:
          "「規定なし」は比較対象の法令群に限った主張になる。外の法律を加えるかはユーザーが決める(エージェントの判断だけで加えない)。"
          "下位法令は現時点では法令群に入れない。", ""]
     for e in out["db_search"]:
-        L += [f"## {e['side']}「{e['query']}」({e['source']}、全 {e['total']} 件{'、途中まで' if e['truncated'] else ''})", "",
+        L += [f"## {e['side']}「{e['query']}」({e['source']}、全 {e['total']} {UNIT_JA[e['total_unit']]}{'、途中まで' if e['truncated'] else ''})", "",
               "比較対象の中: " + ("、".join(e["in_set"]) or "なし"), ""]
         L += ["| 法令 | 種類 | 状態 | 該当箇所 |", "|---|---|---|---|"]
         L += [f"| {r['title']} | {'法律' if r['kind'] == 'statute' else '下位法令など(対象外)'} | {r['status']} | "
@@ -272,19 +282,40 @@ def main():
     c.add_argument("-o", "--output", default="-")
     c.add_argument("--md")
     h = sub.add_parser("hits", help="sort saved official-DB full-text search results into in / outside the set")
-    h.add_argument("laws", nargs="+")
+    h.add_argument("laws", nargs="*", help="jcl-law files of the set (omit with --comparison: its laws are used)")
     h.add_argument("--search", action="append", required=True, metavar="SIDE:TERM=FILE")
     h.add_argument("--comparison", help="attach db_search to its absences and merge omission_check candidates")
     h.add_argument("-o", "--output", default="-")
     h.add_argument("--md")
     a = ap.parse_args()
-    sides = load_sides(a.laws)
+    if a.cmd == "hits" and a.comparison:
+        if a.laws:
+            ap.error("--comparison のときは法令ファイルを指定しない(比較 JSON の laws を使う)")
+        comp = load_json(a.comparison)
+        base = Path(a.comparison).resolve().parent
+        files = {s: [resolve(base, e.get("file")) for e in law_entries(comp, s)] for s in ("JP", "CN")}
+        sides = {s: [] for s in ("JP", "CN")}
+        for s in ("JP", "CN"):
+            for f in files[s]:
+                try:
+                    sides[s].append((str(f), load_law(f)))
+                except (OSError, ValueError) as e:
+                    sys.exit(f"比較 JSON の法令ファイルを読めません: {f} ({e})")
+    else:
+        if not a.laws:
+            ap.error("法令ファイルを指定してください")
+        sides = load_sides(a.laws)
     if a.cmd == "hits":
         out = hits(sides, a.search)
         if a.md:
             Path(a.md).write_text(hits_md(out), encoding="utf-8")
         if a.comparison:
-            comp = load_json(a.comparison)
+            if a.output not in (None, "-"):   # keep relative law paths valid next to the output file
+                dst = Path(a.output).resolve().parent
+                for s in ("JP", "CN"):
+                    for e in law_entries(comp, s):
+                        if e.get("file") and not Path(e["file"]).is_absolute():
+                            e["file"] = os.path.relpath(resolve(base, e["file"]), dst)
             for n in apply_to_comparison(comp, out):
                 print("[info] " + n, file=sys.stderr)
             out = comp

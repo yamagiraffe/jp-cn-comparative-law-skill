@@ -213,16 +213,28 @@ def main():
             L.append("")
 
     def db_line(ab):
-        db = ab.get("db_search")
+        db = [e for e in (ab.get("db_search") if isinstance(ab.get("db_search"), list) else [ab.get("db_search")])
+              if isinstance(e, dict)]
         if not db:
             return ""
-        db = db if isinstance(db, list) else [db]
-        src = sep.join(dict.fromkeys(e.get("source") or "" for e in db))
-        out = list(dict.fromkeys(r.get("title") for e in db for r in e.get("outside_set") or []
-                                 if r.get("kind") == "statute" and r.get("status") != "repealed"))
-        if not out:
-            return T["absence_db_none"].format(src=src)
-        return T["absence_db"].format(src=src, n=len(out), laws=sep.join(out[:5]) + (" …" if len(out) > 5 else ""))
+        src = sep.join(dict.fromkeys(
+            f"{e.get('source') or ''} {(e.get('retrieved_at') or e.get('file_mtime') or '')[:10]}".strip() for e in db))
+        found = {True: [], False: []}   # exact (the term is in the returned sentence) / inexact (flk: maybe a part of it)
+        for e in db:
+            for r in e.get("outside_set") or []:
+                if isinstance(r, dict) and r.get("kind") == "statute" and r.get("status") not in ("repealed", "amended"):
+                    lst = found[bool(e.get("exact"))]
+                    if r.get("title") not in lst:
+                        lst.append(r.get("title"))
+        names = lambda xs: sep.join(esc(x) for x in xs[:5]) + (" …" if len(xs) > 5 else "")
+        out = ""
+        if found[True]:
+            out += T["absence_db"].format(src=src, n=len(found[True]), laws=names(found[True]))
+        if found[False]:
+            out += T["absence_db_maybe"].format(src=src, n=len(found[False]), laws=names(found[False]))
+        if any(e.get("truncated") for e in db):
+            out += T["absence_db_partial"].format(src=src)
+        return out or T["absence_db_none"].format(src=src)
 
     if comp.get("absences"):
         L += [T["absences_heading"], ""]

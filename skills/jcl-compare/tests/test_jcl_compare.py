@@ -27,7 +27,7 @@ CN_PERMIT = FIX / "cn" / "排污许可管理条例_2021-01-24.json"
 CN_LAODONG = LABOR / "cn" / "中华人民共和国劳动合同法_2012-12-28.json"
 DBS = REPO / "tests" / "fixtures" / "db-search"
 EGOV_HAISHUTSU = DBS / "egov-keyword-排出基準.txt"   # search-keyword.sh --law-type Act 排出基準 500 (e-Gov, 2026-11-30)
-FLK_KOUGAI = DBS / "flk-text-所称公害.json"          # flk.py search 所称公害 --scope text --laws-only (2026-11-30)
+FLK_KOUGAI = DBS / "flk-text-所称公害.json"          # flk.py search 所称公害 --scope text --laws-only --limit 50 (2026-11-30)
 
 
 def run(*args):
@@ -818,7 +818,7 @@ class LawSets(unittest.TestCase):
             one["absences"].append(dict(self.ABSENCE))
             src, withdb = Path(t) / "c0.json", Path(t) / "c.json"
             src.write_text(json.dumps(one, ensure_ascii=False), encoding="utf-8")
-            r = run(SKILL / "scripts" / "lawset.py", "hits", JP_KIHON, CN_CODE,
+            r = run(SKILL / "scripts" / "lawset.py", "hits",
                     "--search", f"JP:排出基準={EGOV_HAISHUTSU}", "--comparison", src, "-o", withdb)
             self.assertEqual(r.returncode, 0, r.stderr)
             comp = json.loads(withdb.read_text(encoding="utf-8"))
@@ -833,12 +833,42 @@ class LawSets(unittest.TestCase):
             md = Path(t) / "r.md"
             run(SKILL / "scripts" / "report.py", out, "-o", md)
             self.assertIn("比較対象の外の法律 4 本", md.read_text(encoding="utf-8"))
+            r = run(SKILL / "scripts" / "lawset.py", "hits",      # re-run: reasons are replaced, not appended
+                    "--search", f"JP:排出基準={EGOV_HAISHUTSU}", "--comparison", withdb, "-o", withdb)
+            again = json.loads(withdb.read_text(encoding="utf-8"))
+            self.assertEqual(again["omission_check"], comp["omission_check"])
             for c in comp["omission_check"]["candidates"]:
                 c["decision"] = "declined"
             r, out = self._verify(comp, t)
             v = json.loads(out.read_text(encoding="utf-8"))
             self.assertFalse([x for x in v["verification"]["results"]
                               if x["check"] == "V7" and x["level"] == "warn" and "外の法律" in x["message"]])
+
+
+    def test_db_search_keeps_relative_paths_and_skips_old_versions(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / "sub" / "c.json"
+            r = run(SKILL / "scripts" / "lawset.py", "hits", "--search", f"CN:所称公害={FLK_KOUGAI}",
+                    "--comparison", EXAMPLE, "-o", out)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            comp = json.loads(out.read_text(encoding="utf-8"))
+            self.assertFalse(Path(comp["laws"]["JP"]["file"]).is_absolute())
+            r = run(SKILL / "scripts" / "verify.py", out)
+            self.assertEqual(r.returncode, 0, r.stderr)      # the law files are still found from the new place
+            flk = Path(t) / "flk.json"
+            flk.write_text(json.dumps({"total": 2, "rows": [
+                {"law_id": "x1", "title": "中华人民共和国水法", "law_type": "法律", "status": "amended"},
+                {"law_id": "x2", "title": "中华人民共和国森林法", "law_type": "法律", "status": "in_force"}]},
+                ensure_ascii=False), encoding="utf-8")
+            r = run(SKILL / "scripts" / "lawset.py", "hits", JP_KIHON, CN_CODE, "--search", f"CN:某语={flk}")
+            e = json.loads(r.stdout)["db_search"][0]
+            self.assertEqual([x["title"] for x in e["outside_set"]], ["中华人民共和国森林法"])
+            self.assertEqual(e["not_current_skipped"], 1)
+            bad = Path(t) / "bad.json"
+            bad.write_text("{oops", encoding="utf-8")
+            r = run(SKILL / "scripts" / "lawset.py", "hits", JP_KIHON, CN_CODE, "--search", f"CN:某语={bad}")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertNotIn("Traceback", r.stderr)
 
 
 class Packaging(unittest.TestCase):

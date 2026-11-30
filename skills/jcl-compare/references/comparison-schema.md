@@ -88,9 +88,11 @@
       "note": "reviewed_hits の理由",
       "db_search": [                                 // 任意。lawset.py hits が書く(公式DBの全文検索で、法令群の外を確かめた結果)
         {"side": "CN", "query": "所称公害", "source": "国家法律法规数据库 全文検索(searchRange=2)", "retrieved_at": "...",
-         "total": 3, "truncated": false, "exact": false, "in_set": ["中华人民共和国生态环境法典"],
+         "file_mtime": null,                         // e-Gov の応答には日付がないので、日本側は retrieved_at が null で保存ファイルの更新時刻をここに
+         "total": 3, "total_unit": "law versions",   // 日本側は "sentences"(ヒットした文の数)
+         "truncated": false, "exact": false, "in_set": ["中华人民共和国生态环境法典"],
          "outside_set": [{"title": "...", "law_id": "...", "law_type": "法律", "kind": "statute", "status": "in_force",
-                          "matches": null, "snippet": null}], "repealed_skipped": 0}
+                          "matches": null, "snippet": null}], "not_current_skipped": 0}  // 古い版(已修改・已废止)にだけある法令の数
       ],
       "equivalents_considered": "代わりの仕組み(別の条・別の法律・下位法令・判例・慣行)を探した範囲。範囲外は「範囲外のため未確認」"  // 必須(V11)
     }

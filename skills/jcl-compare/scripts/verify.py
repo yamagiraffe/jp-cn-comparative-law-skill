@@ -343,15 +343,32 @@ def main():
         if not db:
             R.add("info", "V7", where, "公式DBの全文検索(lawset.py hits)は未記録。法令群の外は確かめていない")
             return
+        in_set = {short_title(law_title(x)) for x in laws[side]} | {law_id(x) for x in laws[side]}
         for e in db if isinstance(db, list) else [db]:
+            if not isinstance(e, dict):
+                R.add("error", "V7", where, "db_search の要素はオブジェクト(lawset.py hits の出力)にする")
+                continue
             q = e.get("query")
+            stale = [t for t in e.get("in_set") or [] if short_title(t) not in in_set]
+            if stale:
+                R.add("warn", "V7", where, f"db_search で比較対象の中とされた法令が法令群にない: {'、'.join(stale)}。"
+                      "lawset.py hits --comparison で取り直す")
             if q not in terms:
                 R.add("warn", "V7", where, f"db_search の語「{q}」が search_terms にない")
             if e.get("truncated"):
                 R.add("info", "V7", where, f"「{q}」の公式DB検索は結果が途中まで(全 {e.get('total')} 件)。語を絞ると確かめやすい")
-            open_ = [r.get("title") for r in e.get("outside_set") or []
-                     if r.get("kind") == "statute" and r.get("status") != "repealed"
-                     and decided.get((side, short_title(r.get("title") or ""))) in (None, "pending")]
+            open_ = []
+            for r in e.get("outside_set") or []:
+                if not isinstance(r, dict) or r.get("kind") != "statute" or r.get("status") in ("repealed", "amended"):
+                    continue
+                t = short_title(r.get("title") or "")
+                if t in in_set or r.get("law_id") in in_set:
+                    continue   # added to the set after the search
+                dec = decided.get((side, t))
+                if dec == "added":
+                    R.add("warn", "V7", where, f"omission_check で added とした {r.get('title')} が法令群に入っていない")
+                elif dec in (None, "pending"):
+                    open_.append(r.get("title"))
             if open_ and not e.get("truncated"):
                 R.add("warn", "V7", where,
                       f"比較対象の外の法律 {len(open_)} 本にも「{q}」がある({'、'.join(open_[:5])}"
