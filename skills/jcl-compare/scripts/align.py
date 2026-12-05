@@ -30,7 +30,7 @@ each file is read from its jurisdiction, and --embeddings takes the embed.py cac
 of every law (article ids carry the law id, so the caches are simply merged).
 
 Flow A compares EVERY JP article with EVERY CN article: it costs no model tokens
-(537 x 1,242 articles take about 10 seconds), so nothing is narrowed with a law map
+(533 x 1,242 articles take about 10 seconds), so nothing is narrowed with a law map
 and no CN article drops out unseen. A law map narrows candidates only in flow B
 (bundle.py), where a model reads the articles; --map is refused here. Instead, with
 embeddings the output carries "chapter_map" (for each JP chapter, the CN chapters its

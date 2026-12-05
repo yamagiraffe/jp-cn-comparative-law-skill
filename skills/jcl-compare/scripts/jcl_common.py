@@ -475,11 +475,14 @@ def collapse_units(rows: list[dict], units: list[dict], full: dict) -> list[dict
     for u in units:
         for p in prefixes(u["chapter"]):
             under.setdefault(p, []).append(u["chapter"])
+    for u in units:  # articles directly under a part (no chapter) belong to that part too
+        if u["chapter"] in under:
+            under[u["chapter"]].insert(0, u["chapter"])
     whole = {p for p, kids in under.items() if len(kids) > 1 and all(full.get(k) for k in kids)}
     by_sel = {r["chapter"]: r for r in rows}
     out, done = [], set()
     for r in rows:
-        top = next((p for p in prefixes(r["chapter"]) if p in whole), None)
+        top = next((p for p in prefixes(r["chapter"]) + [r["chapter"]] if p in whole), None)
         if top is None:
             out.append(r)
         elif top not in done:

@@ -129,7 +129,8 @@
         "subagent": "軽量モデルのサブエージェント",
         "self": "エージェント自身",
         "default": "言語モデル"
-      }
+      },
+      "llm_unnarrowed": "対応候補は、{reader}が条文を読んで判定した(中国側は対象範囲の全条を候補にした)。"
     }
   },
   "en": {
@@ -329,7 +330,8 @@
         "subagent": "lightweight sub-agents",
         "self": "the agent itself",
         "default": "a language model"
-      }
+      },
+      "llm_unnarrowed": "Correspondence candidates were chosen by {reader} reading the articles (every Chinese article in scope was a candidate)."
     }
   },
   "zh": {
@@ -529,7 +531,8 @@
         "subagent": "轻量模型的子代理",
         "self": "代理本身",
         "default": "语言模型"
-      }
+      },
+      "llm_unnarrowed": "对应候选由{reader}阅读条文后判定(中国方面以范围内的全部条文为候选)。"
     }
   }
 }

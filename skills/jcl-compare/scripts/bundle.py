@@ -385,11 +385,11 @@ def cmd_make(args):
     for u in unit_rows:
         t3 = u["estimate"]["tier3_self"]["input_tokens"]
         if t3 > args.warn_tokens:
-            warnings.append(f"「{u['title']}」の束だけで約{t3:,} トークン(段階3で1回の実行に読む量の下限)。"
+            warnings.append(f"「{u['title']}」の束だけで約{t3:,} トークン(エージェント自身が1回の実行で読む量の下限)。"
                             f"目安 {args.warn_tokens:,} を超えています。この単位をさらに章で分ける(--chapter-jp を付け、別の --out-dir に make する)、"
-                            "map を狭める、段階2か埋め込みを使う、のどれかをユーザーに提案すること")
+                            "map を狭める、サブエージェントか埋め込み(系統A)を使う、のどれかをユーザーに提案すること")
     if est["tier2_subagents"]["input_tokens"] > args.warn_total:
-        warnings.append(f"全体で段階2 約{est['tier2_subagents']['input_tokens']:,} / 段階3 約{est['tier3_self']['input_tokens']:,} "
+        warnings.append(f"全体でサブエージェント 約{est['tier2_subagents']['input_tokens']:,} / エージェント自身 約{est['tier3_self']['input_tokens']:,} "
                         f"トークン。目安 {args.warn_total:,} を超えています。範囲を狭めるか埋め込みを準備することをユーザーに提案し、"
                         "了承なしに進めないこと")
     rel = lambda f: os.path.relpath(Path(f).resolve(), out)  # noqa: E731  (work/ can be moved as a whole)
@@ -415,17 +415,17 @@ def cmd_make(args):
                       "rescue_upper_bound": manifest["rescue"]["upper_bound"], "manifest": str(out / "manifest.json")},
                      ensure_ascii=False, indent=1))
     print(f"[info] 束 {len(bundles)} 個(日本 {len(J)} 条)。推定トークン(±30%):\n"
-          f"  段階2 サブエージェント: 入力 約{t2['input_tokens']:,} / 出力 約{t2['output_tokens']:,}"
+          f"  サブエージェント: 入力 約{t2['input_tokens']:,} / 出力 約{t2['output_tokens']:,}"
           f"(メインの文脈への追加 約{t2['main_context_tokens']:,})\n"
-          f"  段階3 エージェント自身: 入力 約{t3['input_tokens']:,} / 出力 約{t3['output_tokens']:,}"
+          f"  エージェント自身: 入力 約{t3['input_tokens']:,} / 出力 約{t3['output_tokens']:,}"
           f"(すべてメインの文脈に入る。以後のターンでも読み直されるので下限の目安)\n"
           f"  参考: 絞らなければ中国側の条文だけで 約{unnarrowed:,}", file=sys.stderr)
     if len(unit_rows) > 1:
         print("[info] 単位ごと(1単位ずつ別の実行で判定し、merge --unit で単位ごとの候補ファイルを作る):", file=sys.stderr)
         for u in unit_rows:
             e = u["estimate"]
-            print(f"  {u['title']}({u['id']}): 束 {len(u['bundles'])} 個、段階2 約{e['tier2_subagents']['input_tokens']:,}"
-                  f" / 段階3 約{e['tier3_self']['input_tokens']:,}", file=sys.stderr)
+            print(f"  {u['title']}({u['id']}): 束 {len(u['bundles'])} 個、サブエージェント 約{e['tier2_subagents']['input_tokens']:,}"
+                  f" / エージェント自身 約{e['tier3_self']['input_tokens']:,}", file=sys.stderr)
     for w in warnings:
         print(f"[warn] トークンが多すぎます: {w}", file=sys.stderr)
     if unmapped:
@@ -438,9 +438,36 @@ def cmd_make(args):
             print(f"  … ほか {len(unmapped) - 30} 個(manifest.json の unmapped_cn)", file=sys.stderr)
     if excluded:
         print(f"[info] 理由つきで外した中国の編・章: {len(excluded)} 個", file=sys.stderr)
-    print(f"[info] 拾い直し(bundle.py rescue)の上限: 段階2 約{rescue_t2:,} / 段階3 約{rescue_t3:,} トークン"
+    print(f"[info] 拾い直し(bundle.py rescue)の上限: サブエージェント 約{rescue_t2:,} / エージェント自身 約{rescue_t3:,} トークン"
           "(日本の全条の確信度が低かった場合。実際は確信度 0.5 未満の条だけなので、ふつうはずっと少ない)。"
           "束の推定と一緒にユーザーに示して了承を得る", file=sys.stderr)
+
+
+def write_llm_md(out, path):
+    """Markdown view of a flow-B candidates file (also after rescue)."""
+    uid = out.get("unit")
+    L = [f"# 対応候補: {out['jp']['title']} × {out['cn']['title']}(モデルの判定)", "",
+         "モデルが条文を読んで選んだ候補。必ず両条文を読んで確定すること。中国側の「選ばれなかった条」は、"
+         "日本側に対応がない可能性がある(ただし束の候補プールに入っていた範囲でだけ)。"
+         + ("「拾い直し」の印の候補は、map の外の条の冒頭だけで選んだもの。" if out.get("rescue") else ""), "",
+         "## 日本の各条 → 中国の候補", ""]
+    for r in out["jp_to_cn"]:
+        mark = " (対応なし)" if r["no_clear_counterpart"] else ""
+        L.append(f"- **{r['label']}** {r['caption'] or ''}{mark}: " +
+                 "; ".join(f"{c['label']}({c['score']:.1f}{'、拾い直し' if c.get('rescued') else ''}: {c['why'] or ''})"
+                           for c in r["candidates"]))
+    L += ["", "## 中国側でどの日本の条にも選ばれなかった条", ""]
+    L.append("(単位ごとの結果なので判定しない。ほかの単位の日本の法令が選ぶかもしれない)" if uid else
+             "、".join(r["label"] for r in out["cn_to_jp"] if r["no_clear_counterpart"]) or "なし")
+    Path(path).write_text("\n".join(L) + "\n", encoding="utf-8")
+
+
+def llm_mutual(jp_to_cn, cn_to_jp):
+    """Pairs that are each other's best candidate (by confidence; ties: the earlier listed)."""
+    best_jp = {r["id"]: r["candidates"][0]["id"] for r in cn_to_jp if r["candidates"]}
+    return [{"jp": r["id"], "jp_label": r["label"], "cn": r["candidates"][0]["id"], "cn_label": r["candidates"][0]["label"],
+             "confidence": r["candidates"][0]["score"]}
+            for r in jp_to_cn if r["candidates"] and best_jp.get(r["candidates"][0]["id"]) == r["id"]]
 
 
 def collect_answers(d, man, bundles) -> dict:
@@ -576,18 +603,7 @@ def cmd_merge(args):
            "jp_to_cn": jp_to_cn, "cn_to_jp": cn_to_jp}
     dump_json(out, args.output)
     if args.md:
-        L = [f"# 対応候補: {out['jp']['title']} × {out['cn']['title']}(モデルの判定)", "",
-             "モデルが条文を読んで選んだ候補。必ず両条文を読んで確定すること。中国側の「選ばれなかった条」は、"
-             "日本側に対応がない可能性がある(ただし束の候補プールに入っていた範囲でだけ)。", "",
-             "## 日本の各条 → 中国の候補", ""]
-        for r in jp_to_cn:
-            mark = " (対応なし)" if r["no_clear_counterpart"] else ""
-            L.append(f"- **{r['label']}** {r['caption'] or ''}{mark}: " +
-                     "; ".join(f"{c['label']}({c['score']:.1f}: {c['why'] or ''})" for c in r["candidates"]))
-        L += ["", "## 中国側でどの日本の条にも選ばれなかった条", ""]
-        L.append("(単位ごとの結果なので判定しない。ほかの単位の日本の法令が選ぶかもしれない)" if uid else
-                 "、".join(r["label"] for r in cn_to_jp if r["no_clear_counterpart"]) or "なし")
-        Path(args.md).write_text("\n".join(L) + "\n", encoding="utf-8")
+        write_llm_md(out, args.md)
     print(f"[info] 日本 {len(jp_to_cn)} 条の候補を統合(対応なし {sum(r['no_clear_counterpart'] for r in jp_to_cn)} 条、"
           f"相互に最上位 {len(mutual)} 組)", file=sys.stderr)
 
@@ -621,9 +637,17 @@ def cmd_rescue(args):
     if out == d.resolve():
         sys.exit("--out-dir は束のフォルダとは別にしてください")
     out.mkdir(parents=True, exist_ok=True)
+    if (out / "manifest.json").exists():
+        prev = load_json(out / "manifest.json")
+        if prev.get("kind") == "rescue" and \
+                (out / prev["base"]["candidates"]).resolve() != Path(args.candidates).resolve():
+            sys.exit(f"{out} は別の候補ファイル({prev['base']['candidates']})の拾い直しです。単位ごとに別の --out-dir "
+                     "(work/rescue/<法令> など)にしてください")
     for old in list(out.glob("rescue_*.md")) + list(out.glob("rescue_*.answer.json")):
         old.unlink()
     bundles = rescue_bundles(weak, C, pools, owner, args, titles, multi, out=out)
+    covered = {j for b in bundles for j in b["jp"]}
+    whole_pool = [a["id"] for a in weak if a["id"] not in covered]
     est = estimate(bundles, args.subagent_overhead)
     units = {b["unit"] for b in bundles} | {a["id"].split(":")[1] for a in weak}
     bound = sum(u["rescue_upper_bound"]["tier3_self"]["input_tokens"] for u in man.get("units") or [] if u["id"] in units) \
@@ -632,16 +656,22 @@ def cmd_rescue(args):
     manifest = {"schema": MANIFEST, "kind": "rescue", "jp": [{**e, "file": rel(d / e["file"])} for e in man["jp"]],
                 "cn": [{**e, "file": rel(d / e["file"])} for e in man["cn"]], "top": args.top,
                 "base": {"bundles": rel(d), "candidates": rel(args.candidates)}, "threshold": args.threshold,
-                "excerpt": args.excerpt, "weak_jp": [a["id"] for a in weak], "bundles": bundles, "estimate": est,
+                "excerpt": args.excerpt, "weak_jp": sorted(covered, key=[a["id"] for a in weak].index),
+                "weak_jp_whole_pool": whole_pool, "bundles": bundles, "estimate": est,
                 "upper_bound_tier3": bound}
     dump_json(manifest, out / "manifest.json")
     t2, t3 = est["tier2_subagents"], est["tier3_self"]
     print(json.dumps({"weak_jp_articles": len(weak), "bundles": len(bundles), "estimate": est,
                       "upper_bound_tier3": bound, "manifest": str(out / "manifest.json")}, ensure_ascii=False, indent=1))
-    print(f"[info] 確信度 {args.threshold} 未満か候補なしの日本の条 {len(weak)} 条 → 拾い直しの束 {len(bundles)} 個。推定トークン:\n"
-          f"  段階2 サブエージェント: 入力 約{t2['input_tokens']:,} / 段階3 エージェント自身: 入力 約{t3['input_tokens']:,}"
+    print(f"[info] 確信度 {args.threshold} 未満か候補なしの日本の条 {len(weak)} 条のうち {len(covered)} 条 → 拾い直しの束 {len(bundles)} 個"
+          + (f"(残り {len(whole_pool)} 条は候補プールが中国側全体だったので対象外)" if whole_pool else "") + "。推定トークン:\n"
+          f"  サブエージェント: 入力 約{t2['input_tokens']:,} / エージェント自身: 入力 約{t3['input_tokens']:,}"
           f"(make で示した上限 約{bound:,})", file=sys.stderr)
-    if t3["input_tokens"] > bound:
+    same = (args.size_rescue, args.excerpt) == (rs.get("size"), rs.get("excerpt"))
+    if not same:
+        print("[warn] --size / --excerpt が make のときと違うので、make で示した上限とは比べられません。"
+              "推定をユーザーに示し、了承を得てから読むこと", file=sys.stderr)
+    elif t3["input_tokens"] > bound * 1.05:  # answer paths differ in length between the two runs
         print("[warn] 了承を得た上限を超えています。推定をユーザーに示し、了承を得てから読むこと", file=sys.stderr)
     if not bundles:
         print("[info] 拾い直す条はありません(候補プールが中国側全体だった条は対象外)", file=sys.stderr)
@@ -689,11 +719,19 @@ def merge_rescue(d, man, args, jlaws, claws, jidx, cidx):
                 row["no_clear_counterpart"] = False
         r["candidates"].sort(key=lambda c: -(c.get("score") or 0))
         r["no_clear_counterpart"] = False
+    for row in cand.get("cn_to_jp") or []:
+        row["candidates"].sort(key=lambda c: -(c.get("score") or 0))
+    cand["mutual_best"] = llm_mutual(cand.get("jp_to_cn") or [], cand.get("cn_to_jp") or [])
+    cand.setdefault("cn", {})["articles"] = len(cand.get("cn_to_jp") or [])
+    first = cand.get("rescue") is None
     cand["rescue"] = {"threshold": man.get("threshold"), "excerpt": man.get("excerpt"),
                       "jp_articles": len(man.get("weak_jp") or []), "bundles": len(man["bundles"]),
                       "added_candidates": added}
-    cand["method"] = (cand.get("method") or "") + "。確信度の低い条は map の外の中国の条(冒頭だけ)から拾い直した(rescued: true)"
-    dump_json(cand, args.output)
+    if first:
+        cand["method"] = (cand.get("method") or "") + "。確信度の低い条は map の外の中国の条(冒頭だけ)から拾い直した(rescued: true)"
+    dump_json(cand, base if args.output == "-" else args.output)
+    if args.md:
+        write_llm_md(cand, args.md)
     print(f"[info] 拾い直し: 日本 {len(rows)} 条を判定、候補を {added} 件追加(rescued: true)", file=sys.stderr)
 
 

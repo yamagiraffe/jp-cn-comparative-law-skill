@@ -462,7 +462,7 @@ class Evaluation(unittest.TestCase):
 
 @unittest.skipUnless(JP_ROKEI.exists() and CN_LAODONG.exists(), "labor fixtures missing")
 class Bundles(unittest.TestCase):
-    """段階2・3: 章で絞った束と推定トークン数、モデルの答えの検査と統合。"""
+    """系統B: 章で絞った束と推定トークン数、モデルの答えの検査と統合。"""
 
     MAP = {"groups": [{"jp": ["期間の定めのある労働契約"], "cn": ["劳动合同的订立", "劳动合同的解除和终止"]},
                       {"jp": ["16"], "cn": ["劳动合同的解除和终止"]}]}
@@ -858,10 +858,19 @@ class LawSets(unittest.TestCase):
                 encoding="utf-8")
             self.assertNotEqual(run(SKILL / "scripts" / "bundle.py", "merge", Path(t) / "r", "-o", c).returncode, 0)
             bad.write_text(keep, encoding="utf-8")
-            r = run(SKILL / "scripts" / "bundle.py", "merge", Path(t) / "r", "-o", c)
-            self.assertEqual(r.returncode, 0, r.stderr)
+            r = run(SKILL / "scripts" / "bundle.py", "merge", Path(t) / "r", "--md", Path(t) / "c.md")
+            self.assertEqual(r.returncode, 0, r.stderr)   # without -o: written back to the candidates file
             cand = json.loads(c.read_text(encoding="utf-8"))
             self.assertEqual(cand["rescue"]["added_candidates"], len(b0["jp"]))
+            self.assertIn("拾い直し", (Path(t) / "c.md").read_text(encoding="utf-8"))
+            self.assertEqual(cand["cn"]["articles"], len(cand["cn_to_jp"]))
+            hit = next(x for x in cand["cn_to_jp"] if x["id"] == b0["cn_pool"][0])
+            self.assertEqual([c_["score"] for c_ in hit["candidates"]],
+                             sorted((c_["score"] for c_ in hit["candidates"]), reverse=True))
+            other = Path(t) / "other.json"
+            other.write_text(c.read_text(encoding="utf-8"), encoding="utf-8")
+            r = run(SKILL / "scripts" / "bundle.py", "rescue", Path(t) / "b", "--candidates", other, "--out-dir", Path(t) / "r")
+            self.assertIn("別の候補ファイル", r.stderr)   # one rescue folder per candidates file (per unit)
             row = next(x for x in cand["jp_to_cn"] if x["id"] == b0["jp"][0])
             self.assertEqual(row["candidates"][0]["id"], b0["cn_pool"][0])   # 0.4 rescued ranks above 0.2
             self.assertTrue(row["candidates"][0]["rescued"])
@@ -903,6 +912,30 @@ class LawSets(unittest.TestCase):
             comp["candidate_search"] = {"flow": "dictionary"}
             r, _ = self._verify(comp, t)
             self.assertIn("[error] V15 candidate_search", r.stderr)
+            comp["candidate_search"] = {"flow": "llm", "reader": "haiku"}
+            r, _ = self._verify(comp, t)
+            self.assertIn("[error] V15 candidate_search.reader", r.stderr)
+            comp["candidate_search"] = {"flow": "embedding"}
+            comp["law_map"][0]["note"] = "align.py の最上位候補から自動で作った下書き(日本 3 条の最上位候補の置き場所)。条文を読んで直すこと"
+            r, _ = self._verify(comp, t)
+            self.assertIn("下書きのまま", r.stderr)
+            # one law per side, flow B without a map: the report does not claim any narrowing
+            one = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+            for s_ in ("JP", "CN"):
+                one["laws"][s_]["file"] = str((EXAMPLE.parent / one["laws"][s_]["file"]).resolve())
+            one["candidate_search"] = {"flow": "llm", "reader": "subagent"}
+            r, out = self._verify(one, t)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            run(SKILL / "scripts" / "report.py", out, "-o", md)
+            text = md.read_text(encoding="utf-8")
+            self.assertIn("軽量モデルのサブエージェントが条文を読んで判定した(中国側は対象範囲の全条", text)
+            self.assertNotIn("対応表で絞った", text)
+
+    def test_narrowed_ranking_ignores_answers_outside_the_pool(self):
+        import evaluate
+        rows = [{"gold": {"c2"}, "cands": [("c1", {"s": 0.9, "in_pool": True}), ("c2", {"s": 0.1, "in_pool": False})]}]
+        self.assertEqual(evaluate.ranking_metrics(rows, lambda x: x["s"])["R@3"], 1.0)
+        self.assertEqual(evaluate.ranking_metrics(rows, lambda x: x["s"], keep=lambda x: x["in_pool"])["R@3"], 0.0)
 
     def test_cited_laws_for_the_omission_check(self):
         r = run(SKILL / "scripts" / "lawset.py", "cited", JP_ROKEI, CN_LAODONG)

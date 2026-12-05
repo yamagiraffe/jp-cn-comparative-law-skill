@@ -135,14 +135,17 @@ def rows_from_candidates(gold_path: Path, cand_path: Path):
 
 
 # ------------------------------------------------------------------ metrics
-def ranking_metrics(rows, scorer):
+def ranking_metrics(rows, scorer, keep=None):
+    """keep: a predicate on a candidate's features; candidates it rejects are not ranked at all
+    (e.g. outside the map's pool, which flow B never shows)."""
     p1 = r3 = r10 = mrr = 0.0
     n = 0
     for r in rows:
         if not r["gold"]:
             continue
         n += 1
-        ranked = [cid for cid, x in sorted(r["cands"], key=lambda t: -scorer(t[1]))]
+        cands = [t for t in r["cands"] if keep is None or keep(t[1])]
+        ranked = [cid for cid, x in sorted(cands, key=lambda t: -scorer(t[1]))]
         first = next((i for i, cid in enumerate(ranked) if cid in r["gold"]), None)
         if first is not None:
             p1 += first == 0
@@ -238,14 +241,14 @@ def main():
             res = {f"単一特徴: {f}": ranking_metrics(rows, lambda x, f=f: x[f]) for f in ("lexical", "position")}
             res["形の近さ(埋め込みなしの align.py)"] = ranking_metrics(rows, lambda x: x["form"])
             if pool_recall(rows) is not None:
-                res["形の近さ、map で絞った場合"] = ranking_metrics(rows, lambda x: x["form"] if x["in_pool"] else -1e9)
+                res["形の近さ、map で絞った場合"] = ranking_metrics(rows, lambda x: x["form"], keep=lambda x: x["in_pool"])
             if args.embeddings_dir:
                 res["単一特徴: semantic(埋め込み)"] = ranking_metrics(rows, lambda x: x["semantic"])
                 for w in SEM_WEIGHTS[:-1]:
                     res[f"形 + 意味(s={w})"] = ranking_metrics(rows, lambda x, w=w: x[f"mix{w}"])
                 if pool_recall(rows) is not None:
                     res["形 + 意味(s=0.85)、map で絞った場合"] = ranking_metrics(
-                        rows, lambda x: x["pool_mix"] if "pool_mix" in x else -1e9)
+                        rows, lambda x: x["pool_mix"], keep=lambda x: x["in_pool"])
             out["results"][name] = res
             L += table(name, res)
             pr = pool_recall(rows)

@@ -554,6 +554,10 @@ def main():
                 R.add("info", "V15", "candidate_search", "拾い直し(bundle.py rescue)をしていません。map の外の対応は探していない")
         elif unmapped:
             R.add("info", "V15", "law_map", f"law_map にない中国の編・章 {len(unmapped)} 個(候補は全条から探したので情報のみ): {shown}")
+        drafts = [i for i, g in enumerate(lm) if isinstance(g, dict) and "自動で作った下書き" in str(g.get("note") or "")]
+        if drafts:
+            R.add("info", "V15", "law_map", f"law_map[{drafts[0]}] など {len(drafts)} 組は align.py の下書きのままです。"
+                  "条文を読んで直し、note を書き換えること")
 
     comp["verification"] = {
         "tool": "jcl-compare/verify.py 0.4.0",
