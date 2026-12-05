@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rank article-alignment CANDIDATES between a JP and a CN jcl-law file (tier 1: embeddings).
+"""Rank article-alignment CANDIDATES between JP and CN jcl-law files (flow A: embeddings).
 
 This script never decides the final correspondence. It ranks candidates so the
 agent can read the right articles; the agent confirms or rejects each pair in
@@ -28,15 +28,22 @@ structural approaches, and no "no clear counterpart" flag is produced.
 Law sets (one-to-many, many-to-many): give every law of both sides; the side of
 each file is read from its jurisdiction, and --embeddings takes the embed.py cache
 of every law (article ids carry the law id, so the caches are simply merged).
---map (the map.json of bundle.py, laws named by id or title) restricts each JP
-article's candidates to the CN articles its group allows, which is faster and
-keeps candidates inside the right law or chapter.
+
+Flow A compares EVERY JP article with EVERY CN article: it costs no model tokens
+(537 x 1,242 articles take about 10 seconds), so nothing is narrowed with a law map
+and no CN article drops out unseen. A law map narrows candidates only in flow B
+(bundle.py), where a model reads the articles; --map is refused here. Instead, with
+embeddings the output carries "chapter_map" (for each JP chapter, the CN chapters its
+articles' best candidates fall in) and "law_map_draft", a draft of the comparison
+JSON's law_map for the report. Read the articles and correct it; it narrows nothing.
+--md-dir writes the candidate tables split per JP law (one file per law, with a
+token estimate), so that one run reads one law (split runs).
 
 Usage:
   align.py LAW.json ... [-o candidates.json] [--md candidates.md] [--top 3]
            [--approach functional|textual|structural]
            [--chapter-jp 総則] [--chapter-cn 总则]   # restrict to chapters/parts (may name a law: 大気汚染防止法:第二章)
-           [--map map.json]
+           [--md-dir DIR]                            # per JP law: jp_<law id>.md, cn_to_jp.md, chapter_map.md
            [--embeddings EMB.json ...] [--semantic-weight 0.85] [--sem-threshold T]   # T: per model (e5-large 0.87, MiniLM 0.62)
 """
 from __future__ import annotations
@@ -49,8 +56,8 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jcl_common import (dump_json, law_id, law_title, load_json, load_law, load_sides, norm_text,  # noqa: E402
-                        path_matches, plan_pools, select_articles, short_title)
+from jcl_common import (chapter_unit, dump_json, est_tokens, law_id, law_title, load_json, load_law,  # noqa: E402
+                        load_sides, norm_text, path_matches, select_articles, short_title)
 from kanji_map import to_common  # noqa: E402
 
 CJK = re.compile(r"[一-鿿]")
@@ -218,6 +225,38 @@ def outline(profiles):
     return groups
 
 
+def chapter_map(jp_to_cn, jarts, carts, unit, share=0.2):
+    """Where the best candidates of each JP chapter fall, by CN chapter (flow A, for the report's law_map).
+
+    Counts only JP articles that are not flagged "no clear counterpart". A CN chapter goes into the
+    draft group of a JP chapter when it holds the best candidate of at least `share` of the counted
+    articles (and at least 2), or when it is the most frequent one. It is a draft: it narrows nothing."""
+    rows, index = [], {}
+    for r in jp_to_cn:
+        jsel, jdisp = unit(r["id"], jarts)
+        if jsel not in index:
+            index[jsel] = len(rows)
+            rows.append({"jp": jsel, "jp_display": jdisp, "jp_articles": 0, "counted": 0, "cn": {}})
+        row = rows[index[jsel]]
+        row["jp_articles"] += 1
+        if r["no_clear_counterpart"] or not r["candidates"]:
+            continue
+        row["counted"] += 1
+        csel, cdisp = unit(r["candidates"][0]["id"], carts)
+        c = row["cn"].setdefault(csel, {"chapter": csel, "display": cdisp, "top1": 0})
+        c["top1"] += 1
+    draft = []
+    for row in rows:
+        cs = sorted(row["cn"].values(), key=lambda c: -c["top1"])
+        row["cn"] = cs
+        keep = [c["chapter"] for i, c in enumerate(cs) if i == 0 or (c["top1"] >= 2 and c["top1"] >= share * row["counted"])]
+        if keep:
+            draft.append({"jp": [row["jp"]], "cn": keep,
+                          "note": f"align.py の最上位候補から自動で作った下書き(日本 {row['counted']} 条の最上位候補の置き場所)。"
+                                  "条文を読んで直すこと"})
+    return rows, draft
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("laws", nargs="+", help="jcl-law files of both countries (side read from jurisdiction)")
@@ -228,11 +267,15 @@ def main():
     ap.add_argument("--chapter-cn")
     ap.add_argument("--approach", default="functional", choices=sorted(FORM_WEIGHTS))
     ap.add_argument("--embeddings", nargs="+", metavar="EMB", help="embed.py の出力(両国のすべての法令の分。順不同)")
-    ap.add_argument("--map", help="bundle.py と同じ map.json。日本の各条の候補を、その組の中国の条に限る")
+    ap.add_argument("--md-dir", help="候補表を日本の法令ごとに分けて書くフォルダ(1回の実行で1法令ずつ読むため)")
+    ap.add_argument("--map", help=argparse.SUPPRESS)  # refused: law maps narrow candidates only in flow B (bundle.py)
     ap.add_argument("--semantic-weight", type=float, default=SEMANTIC_WEIGHT)
     ap.add_argument("--sem-threshold", type=float, default=None,
                     help="最上位の意味の類似がこれ未満なら「明確な対応なし?」(埋め込みありのときだけ)")
     args = ap.parse_args()
+    if args.map:
+        sys.exit("align.py は系統A(埋め込み)の道具で、map で絞りません(全条どうしを比べてもトークンはかからないため)。"
+                 "map で絞るのは系統B(bundle.py: モデルが条文を読んで判定する)だけです。--map を外して実行してください")
     fw = FORM_WEIGHTS[args.approach]
 
     sides = load_sides(args.laws)
@@ -255,15 +298,11 @@ def main():
     J, C = side_profile(jlaws, args.chapter_jp), side_profile(claws, args.chapter_cn)
     if not J or not C:
         sys.exit("比較対象の条文が 0 件です(--chapter 指定を確認)")
-    groups = (load_json(args.map).get("groups") or []) if args.map else []
     jarts = {a["id"]: a for lw in jlaws for a in lw.get("articles") or []}
     carts = {a["id"]: a for lw in claws for a in lw.get("articles") or []}
-    pools, warns = plan_pools(jlaws, claws, [jarts[x["id"]] for x in J], [carts[x["id"]] for x in C], groups)
-    for w in warns:
-        print(f"[warn] {w}", file=sys.stderr)
-    allowed = {(j, c) for j, cs in pools.items() for c in cs}
+    owner = {a["id"]: lw for lw in jlaws + claws for a in lw.get("articles") or []}
     vectorize(J, C)
-    matrix = {(j["id"], c["id"]): form_score(j, c, fw) for j in J for c in C if (j["id"], c["id"]) in allowed}
+    matrix = {(j["id"], c["id"]): form_score(j, c, fw) for j in J for c in C}
     sem, model = {}, None
     if args.embeddings:
         ej = load_embeddings_many(args.embeddings, jlaws, [x["id"] for x in J])
@@ -283,10 +322,7 @@ def main():
     def top_for(side, all_others, key):
         res = []
         for x in side:
-            others = [o for o in all_others if key(x, o) in matrix]
-            if not others:
-                res.append((x, None, []))
-                continue
+            others = all_others
             base = [matrix[key(x, o)][0] for o in others]
             if sem:
                 sv = [sem[key(x, o)] for o in others]
@@ -318,15 +354,18 @@ def main():
         return None if best_sem is None else best_sem < args.sem_threshold
 
     mode = "embedding" if sem else "form_only"
+
+    def unit(aid, arts):
+        return chapter_unit(arts[aid], owner[aid])
     out = {
         "schema": SCHEMA,
         "jp": {"file": sides["JP"][0][0], "files": [f for f, _ in sides["JP"]],
                "title": " + ".join(law_title(x) for x in jlaws), "articles": len(J)},
         "cn": {"file": sides["CN"][0][0], "files": [f for f, _ in sides["CN"]],
                "title": " + ".join(law_title(x) for x in claws), "articles": len(C)},
-        "map": groups or None,
         "approach": args.approach,
         "mode": mode,
+        "flow": "embedding" if sem else None,   # flow A; form-only ranking is for the textual / structural approaches
         "method": ("並べ替えは (1-{s})×z(形の近さ) + {s}×z(意味の類似 semantic、{m})。形の近さ = 漢字 {wb} + 位置 {wp}。"
                    "候補であり確定ではない".format(s=s_w, m=model, wb=fw[0], wp=fw[1]) if sem else
                    "形の近さ(漢字 {} + 位置 {})だけで並べた。機能による対応は測っていない。候補であり確定ではない".format(*fw)),
@@ -343,43 +382,83 @@ def main():
                                        "cn_label": next(c["label"] for c in C if c["id"] == b),
                                        "semantic": round(sem[(x["id"], b)], 3)})
     for x, bs, cands in cn_top:
-        if not cands and groups:
-            continue  # outside every group of the map: not compared at all
         out["cn_to_jp"].append({"id": x["id"], "label": x["label"], "chapter": x["chapter"],
                                 "excerpt": x["excerpt"], "no_clear_counterpart": no_cp(bs),
                                 "candidates": [cand(o, s, r, m) for o, s, r, m in cands]})
     if args.approach == "structural":
         out["structure_outline"] = {"JP": outline(J), "CN": outline(C)}
+    if sem:
+        out["chapter_map"], out["law_map_draft"] = chapter_map(out["jp_to_cn"], jarts, carts, unit)
     dump_json(out, args.output)
 
     def cfmt(c):
         sm = c["detail"].get("semantic")
         return f"{c['label']}(" + (f"意味 {sm:.2f}, " if sm is not None else "") + f"形 {c['score']:.2f})"
 
-    if args.md:
-        L = [f"# 対応候補: {out['jp']['title']} × {out['cn']['title']}(アプローチ: {args.approach})", "",
-             "スコアは候補の並べ替え用。必ず両条文を読んで確定すること。"
-             + (f"並びは埋め込み({model})による意味の類似を主にしている。" if sem else
-                "**埋め込みなし: 漢字の重なり" + ("と位置" if fw[1] else "") + "だけの並び。機能による対応は測っていない。**"), ""]
+    def head(title):
+        return [f"# {title}(アプローチ: {args.approach})", "",
+                "スコアは候補の並べ替え用。必ず両条文を読んで確定すること。"
+                + (f"並びは埋め込み({model})による意味の類似を主にしている。日本の全条 × 中国の全条を比べた(map で絞っていない)。"
+                   if sem else "**埋め込みなし: 漢字の重なり" + ("と位置" if fw[1] else "") + "だけの並び。機能による対応は測っていない。**"), ""]
+
+    def jp_lines(rows, mutual):
+        L = []
         if sem:
             L += ["## 相互に最上位の組(強い候補)", "", "| 日本 | 中国 | 意味の類似 |", "|---|---|---|"]
-            L += [f"| {m['jp_label']} | {m['cn_label']} | {m['semantic']:.2f} |" for m in out["mutual_best"]]
-        if "structure_outline" in out:
-            L += ["", "## 構成の対照(構造比較用)", ""]
-            for side, name in (("JP", "日本"), ("CN", "中国")):
-                L += [f"### {name}", "", "| 編・章・節 | 条 | 条数 | 見出しの例 |", "|---|---|---|---|"]
-                L += [f"| {g['chapter'] or '(章なし)'} | {g['first']}〜{g['last']} | {g['count']} | {'、'.join(g['captions'])} |"
-                      for g in out["structure_outline"][side]]
-                L.append("")
+            L += [f"| {m['jp_label']} | {m['cn_label']} | {m['semantic']:.2f} |" for m in mutual]
         L += ["", "## 日本の各条 → 中国の候補", ""]
-        for r in out["jp_to_cn"]:
+        for r in rows:
             mark = " (明確な対応なし?)" if r["no_clear_counterpart"] else ""
             L.append(f"- **{r['label']}** {r['caption'] or ''}{mark}: " + "; ".join(cfmt(c) for c in r["candidates"]))
-        L += ["", "## 中国の各条 → 日本の候補", ""]
+        return L
+
+    def cn_lines():
+        L = ["", "## 中国の各条 → 日本の候補", ""]
         for r in out["cn_to_jp"]:
             mark = " (明確な対応なし?)" if r["no_clear_counterpart"] else ""
             L.append(f"- **{r['label']}**{mark}: " + "; ".join(cfmt(c) for c in r["candidates"]))
+        return L
+
+    def map_lines():
+        if "chapter_map" not in out:
+            return []
+        L = ["", "## 章の対応(最上位候補の置き場所。law_map の下書き。絞り込みには使っていない)", "",
+             "| 日本の章 | 条数(数えた条) | 中国の章(最上位候補の数) |", "|---|---|---|"]
+        L += [f"| {r['jp_display']} | {r['jp_articles']}({r['counted']}) | "
+              + "、".join(f"{c['display']}({c['top1']})" for c in r["cn"][:6]) + " |" for r in out["chapter_map"]]
+        return L
+
+    def struct_lines():
+        if "structure_outline" not in out:
+            return []
+        L = ["", "## 構成の対照(構造比較用)", ""]
+        for side, name in (("JP", "日本"), ("CN", "中国")):
+            L += [f"### {name}", "", "| 編・章・節 | 条 | 条数 | 見出しの例 |", "|---|---|---|---|"]
+            L += [f"| {g['chapter'] or '(章なし)'} | {g['first']}〜{g['last']} | {g['count']} | {'、'.join(g['captions'])} |"
+                  for g in out["structure_outline"][side]]
+            L.append("")
+        return L
+
+    title = f"対応候補: {out['jp']['title']} × {out['cn']['title']}"
+    if args.md:
+        L = head(title) + jp_lines(out["jp_to_cn"], out["mutual_best"]) + map_lines() + struct_lines() + cn_lines()
         Path(args.md).write_text("\n".join(L) + "\n", encoding="utf-8")
+    if args.md_dir:
+        d = Path(args.md_dir)
+        d.mkdir(parents=True, exist_ok=True)
+        files = []
+        for lw in jlaws:
+            lid = law_id(lw)
+            rows = [r for r in out["jp_to_cn"] if r["id"].split(":")[1] == lid]
+            mutual = [m for m in out["mutual_best"] if m["jp"].split(":")[1] == lid]
+            files.append((d / f"jp_{lid}.md", head(f"対応候補: {law_title(lw)} × {out['cn']['title']}") + jp_lines(rows, mutual)))
+        files.append((d / "chapter_map.md", head(f"章の対応: {title}") + map_lines() + struct_lines()))
+        files.append((d / "cn_to_jp.md", head(f"中国の各条から見た候補: {title}") + cn_lines()))
+        print("[info] 候補表(1回の実行で1ファイルずつ読む。推定トークン):", file=sys.stderr)
+        for f, L in files:
+            text = "\n".join(L) + "\n"
+            f.write_text(text, encoding="utf-8")
+            print(f"  {f.name}: 約{est_tokens(text):,}", file=sys.stderr)
     print(f"[info] JP {len(J)} 条 × CN {len(C)} 条, mode {mode}, mutual-best {len(out['mutual_best'])} 組", file=sys.stderr)
 
 
