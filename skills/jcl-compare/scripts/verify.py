@@ -39,6 +39,11 @@ Checks (each result is ok / warn / error):
      told the user about) is recorded; subordinate legislation (政令・省令・
      行政法规 …) is warned about (out of scope for now); law_map entries name laws
      of the set; a related law no pair or absence uses is reported (info)
+  V15 how the candidates were found (candidate_search): flow "embedding" (flow A:
+     every article compared, nothing narrowed) or "llm" (flow B: a model read
+     bundles narrowed by the law map). Flow B law sets need law_map; CN chapters in
+     scope that no law_map group names are warned about unless left out with
+     {"jp": [], "cn": [...], "note": ...}; no rescue step is reported (info)
 
 Usage: verify.py COMPARISON.json [-o verified.json] [--max-age 30]
 Writes a copy of the comparison with a "verification" block added
@@ -58,7 +63,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jcl_common import (COMPARISON_SCHEMA, COMPARISON_SCHEMAS, SIDES, article_index, article_law_id,  # noqa: E402
                         dump_json, field, is_statute, iter_articles, law_entries, law_id, law_of_key, law_title,
                         load_json, load_law, needs_translation, norm_text, path_matches, report_lang, resolve,
-                        select_articles, sha256, short_title, unknown_law_keys)
+                        select_articles, sha256, short_title, unknown_law_keys, unmapped_units)
 from kanji_map import to_common  # noqa: E402
 
 RELATIONS = {"equivalent", "partial", "broader_jp", "broader_cn", "jp_only", "cn_only", "not_comparable"}
@@ -471,6 +476,7 @@ def main():
                 R.add("warn", "V10", f"context_sources[{i}]", f"出典のない背景説明は推測として報告します: {c.get('claim', '')[:40]}")
 
     # ---- V9 coverage
+    scope_arts = {}
     for side in SIDES:
         sc = (comp.get("scope") or {}).get(side)
         if not laws.get(side):
@@ -496,6 +502,7 @@ def main():
                         continue
                     if a not in in_scope:
                         in_scope.append(a)
+        scope_arts[side] = in_scope
         missing = [a for a in in_scope if a["id"] not in referenced[side]]
         multi = len(laws[side]) > 1
         titles = {law_id(lw): law_title(lw) for lw in laws[side]}
@@ -519,8 +526,41 @@ def main():
                     R.add("info", "V14", f"laws.{side}", f"{law_title(lw)} の条はどの組・規定なしの主張にも使われていません"
                           "(検索範囲には入っている)")
 
+    # ---- V15 how the candidates were found (flow A: embeddings, every article; flow B: a model, narrowed by law_map)
+    cs = comp.get("candidate_search")
+    law_set = any(len(laws.get(s) or []) > 1 for s in SIDES)
+    if cs is None:
+        if law_set:
+            R.add("warn", "V15", "candidate_search", "対応候補の探し方を candidate_search に書く: "
+                  "{\"flow\": \"embedding\"}(系統A: 埋め込みで全条を比較)か {\"flow\": \"llm\", \"reader\": \"subagent\" | \"self\", "
+                  "\"rescue\": true | false}(系統B: map で絞った束をモデルが判定)")
+    elif not isinstance(cs, dict) or cs.get("flow") not in ("embedding", "llm"):
+        R.add("error", "V15", "candidate_search", "candidate_search.flow は embedding(系統A)か llm(系統B)")
+    else:
+        if cs.get("reader") not in (None, "subagent", "self"):
+            R.add("error", "V15", "candidate_search.reader", "reader は subagent(軽量モデルのサブエージェント)か self(エージェント自身)")
+        lm = comp.get("law_map") or []
+        unmapped = unmapped_units(laws.get("CN") or [], scope_arts.get("CN") or [], lm, "cn")[0] \
+            if lm and laws.get("CN") else []
+        shown = [f"{u['chapter']}({u['articles']} 条)" for u in unmapped[:10]] + (["…"] if len(unmapped) > 10 else [])
+        if cs["flow"] == "llm":
+            if law_set and not lm:
+                R.add("error", "V15", "law_map", "系統B(モデルの判定)の法令群比較では、候補を絞った map を law_map に書く"
+                      "(どの範囲で候補を探したかを報告に出すため)")
+            if unmapped:
+                R.add("warn", "V15", "law_map", f"law_map のどの組にもない中国の編・章 {len(unmapped)} 個は、候補を探していません: "
+                      f"{shown}。組に加えて探し直すか、{{\"jp\": [], \"cn\": [...], \"note\": \"外した理由\"}} を law_map に書く")
+            if not cs.get("rescue"):
+                R.add("info", "V15", "candidate_search", "拾い直し(bundle.py rescue)をしていません。map の外の対応は探していない")
+        elif unmapped:
+            R.add("info", "V15", "law_map", f"law_map にない中国の編・章 {len(unmapped)} 個(候補は全条から探したので情報のみ): {shown}")
+        drafts = [i for i, g in enumerate(lm) if isinstance(g, dict) and "自動で作った下書き" in str(g.get("note") or "")]
+        if drafts:
+            R.add("info", "V15", "law_map", f"law_map[{drafts[0]}] など {len(drafts)} 組は align.py の下書きのままです。"
+                  "条文を読んで直し、note を書き換えること")
+
     comp["verification"] = {
-        "tool": "jcl-compare/verify.py 0.3.0",
+        "tool": "jcl-compare/verify.py 0.4.0",
         "verified_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "errors": R.count("error"), "warnings": R.count("warn"),
         "quotes_total": sum(len(d.get("evidence") or []) for p in comp.get("pairs") or [] for d in p.get("differences") or []),

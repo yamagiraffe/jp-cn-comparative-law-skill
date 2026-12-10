@@ -274,6 +274,17 @@ def main():
         L += ["", "</details>"]
 
     L += ["", T["notes_heading"], ""]
+    cs = comp.get("candidate_search")
+    if isinstance(cs, dict) and cs.get("flow") in ("embedding", "llm"):
+        CS = T["candidate_search"]
+        if cs["flow"] == "embedding":
+            L.append("- " + CS["embedding"].format(model=T["paren"].format(x=esc(cs["model"])) if cs.get("model") else ""))
+        else:
+            reader = CS["reader"].get(cs.get("reader") or "default", CS["reader"]["default"])
+            if comp.get("law_map"):
+                L.append("- " + CS["llm"].format(reader=reader, rescue=CS["rescue_yes"] if cs.get("rescue") else CS["rescue_no"]))
+            else:  # one law per side without a map: nothing was narrowed
+                L.append("- " + CS["llm_unnarrowed"].format(reader=reader))
     L += [f"- {x}" for x in comp.get("limitations") or []]
     L += ["- " + n.format(translation_note=T["translation_note"]) for n in T["notes"]]
     text = "\n".join(L) + "\n"

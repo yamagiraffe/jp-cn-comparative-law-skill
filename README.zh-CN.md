@@ -8,7 +8,7 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#环境要求)
-[![Version](https://img.shields.io/badge/version-0.9.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.10.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#快速开始)
 
 [特点](#特点) · [快速开始](#快速开始) · [新手入门](#新手入门) · [输出示例](#输出示例) · [技能一览](#技能一览) · [进阶用法](#进阶用法) · [开发者指南](#开发者指南) · [许可证](#许可证)
@@ -358,11 +358,13 @@ Claude Code 和 Codex 任选其一。拿不准时,选与你已付费的 AI 服�
 
 开始比较时,智能体会运行 `python3 scripts/embed.py --check`,在几秒内确认 embedding 是否立即可用(库和模型是否已在本地)。如不可用,不会安装或下载任何东西,而是让模型阅读条文来挑选对应候选:能使用子智能体的环境(Claude Code 等)交给 Haiku 等轻量模型的子智能体,不能使用的环境(claude.ai 等)由智能体自己,按章缩小范围后逐个条文组判断(`bundle.py`)。由于会消耗较多 token,开始前会先给出预计 token 数并征求同意。不使用按领域编写的词典,因此任何法律领域都按同样的流程运行。如果你要求使用 embedding,智能体会说明所需准备并征求同意。
 
+这两种方式是互相独立的流程。使用 embedding(流程 A)时不消耗 token,因此比较日本全部条文与中国全部条文,不用法律·章节对应表(map)缩小范围,不会因 map 漏掉正确答案。由模型阅读条文时(流程 B),为节省 token,先用 map 缩小中国方面的范围。由于 map 是根据章节名称制作的,`bundle.py make` 会提示 map 之外的中国编·章,`bundle.py rescue` 会只把置信度低的条文与 map 之外的条文(仅开头部分)对照,重新查找。这一步的费用也会事先一并提示。
+
 | 方式 | 适用场景 | 首位候选正确(劳动法) | 前3位含正确条文(劳动法) | 费用估计 |
 |---|---|---|---|---|
-| 1. embedding | 库和模型已在本地 | 0.44 | 0.56 | 几乎为零(不调用模型) |
-| 2. 轻量子智能体 | Claude Code 等 | 0.81 | 1.00 | 每个子智能体约 5.5 万 token 的固定开销 + 条文量 |
-| 3. 智能体自己 | claude.ai 等 | 未测量(判断与 2 相同的条文组) | 未测量 | 仅条文量(两部小法律之间比 2 更少) |
+| A. embedding(比较全部条文) | 库和模型已在本地 | 0.44 | 0.56 | 几乎为零(不调用模型) |
+| B. 轻量子智能体(用对应表缩小范围) | Claude Code 等 | 0.81 | 1.00 | 每个子智能体约 5.5 万 token 的固定开销 + 条文量 |
+| B. 智能体自己(用对应表缩小范围) | claude.ai 等 | 未测量(判断与子智能体相同的条文组) | 未测量 | 仅条文量(两部小法律之间比子智能体更少) |
 
 数值来自劳动契约法 × 劳动合同法的暂定标准答案集。无论哪种方式,得出的都只是候选:对应关系由智能体阅读条文后确定,报告的「局限」中会写明候选由哪种方式得出。
 

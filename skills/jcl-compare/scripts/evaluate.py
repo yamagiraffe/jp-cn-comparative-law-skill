@@ -4,8 +4,11 @@
 Gold sets (references/gold/*.json) list, for each JP article, the CN articles that
 serve the same function (several allowed, [] = none). jcl-gold/0.1: one law per side,
 keys and values are article numbers. jcl-gold/0.2: law sets ("jp" / "cn" are lists of
-files), keys and values are article ids, and "map" (bundle.py's map) limits each JP
-article's candidates to its group, as align.py --map does.
+files), keys and values are article ids, and "map" is a law map as flow B (bundle.py)
+would use it. Rankings compare every JP article with every CN article, as flow A
+(align.py) does; the map is used to measure how often it would have cut off the right
+answer ("pool recall": the share of JP articles with a counterpart whose correct CN
+article is inside the map's candidate pool), and for the "narrowed by the map" rows.
 
 What it does
   1. With --embeddings-dir (caches from embed.py): scores every JP x CN pair with
@@ -83,21 +86,35 @@ def build(gold_path: Path, emb_dir=None, model=DEFAULT_MODEL):
         jn = key(j["id"])
         if jn not in g["gold"]:
             continue
-        pool = [c for c in C if pools is None or c["id"] in pools[j["id"]]]
         feats = []
-        for c in pool:
+        for c in C:
             form, lex = align.form_score(j, c)
-            feats.append((key(c["id"]), {"lexical": lex, "position": 1 - abs(j["pos"] - c["pos"]), "form": form}))
+            feats.append((key(c["id"]), {"lexical": lex, "position": 1 - abs(j["pos"] - c["pos"]), "form": form,
+                                         "in_pool": pools is None or c["id"] in pools[j["id"]]}))
         if sem:
-            sv = [sem(j["id"], c["id"]) for c in pool]
+            sv = [sem(j["id"], c["id"]) for c in C]
             zf = align.zscores([x["form"] for _, x in feats])
             zs = align.zscores(sv)
             for (_, x), s_, a, b in zip(feats, sv, zf, zs):
                 x["semantic"] = s_
                 for w in SEM_WEIGHTS:
                     x[f"mix{w}"] = (1 - w) * a + w * b
-        rows.append({"jp": jn, "gold": set(g["gold"][jn]), "cands": feats})
+            if pools is not None:  # the same ranking computed inside the map's pool only (flow B's narrowing)
+                inp = [(x, s_) for (_, x), s_ in zip(feats, sv) if x["in_pool"]]
+                zf = align.zscores([x["form"] for x, _ in inp])
+                zs = align.zscores([s_ for _, s_ in inp])
+                for (x, _), a, b in zip(inp, zf, zs):
+                    x["pool_mix"] = (1 - 0.85) * a + 0.85 * b
+        gold = set(g["gold"][jn])
+        pool_hit = None if pools is None else any(cid in gold for cid, x in feats if x["in_pool"])
+        rows.append({"jp": jn, "gold": gold, "cands": feats, "pool_hit": pool_hit})
     return rows, len(C)
+
+
+def pool_recall(rows):
+    """Share of JP articles with a counterpart whose correct CN article is inside the map's pool (None: no map)."""
+    judged = [r for r in rows if r["gold"] and r.get("pool_hit") is not None]
+    return sum(r["pool_hit"] for r in judged) / len(judged) if judged else None
 
 
 def rows_from_candidates(gold_path: Path, cand_path: Path):
@@ -118,14 +135,17 @@ def rows_from_candidates(gold_path: Path, cand_path: Path):
 
 
 # ------------------------------------------------------------------ metrics
-def ranking_metrics(rows, scorer):
+def ranking_metrics(rows, scorer, keep=None):
+    """keep: a predicate on a candidate's features; candidates it rejects are not ranked at all
+    (e.g. outside the map's pool, which flow B never shows)."""
     p1 = r3 = r10 = mrr = 0.0
     n = 0
     for r in rows:
         if not r["gold"]:
             continue
         n += 1
-        ranked = [cid for cid, x in sorted(r["cands"], key=lambda t: -scorer(t[1]))]
+        cands = [t for t in r["cands"] if keep is None or keep(t[1])]
+        ranked = [cid for cid, x in sorted(cands, key=lambda t: -scorer(t[1]))]
         first = next((i for i, cid in enumerate(ranked) if cid in r["gold"]), None)
         if first is not None:
             p1 += first == 0
@@ -220,12 +240,22 @@ def main():
         for name, rows in sets.items():
             res = {f"単一特徴: {f}": ranking_metrics(rows, lambda x, f=f: x[f]) for f in ("lexical", "position")}
             res["形の近さ(埋め込みなしの align.py)"] = ranking_metrics(rows, lambda x: x["form"])
+            if pool_recall(rows) is not None:
+                res["形の近さ、map で絞った場合"] = ranking_metrics(rows, lambda x: x["form"], keep=lambda x: x["in_pool"])
             if args.embeddings_dir:
                 res["単一特徴: semantic(埋め込み)"] = ranking_metrics(rows, lambda x: x["semantic"])
                 for w in SEM_WEIGHTS[:-1]:
                     res[f"形 + 意味(s={w})"] = ranking_metrics(rows, lambda x, w=w: x[f"mix{w}"])
+                if pool_recall(rows) is not None:
+                    res["形 + 意味(s=0.85)、map で絞った場合"] = ranking_metrics(
+                        rows, lambda x: x["pool_mix"], keep=lambda x: x["in_pool"])
             out["results"][name] = res
             L += table(name, res)
+            pr = pool_recall(rows)
+            if pr is not None:
+                out["results"][name]["pool_recall"] = pr
+                L += [f"map のプール再現率(正解の中国の条が map の候補プールに入っていた割合): {pr:.2f}"
+                      "。系統B(モデルの判定)はこの範囲の外を拾い直し(bundle.py rescue)でしか探さない", ""]
         if args.embeddings_dir:
             t = best_threshold(list(sets.values()))
             out["null_threshold"] = t

@@ -119,7 +119,19 @@
     "absence_db": " 公式DBの全文検索({src}): 比較対象の外の法律 {n} 本にも語がある({laws})。主張は比較対象の法令群の範囲に限る。",
     "absence_db_none": " 公式DBの全文検索({src}): 比較対象の外の法律にヒットなし。",
     "absence_db_maybe": " 公式DBの全文検索({src}): 比較対象の外の法律 {n} 本がヒットした({laws})。この検索は語の一部でも当たるため、語があるかは未確認。",
-    "absence_db_partial": " 公式DBの全文検索({src}): ヒットが多く結果は途中まで。比較対象の外は確かめきれていない。"
+    "absence_db_partial": " 公式DBの全文検索({src}): ヒットが多く結果は途中まで。比較対象の外は確かめきれていない。",
+    "candidate_search": {
+      "embedding": "対応候補は、日本の全条と中国の全条を多言語埋め込み{model}で比べて探した(法令・章の対応表では絞っていない)。",
+      "llm": "対応候補は、{reader}が条文を読んで判定した。中国側は法令・章の対応表で絞った範囲だけを候補にした{rescue}。",
+      "rescue_yes": "。確信度の低い条は、その範囲の外の条(冒頭だけ)からも拾い直した",
+      "rescue_no": "。範囲の外は拾い直していない",
+      "reader": {
+        "subagent": "軽量モデルのサブエージェント",
+        "self": "エージェント自身",
+        "default": "言語モデル"
+      },
+      "llm_unnarrowed": "対応候補は、{reader}が条文を読んで判定した(中国側は対象範囲の全条を候補にした)。"
+    }
   },
   "en": {
     "sep": ", ",
@@ -308,7 +320,19 @@
     "absence_db": " Official database full-text search ({src}): the term also appears in statute(s) outside the compared laws ({n}: {laws}). The claim covers the compared laws only.",
     "absence_db_none": " Official database full-text search ({src}): no statute outside the compared laws contains the term.",
     "absence_db_maybe": " Official database full-text search ({src}): statute(s) outside the compared laws were returned ({n}: {laws}). This search also matches parts of a term, so whether they contain it is unconfirmed.",
-    "absence_db_partial": " Official database full-text search ({src}): too many hits, results are partial. Laws outside the compared ones were not fully checked."
+    "absence_db_partial": " Official database full-text search ({src}): too many hits, results are partial. Laws outside the compared ones were not fully checked.",
+    "candidate_search": {
+      "embedding": "Correspondence candidates were found by comparing every Japanese article with every Chinese article with a multilingual embedding model{model}; the law/chapter map did not narrow them.",
+      "llm": "Correspondence candidates were chosen by {reader} reading the articles. On the Chinese side, only the parts named in the law/chapter map were candidates{rescue}.",
+      "rescue_yes": "; articles with a weak best candidate were re-checked against the openings of the articles outside those parts",
+      "rescue_no": "; nothing outside those parts was re-checked",
+      "reader": {
+        "subagent": "lightweight sub-agents",
+        "self": "the agent itself",
+        "default": "a language model"
+      },
+      "llm_unnarrowed": "Correspondence candidates were chosen by {reader} reading the articles (every Chinese article in scope was a candidate)."
+    }
   },
   "zh": {
     "sep": "、",
@@ -497,6 +521,18 @@
     "absence_db": " 官方数据库全文检索({src}):比较对象以外的 {n} 部法律中也有该用语({laws})。本结论仅限于比较对象的法律范围。",
     "absence_db_none": " 官方数据库全文检索({src}):比较对象以外的法律中未检索到。",
     "absence_db_maybe": " 官方数据库全文检索({src}):检索到比较对象以外的 {n} 部法律({laws})。该检索也会匹配用语的一部分,是否含有该用语尚未确认。",
-    "absence_db_partial": " 官方数据库全文检索({src}):检索结果过多,仅取得部分结果。比较对象以外的法律未能全部确认。"
+    "absence_db_partial": " 官方数据库全文检索({src}):检索结果过多,仅取得部分结果。比较对象以外的法律未能全部确认。",
+    "candidate_search": {
+      "embedding": "对应候选是用多语言嵌入模型{model}比较日本全部条文与中国全部条文找出的(未用法律·章节对应表缩小范围)。",
+      "llm": "对应候选由{reader}阅读条文后判定。中国方面只把法律·章节对应表所列范围内的条文作为候选{rescue}。",
+      "rescue_yes": ";置信度较低的条文,还从该范围以外的条文(仅开头部分)中重新查找",
+      "rescue_no": ";未对该范围以外的条文重新查找",
+      "reader": {
+        "subagent": "轻量模型的子代理",
+        "self": "代理本身",
+        "default": "语言模型"
+      },
+      "llm_unnarrowed": "对应候选由{reader}阅读条文后判定(中国方面以范围内的全部条文为候选)。"
+    }
   }
 }

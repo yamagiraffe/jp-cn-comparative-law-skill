@@ -8,7 +8,7 @@ AI agent skills that fetch current Japanese and Chinese statutes from the offici
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#requirements)
-[![Version](https://img.shields.io/badge/version-0.9.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.10.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#quick-start)
 
 [Features](#features) · [Quick start](#quick-start) · [Getting started from scratch](#getting-started-from-scratch) · [Sample output](#sample-output) · [Skills](#skills) · [Advanced usage](#advanced-usage) · [For developers](#for-developers) · [License](#license)
@@ -358,11 +358,13 @@ Each report states the version, effective date, retrieval time and source URL of
 
 At the start of a comparison, the agent runs `python3 scripts/embed.py --check` to see within seconds whether embeddings are usable right now (library and model already present). If not, it installs and downloads nothing and has a model read the articles to pick candidates instead: lightweight sub-agents such as Haiku where sub-agents are available (Claude Code), or the agent itself where they are not (claude.ai), one bundle of articles at a time after narrowing by chapter (`bundle.py`). Because this uses many tokens, it shows you the estimated token count first and asks before going ahead. No field-specific dictionaries are used, so it works the same way in any field of law. If you ask for embeddings, it explains what is needed and asks for your consent.
 
+These are two separate flows. With embeddings (flow A), every Japanese article is compared with every Chinese article, since that costs no tokens; nothing is narrowed by a map of laws and chapters, so no right answer is cut off by one. When a model reads the articles (flow B), the agent first narrows the Chinese side with such a map to save tokens. Because the map is written from chapter names, `bundle.py make` warns about the Chinese parts and chapters it leaves out, and `bundle.py rescue` re-checks the articles whose best candidate is weak against the openings of the articles outside the map. The cost of that step is shown up front with the rest.
+
 | Method | When | Top candidate correct (labour law) | Correct in top 3 (labour law) | Rough cost |
 |---|---|---|---|---|
-| 1. Embeddings | library and model already present | 0.44 | 0.56 | almost none (no model calls) |
-| 2. Lightweight sub-agents | Claude Code etc. | 0.81 | 1.00 | about 55,000 tokens of fixed overhead per sub-agent, plus the articles |
-| 3. The agent itself | claude.ai etc. | not measured (same bundles as 2) | not measured | the articles only (less than 2 for two small laws) |
+| A. Embeddings (every article) | library and model already present | 0.44 | 0.56 | almost none (no model calls) |
+| B. Lightweight sub-agents (map-narrowed) | Claude Code etc. | 0.81 | 1.00 | about 55,000 tokens of fixed overhead per sub-agent, plus the articles |
+| B. The agent itself (map-narrowed) | claude.ai etc. | not measured (same bundles as the sub-agents) | not measured | the articles only (less than sub-agents for two small laws) |
 
 Figures are from the provisional Labour Contract Act × Labour Contract Law gold set. Every method only produces candidates: the agent decides the correspondences after reading the articles, and the report's limitations say which method produced the candidates.
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import unicodedata
 from pathlib import Path
@@ -342,7 +343,8 @@ def plan_pools(jlaws: list[dict], claws: list[dict], J: list[dict], C: list[dict
     """Candidate pool for each JP article from a coarse map (law map / map.json groups).
 
     groups: [{"jp": [selector, ...], "cn": [selector, ...]}, ...]; selectors as in select_articles
-    (law id or title, optionally ':' + chapter / number / range). A JP article in several groups gets
+    (law id or title, optionally ':' + chapter / number / range). A group with "jp": [] only records
+    CN chapters left out on purpose (see unmapped_units); it adds nothing to any pool. A JP article in several groups gets
     the union of their CN articles; JP articles in no group get the whole of C.
     Returns ({jp id: set of cn ids}, warnings). Raises SystemExit on a group that picks no CN article."""
     jset, cset = {a["id"] for a in J}, {a["id"] for a in C}
@@ -356,6 +358,10 @@ def plan_pools(jlaws: list[dict], claws: list[dict], J: list[dict], C: list[dict
                 raise SystemExit(f"map の groups[{i}].{k} に、指定した{side}の法令にない法令があります: {bad}")
         js = [a["id"] for a in select_articles(jlaws, g.get("jp")) if a["id"] in jset]
         cs = {a["id"] for a in select_articles(claws, g.get("cn")) if a["id"] in cset}
+        if "jp" in g and not g.get("jp"):  # {"jp": [], "cn": [...], "note": ...}: chapters left out on purpose
+            if not (g.get("note") or "").strip():
+                warns.append(f"map の groups[{i}] は日本側が空です。外した理由を note に書く(書かないと外したことにならない)")
+            continue
         if not js:
             warns.append(f"map の groups[{i}] に当たる日本の条がありません: {g.get('jp')}")
             continue
@@ -370,3 +376,119 @@ def plan_pools(jlaws: list[dict], claws: list[dict], J: list[dict], C: list[dict
     for j in rest:
         pools[j] = set(cset)
     return pools, warns
+
+
+def est_tokens(text: str) -> int:
+    """Rough token count: CJK and other non-ASCII characters ~1 token each, ASCII ~4 characters per token."""
+    non_ascii = sum(1 for ch in text if ord(ch) > 127)
+    ascii_ = sum(1 for ch in text if ord(ch) <= 127 and not ch.isspace())
+    return non_ascii + math.ceil(ascii_ / 4)
+
+
+# ------------------------------------------------------------------ chapter-level units (law map coverage)
+CHAPTER_LEVELS = ("part", "subpart", "chapter")   # 編・分編・章; sections (節) and below are folded into their chapter
+JP_UNIT_NUM = re.compile(r"第[0-9０-９一二三四五六七八九十百千]+[編章](?:の[一二三四五六七八九十]+)?")
+
+
+def chapter_unit(a: dict, law: dict) -> tuple[str, str]:
+    """(selector, display) of the chapter-level unit an article belongs to.
+
+    The selector is law-qualified and works in map.json / law_map ("生态环境法典:第二编/第三分编/第八章",
+    "大気汚染防止法:第二章の二"); an article outside any chapter gets the law title alone."""
+    title = short_title(law_title(law))
+    labels, shown = [], []
+    for p in a.get("path") or []:
+        if p.get("level") not in CHAPTER_LEVELS:
+            continue
+        t = re.sub(r"\s+", " ", p.get("title") or "").strip()
+        label = (p.get("label") or "").strip()
+        if not label:
+            m = JP_UNIT_NUM.match(re.sub(r"\s+", "", t))
+            label = m.group() if m else re.sub(r"\s+", "", p.get("title_plain") or t)
+        labels.append(label)
+        shown.append(t if t.startswith(label) else f"{label} {p.get('title_plain') or t}".strip())
+    if not labels:
+        return title, title
+    return f"{title}:{'/'.join(labels)}", f"{title} {' / '.join(shown)}"
+
+
+def units_of(laws: list[dict], arts: list[dict]) -> list[dict]:
+    """Chapter-level units of `arts` in law order: [{"chapter", "display", "ids", "first", "last"}]."""
+    owner = {a["id"]: lw for lw in laws for a in lw.get("articles") or []}
+    out, index = [], {}
+    for a in arts:
+        sel, disp = chapter_unit(a, owner[a["id"]])
+        if sel not in index:
+            index[sel] = len(out)
+            out.append({"chapter": sel, "display": disp, "ids": [], "first": a.get("label") or a.get("num")})
+        u = out[index[sel]]
+        u["ids"].append(a["id"])
+        u["last"] = a.get("label") or a.get("num")
+    return out
+
+
+def exclusion_groups(groups) -> list[dict]:
+    """map / law_map entries that leave chapters out on purpose: {"jp": [], "cn": [...], "note": "why"}."""
+    return [g for g in groups or [] if isinstance(g, dict) and "jp" in g and not g.get("jp") and g.get("cn")]
+
+
+def unmapped_units(laws: list[dict], arts: list[dict], groups, k: str = "cn") -> tuple[list[dict], list[dict]]:
+    """Chapter-level units of `arts` that no group of the map names on side `k`.
+
+    Returns (unmapped, excluded): excluded = units left out by an exclusion group with a note
+    (not warned about); unmapped = the rest. Each unit: {"chapter", "display", "articles", "first", "last"}."""
+    covered, excluded_ids, notes = set(), set(), {}
+    for g in groups or []:
+        if not isinstance(g, dict):
+            continue
+        ids = {a["id"] for a in select_articles(laws, g.get(k))}
+        if g in exclusion_groups(groups) and (g.get("note") or "").strip():
+            excluded_ids |= ids
+            for i in ids:
+                notes.setdefault(i, g["note"].strip())
+        elif g.get("jp") or k == "jp":
+            covered |= ids
+    unmapped, excluded, full = [], [], {}
+    units = units_of(laws, arts)
+    for u in units:
+        rest = [i for i in u["ids"] if i not in covered]
+        if not rest:
+            continue
+        row = {"chapter": u["chapter"], "display": u["display"], "articles": len(rest), "first": u["first"], "last": u["last"]}
+        if all(i in excluded_ids for i in rest):
+            excluded.append({**row, "note": notes[rest[0]]})
+        else:
+            unmapped.append(row)
+            full[u["chapter"]] = len(rest) == len(u["ids"])
+    return collapse_units(unmapped, units, full), excluded
+
+
+def collapse_units(rows: list[dict], units: list[dict], full: dict) -> list[dict]:
+    """Show a whole part / subpart once when every chapter in it is entirely unmapped
+    ("生态环境法典:第三编" instead of its ten chapters). Picks the widest such prefixes."""
+    def prefixes(sel):
+        law, _, path = sel.partition(":")
+        parts = path.split("/") if path else []
+        return [f"{law}:{'/'.join(parts[:n])}" for n in range(1, len(parts))]
+
+    under = {}
+    for u in units:
+        for p in prefixes(u["chapter"]):
+            under.setdefault(p, []).append(u["chapter"])
+    for u in units:  # articles directly under a part (no chapter) belong to that part too
+        if u["chapter"] in under:
+            under[u["chapter"]].insert(0, u["chapter"])
+    whole = {p for p, kids in under.items() if len(kids) > 1 and all(full.get(k) for k in kids)}
+    by_sel = {r["chapter"]: r for r in rows}
+    out, done = [], set()
+    for r in rows:
+        top = next((p for p in prefixes(r["chapter"]) + [r["chapter"]] if p in whole), None)
+        if top is None:
+            out.append(r)
+        elif top not in done:
+            done.add(top)
+            ks = [by_sel[k] for k in under[top]]
+            depth = top.count("/") + 1
+            out.append({"chapter": top, "display": " / ".join(ks[0]["display"].split(" / ")[:depth]),
+                        "articles": sum(k["articles"] for k in ks), "first": ks[0]["first"], "last": ks[-1]["last"]})
+    return out

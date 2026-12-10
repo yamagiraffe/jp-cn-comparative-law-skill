@@ -41,10 +41,17 @@
       {"side": "JP", "title": "水質汚濁防止法", "reason": "…", "decision": "declined"}   // added | declined | out_of_scope | pending
     ]
   },
-  "law_map": [                      // 任意。法令・章の大まかな対応(bundle.py の map の groups と同じ書き方)
+  "law_map": [                      // 法令・章の大まかな対応(bundle.py の map の groups と同じ書き方)。系統Bの法令群比較では必須(V15)
     {"jp": ["環境基本法"], "cn": ["生态环境法典:总则"]},
-    {"jp": ["343AC0000000097"], "cn": ["生态环境法典:大气污染防治", "生态环境法典:法律责任"], "note": "罰則は法典では法律责任编"}
+    {"jp": ["343AC0000000097"], "cn": ["生态环境法典:大气污染防治", "生态环境法典:法律责任"], "note": "罰則は法典では法律责任编"},
+    {"jp": [], "cn": ["生态环境法典:第三编"], "note": "生態保護は問いの外"}   // 意図して外した編・章(理由が必須)
   ],
+  "candidate_search": {             // 0.2 の法令群では書く(無いと V15 の警告)。対応候補の探し方。報告の留意事項に自動で載る
+    "flow": "llm",                  // embedding(系統A: 埋め込みで全条を比較)| llm(系統B: map で絞った束をモデルが判定)
+    "reader": "subagent",           // llm のとき: subagent(軽量モデルのサブエージェント)| self(エージェント自身)
+    "rescue": true                  // llm のとき: map の外の拾い直し(bundle.py rescue)をしたか
+    // embedding のときは "model": "intfloat/multilingual-e5-large" のようにモデル名
+  },
   "scope": {                        // 省略可。V9(未検討の条)の判定に使う
     "JP": {"label": "報告に出す範囲の説明", "chapter": "総則"},          // その国のすべての法令に当てる。chapter は path の title に含まれる文字列
     "CN": [{"law": "生态环境法典", "label": "...", "chapter": "基本规定", "articles": ["CN:...:art1"]}]  // リストなら法令ごと。載せた法令だけが範囲
@@ -116,6 +123,7 @@
 
 - **法令は、ユーザーが指定したものを基本にする。** エージェントは漏れを確かめて(`scripts/lawset.py cited` と法令一覧の検索)ユーザーに知らせ、ユーザーが加えると決めたものだけを `selected_by: "suggested"` で加える。エージェントの判断だけで加えない。確かめた方法と結果を `omission_check` に書く(`lawset.py cited` の出力の `omission_check` が下書きになる)。
 - 1つの法令は1回だけ入れる(版違いも不可。V1)。下位法令(政令・省令・行政法规など)は現時点では入れない(V14 の警告)。
+- `law_map` は報告に出る法令・章の対応。系統A(埋め込み)では `align.py` の `law_map_draft` を直して書き、候補の絞り込みには使っていない。系統B(モデルの判定)では候補を絞った `map.json` の groups をそのまま書く。系統Bで `law_map` のどの組にもない中国の編・章(対象範囲の中)は、`{"jp": [], "cn": [...], "note": ...}` で外した理由を書かないと V15 の警告になる。
 - `law_map` の項目、`map.json` の項目、`scope` の `law` は、法令ID か題名(「中华人民共和国」は省略可)で法令を指す。「題名:章など」と書くとその法令の中だけ(「大気汚染防止法:第二章」「生态环境法典:10-20」)。法令を付けない項目は、その国のすべての法令に当たる。
 - `absences` の `search_terms` は、その国の法令群のすべての法令で検索する。主張は「比較対象の法令群に見当たらない」の意味で書く(`claim`)。`verify.py` が検索した法令を `searched_laws` に書き、報告にも出る。
 - 法令群の外は `absences[].db_search`(`lawset.py hits` の出力)で示す。外の現行の法律に語があると V7 の警告(`omission_check` に決定があれば出ない)。`db_search` がないと情報だけ。`exact: false`(flk)は語の一部でも当たる検索なので、ヒットは読んで確かめる手がかり。
