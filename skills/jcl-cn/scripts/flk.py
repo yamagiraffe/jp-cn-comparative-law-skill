@@ -561,7 +561,7 @@ def main(argv=None):
     s.add_argument("--fuzzy", action="store_true", help="fuzzy instead of exact-phrase match")
     s.add_argument("--status", help="comma list: in_force,not_yet_in_force,amended,repealed")
     s.add_argument("--laws-only", action="store_true", help="only NPC/NPCSC 法律")
-    s.add_argument("--type", help="filter by 法律/行政法规/地方法规/司法解释 … after fetching")
+    s.add_argument("--type", help="filter by 宪法/法律/行政法规/监察法规/地方法规/司法解释 … after fetching")
     s.add_argument("--page", type=int, default=1)
     s.add_argument("--limit", type=int, default=20)
     s.set_defaults(fn=cmd_search)
