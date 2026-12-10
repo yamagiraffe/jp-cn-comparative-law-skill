@@ -1,10 +1,10 @@
 # Contributing
 
-Notes for developers. Agent-facing guidance (pipeline, architecture, conventions) is in [CLAUDE.md](CLAUDE.md).
+Notes for developers. Agent-facing guidance (pipeline, architecture, conventions) is in [CLAUDE.md](../CLAUDE.md).
 
 ## Layout
 
-Both fetchers emit the shared `jcl-law/0.1` format (one law = one JSON file), which the comparer reads. Spec: [`jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md)
+Both fetchers emit the shared `jcl-law/0.1` format (one law = one JSON file), which the comparer reads. Spec: [`jcl-law-0.1.md`](../skills/jcl-compare/references/jcl-law-0.1.md)
 
 ```
 skills/
@@ -17,8 +17,7 @@ tests/
 plugin.json                     Agent Plugins manifest (Codex, Cursor)
 gemini-extension.json           Gemini CLI extension manifest
 .claude-plugin/                 plugin.json (Claude), marketplace.json (Claude Code, Codex)
-tools/build_trial_zip.py        builds the trial zip for people who do not use GitHub
-trial/                          agent install guide in the trial zip (INSTALL.md), one-page handouts
+trial/                          trial zip builder (build_zip.py), agent install guide in the trial zip (INSTALL.md), one-page handouts
 ```
 
 ## About the test data
@@ -49,10 +48,10 @@ EOF
 ## Building the trial zip (for people who do not use GitHub)
 
 ```sh
-python3 tools/build_trial_zip.py      # -> out/jcl-trial-<version>.zip
+python3 trial/build_zip.py           # -> out/jcl-trial-<version>.zip
 ```
 
-The zip holds one folder, `jcl-plugin/`, with installation instructions for the agent (`INSTALL.md`, from [`trial/INSTALL.md`](trial/INSTALL.md)) and a local marketplace that points at the folder itself. The recipient asks Claude Code (or another agent) to "install this zip"; the agent unpacks it to `~/jcl-plugin`, registers it as a plugin and asks whether to set up the embedding model. The one-page handouts (A4; Japanese, English, Chinese) are `trial/handout.*.html`; open one in a browser and print it to PDF. Installation was checked with Claude Code, not yet with Codex.
+The zip holds one folder, `jcl-plugin/`, with installation instructions for the agent (`INSTALL.md`, from [`trial/INSTALL.md`](../trial/INSTALL.md)) and a local marketplace that points at the folder itself. The recipient asks Claude Code (or another agent) to "install this zip"; the agent unpacks it to `~/jcl-plugin`, registers it as a plugin and asks whether to set up the embedding model. The one-page handouts (A4; Japanese, English, Chinese) are `trial/handout.*.html`; open one in a browser and print it to PDF. Installation was checked with Claude Code, not yet with Codex.
 
 ## Tests
 

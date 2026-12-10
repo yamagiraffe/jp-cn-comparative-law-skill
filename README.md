@@ -189,7 +189,7 @@ Figures are from a provisional gold set. Details: [`evaluation.md`](skills/jcl-c
 
 ## For developers
 
-Layout, tests and package builds: [CONTRIBUTING.md](CONTRIBUTING.md).
+Layout, tests and package builds: [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 ## License
 

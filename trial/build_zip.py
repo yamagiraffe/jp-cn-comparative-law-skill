@@ -15,8 +15,8 @@ left out, as in the .plugin package. Python's zipfile is used
 (not the macOS zip command) so non-ASCII file names get the UTF-8 flag.
 
 Usage (from the repo root):
-  python3 tools/build_trial_zip.py                 # -> out/jcl-trial-<version>.zip
-  python3 tools/build_trial_zip.py -o DIR
+  python3 trial/build_zip.py                 # -> out/jcl-trial-<version>.zip
+  python3 trial/build_zip.py -o DIR
 """
 import argparse
 import fnmatch

@@ -1066,9 +1066,9 @@ class Packaging(unittest.TestCase):
             self.assertLessEqual(len(desc), 1024)
 
     def test_trial_zip(self):
-        """試用zip(tools/build_trial_zip.py): jcl-plugin/ 1つに、ローカルの marketplace と導入手順が入る。"""
+        """試用zip(trial/build_zip.py): jcl-plugin/ 1つに、ローカルの marketplace と導入手順が入る。"""
         import importlib.util, tempfile, zipfile
-        spec = importlib.util.spec_from_file_location("build_trial_zip", REPO / "tools" / "build_trial_zip.py")
+        spec = importlib.util.spec_from_file_location("build_zip", REPO / "trial" / "build_zip.py")
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         version = json.loads((REPO / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]

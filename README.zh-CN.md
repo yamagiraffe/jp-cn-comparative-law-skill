@@ -189,7 +189,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 ## 开发者指南
 
-目录结构、测试和打包方法见 [CONTRIBUTING.md](CONTRIBUTING.md)(英文)。
+目录结构、测试和打包方法见 [CONTRIBUTING.md](.github/CONTRIBUTING.md)(英文)。
 
 ## 许可证
 

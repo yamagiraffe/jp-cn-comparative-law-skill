@@ -189,7 +189,7 @@ OS ごとの注意点、Codex の場合、困ったときの対処は [docs/gett
 
 ## 開発者向け
 
-構成・テスト・パッケージの作り方は [CONTRIBUTING.md](CONTRIBUTING.md)(英語)を参照してください。
+構成・テスト・パッケージの作り方は [CONTRIBUTING.md](.github/CONTRIBUTING.md)(英語)を参照してください。
 
 ## ライセンス
 
