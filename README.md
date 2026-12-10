@@ -33,13 +33,13 @@ Works with Claude (web, desktop and Claude Code), Codex, Gemini CLI, Cursor, Git
 
 ## Features
 
-- **No statutes or prompts to prepare**: Legal scholars using AI, are you tired of hunting down statutes, uploading them to a chat and spelling out exactly how to compare them? With this skill you just ask, for example, "Compare Japan's X Act with China's Y Law", and it fetches the statutes, instructs itself how to compare them, and even organizes the correspondences and writes the report, all in one go.
-- **Official, current text**: A plain AI agent relies on memory or web search, so it answers without looking at the original text. At worst, it makes up articles that do not exist, or cites news stories or someone's blog post. This skill fetches the current text from the official legal databases: Japanese law from the [e-Gov Law API v2](https://laws.e-gov.go.jp/apitop/) and Chinese law from the [National Database of Laws and Regulations](https://flk.npc.gov.cn/).
-- **Catches the usual AI mistakes**: When AI compares statutes, it tends to paraphrase quotes or declare that a provision is missing without checking properly. And when you ask "Did you really use the original text?", it confidently answers "Yes!", yet somehow you can't quite believe it, right? This skill makes the AI agent verify the articles it handles against the original text fetched from the official databases. Anything the agent is unsure about is marked 要確認 (needs review).
-- **An approach that fits the question**: Choose from functional, textual, structural, regulatory intensity comparison and more. A functional comparison matches articles by what they do, so jurisdictions can be compared even when their laws are organized differently.
-- **Same procedure in any field of law**: corresponding articles are found by semantic similarity (embeddings) or by a model reading the articles, not by field-specific dictionaries. Environmental law, labour law and any other field go through the same steps.
-- **Handles differences in kanji forms**: The world is full of AIs that can't tell kanji forms apart, and it gets really frustrating. This skill handles differences in character forms (for now, between the kanji used in Japan and simplified Chinese characters). For example, 环境 and 環境 are matched as the same term. Translations of statute text are labelled as unofficial reference translations.
-- **Nothing extra to install**: Python 3.10+ is all you need. Embedding-based search for corresponding articles is also included, but it is heavy, so it is optional.
+- **Just ask**: say "Compare Japan's X Act with China's Y Law" and it fetches the statutes, matches the articles and writes the report. No uploading statutes or writing prompts.
+- **Official, current text**: statutes come from the [e-Gov Law API v2](https://laws.e-gov.go.jp/apitop/) and the [National Database of Laws and Regulations](https://flk.npc.gov.cn/), not from the model's memory or web search.
+- **Every quote checked**: quotes and "no provision" claims are checked against the fetched source text. Anything uncertain is marked 要確認 (needs review).
+- **Choose an approach**: functional, textual, structural, regulatory intensity and more. Functional comparison works even when the two laws are organized differently.
+- **Any field of law**: no field-specific dictionaries. Environmental law, labour law and others go through the same steps.
+- **Kanji forms unified**: 环境 and 環境 match as the same term.
+- **Just Python**: Python 3.10+ is all you need. Embeddings are optional.
 
 ## Quick start
 
