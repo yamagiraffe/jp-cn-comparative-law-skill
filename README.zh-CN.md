@@ -1,6 +1,10 @@
 <div align="center">
 
-# jp-cn-comparative-law-skill
+<img src="assets/hikaku.svg" width="96" height="96" alt="">
+
+# Hikaku
+
+<sub>jp-cn-comparative-law-skill · 插件名 <code>jcl</code></sub>
 
 从官方数据库获取最新版日本与中国法律法规,逐条比较并对照原文核验的 AI 智能体技能集
 

@@ -1,6 +1,10 @@
 <div align="center">
 
-# jp-cn-comparative-law-skill
+<img src="assets/hikaku.svg" width="96" height="96" alt="">
+
+# Hikaku
+
+<sub>jp-cn-comparative-law-skill ・ プラグイン名 <code>jcl</code></sub>
 
 日本と中国の法令を公式データベースから最新版で取得し、条文単位で比較・検証するAIエージェント向けスキル集
 

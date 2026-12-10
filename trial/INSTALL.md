@@ -1,6 +1,6 @@
 # jcl {version} の導入手順(エージェント向け)
 
-このフォルダは、日中法令比較スキル集 **jcl**(スキル `jcl-jp`・`jcl-cn`・`jcl-compare`)の試用パッケージです。利用者が「このzipを入れて」「jcl を入れて」のように頼んだら、エージェントは次の手順で導入してください。利用者の多くはターミナルやGitに慣れていない法学研究者です。説明は利用者の言語で、短く、専門用語を避けて書いてください。
+このフォルダは、日中法令比較スキル集 **Hikaku**(プラグイン名 `jcl`、スキル `jcl-jp`・`jcl-cn`・`jcl-compare`)の試用パッケージです。利用者が「このzipを入れて」「jcl を入れて」のように頼んだら、エージェントは次の手順で導入してください。利用者の多くはターミナルやGitに慣れていない法学研究者です。説明は利用者の言語で、短く、専門用語を避けて書いてください。
 
 > English summary for agents: unpack this folder to `~/jcl-plugin` (replace an older copy), check Python 3.10+, then register it as a local plugin marketplace and install plugin `jcl@jcl` (Claude Code: `claude plugin marketplace add ~/jcl-plugin` and `claude plugin install jcl@jcl --scope user`; Codex: `codex plugin marketplace add ~/jcl-plugin` and `codex plugin add jcl@jcl`, plus `network_access = true`). Ask the user to restart the agent. Do not download the embedding model without asking: run `embed.py --check`, explain the size, and let the user choose. Reply in the user's language.
 
