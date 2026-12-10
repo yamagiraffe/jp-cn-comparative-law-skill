@@ -1,6 +1,10 @@
 <div align="center">
 
-# jp-cn-comparative-law-skill
+<img src="assets/hikaku.svg" width="96" height="96" alt="">
+
+# Hikaku
+
+<sub>jp-cn-comparative-law-skill · plugin name <code>jcl</code></sub>
 
 AI agent skills that fetch current Japanese and Chinese statutes from the official databases, compare them article by article, and check every quote against the source text.
 

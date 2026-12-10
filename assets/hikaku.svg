@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Hikaku</title><desc id="desc">Two facing legal texts linked by aligned clauses, in a calm ivory and forest palette.</desc>
+  <defs>
+    <linearGradient id="bg6" x1="18" y1="14" x2="236" y2="244" gradientUnits="userSpaceOnUse"><stop stop-color="#F5F1E7"/><stop offset="1" stop-color="#DDE7DC"/></linearGradient>
+    <linearGradient id="a6" x1="55" y1="64" x2="119" y2="190" gradientUnits="userSpaceOnUse"><stop stop-color="#8FC9A8"/><stop offset="1" stop-color="#397A67"/></linearGradient>
+    <linearGradient id="b6" x1="137" y1="64" x2="201" y2="190" gradientUnits="userSpaceOnUse"><stop stop-color="#F0D589"/><stop offset="1" stop-color="#C9874F"/></linearGradient>
+  </defs>
+  <rect x="4" y="4" width="248" height="248" rx="58" fill="url(#bg6)"/>
+  <g transform="translate(128 128) scale(1.13) translate(-128 -128)">
+    <path d="M48 73Q82 59 120 76v104q-38-17-72-3V73Z" fill="url(#a6)"/>
+    <path d="M208 73q-34-14-72 3v104q38-17 72-3V73Z" fill="url(#b6)"/>
+    <path d="M65 96h34M65 113h34M65 147h34M157 96h34M157 113h34M157 147h34" stroke="#203A32" stroke-width="4" stroke-linecap="round" opacity=".45"/>
+    <path d="M128 83v34m0 22v34" stroke="#F8F5EC" stroke-width="4" stroke-linecap="round"/>
+    <path d="M110 128h36" stroke="#F8F5EC" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="128" cy="128" r="8" fill="#F8F5EC"/>
+  </g>
+</svg>
