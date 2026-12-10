@@ -301,7 +301,7 @@ Claude Code 和 Codex 任选其一。拿不准时,选与你已付费的 AI 服�
 
    这是撰写时的默认模型,默认模型以后可能更换。请让智能体"检查 jcl 能否使用 embedding",看结果是否为 `ready: true`。如果是 `ready: false`,按显示的模型名和说明重新下载(也可以交给智能体)。
 
-**没有准备或无法使用 embedding 时**,照样可以比较。智能体会让模型阅读条文来挑选对应候补:在能使用子智能体的环境(如 Claude Code)中由轻量模型的子智能体判断,否则由智能体自己判断。这种方式的候补精度可能更高,但会消耗大量 token(AI 服务的用量),因此开始前会出示预估 token 数并征求同意(能使用子智能体时,会同时出示交给子智能体和由智能体自己阅读两种情况的预估,由你选择)。详见[进阶用法](#进阶用法)中的"对应候补的查找方式"(折叠部分)。
+**没有准备或无法使用 embedding 时**,照样可以比较。智能体会让模型阅读条文来挑选对应候补:在能使用子智能体的环境(如 Claude Code)中由轻量模型的子智能体判断,否则由智能体自己判断。这种方式的候补精度可能更高,但会消耗大量 token(AI 服务的用量),因此开始前会出示预估 token 数并征求同意(能使用子智能体时,会同时出示交给子智能体和由智能体自己阅读两种情况的预估,由你选择)。详见[对应候选的查找方式](#对应候选的查找方式)。
 
 ### 7. 试运行
 
@@ -350,142 +350,30 @@ Claude Code 和 Codex 任选其一。拿不准时,选与你已付费的 AI 服�
 
 ### 环境要求
 
-- Python 3.10 以上。获取、规范化、对应候选、核验、报告脚本仅使用标准库。
-- 获取时需要能访问 e-Gov 法令 API(`laws.e-gov.go.jp`)和国家法律法规数据库(`flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn`)。
+- Python 3.10 以上(仅使用标准库)。
+- 获取时需要能访问 `laws.e-gov.go.jp`、`flk.npc.gov.cn` 和 `flkoss.obs-bj2.cucloud.cn`。
 
-<details>
-<summary><b>对应候选的查找方式:embedding(可选,推荐)与模型判断</b></summary>
+### 对应候选的查找方式
 
-<br>
+对应候选通过以下两种方式之一查找。无论哪种方式,对应关系都由智能体阅读条文后确定。
 
-`jcl-compare` 可以用多语言句向量衡量条文之间的语义接近程度,用于对应候选的排序。在标准答案集上的评估中,前10位候选中包含正确条文的比例为 0.86–0.91(环境法)、0.88(劳动法)([`evaluation.md`](skills/jcl-compare/references/evaluation.md))。不使用也不影响其他功能。
+| 方式 | 适用场景 | 首位候选正确(劳动法) | 费用 |
+|---|---|---|---|
+| embedding | 库和模型已在本地 | 0.44 | 几乎为零 |
+| 由模型阅读条文 | 其他情况 | 0.81(子智能体) | 消耗较多 token,开始前会给出预计并征求同意 |
 
-开始比较时,智能体会运行 `python3 scripts/embed.py --check`,在几秒内确认 embedding 是否立即可用(库和模型是否已在本地)。如不可用,不会安装或下载任何东西,而是让模型阅读条文来挑选对应候选:能使用子智能体的环境(Claude Code 等)交给 Haiku 等轻量模型的子智能体,不能使用的环境(claude.ai 等)由智能体自己,按章缩小范围后逐个条文组判断(`bundle.py`)。由于会消耗较多 token,开始前会先给出预计 token 数并征求同意。不使用按领域编写的词典,因此任何法律领域都按同样的流程运行。如果你要求使用 embedding,智能体会说明所需准备并征求同意。
-
-这两种方式是互相独立的流程。使用 embedding(流程 A)时不消耗 token,因此比较日本全部条文与中国全部条文,不用法律·章节对应表(map)缩小范围,不会因 map 漏掉正确答案。由模型阅读条文时(流程 B),为节省 token,先用 map 缩小中国方面的范围。由于 map 是根据章节名称制作的,`bundle.py make` 会提示 map 之外的中国编·章,`bundle.py rescue` 会只把置信度低的条文与 map 之外的条文(仅开头部分)对照,重新查找。这一步的费用也会事先一并提示。
-
-| 方式 | 适用场景 | 首位候选正确(劳动法) | 前3位含正确条文(劳动法) | 费用估计 |
-|---|---|---|---|---|
-| A. embedding(比较全部条文) | 库和模型已在本地 | 0.44 | 0.56 | 几乎为零(不调用模型) |
-| B. 轻量子智能体(用对应表缩小范围) | Claude Code 等 | 0.81 | 1.00 | 每个子智能体约 5.5 万 token 的固定开销 + 条文量 |
-| B. 智能体自己(用对应表缩小范围) | claude.ai 等 | 未测量(判断与子智能体相同的条文组) | 未测量 | 仅条文量(两部小法律之间比子智能体更少) |
-
-数值来自劳动契约法 × 劳动合同法的暂定标准答案集。无论哪种方式,得出的都只是候选:对应关系由智能体阅读条文后确定,报告的「局限」中会写明候选由哪种方式得出。
-
-1. 安装其中一个库(fastembed 不需要 PyTorch,更轻量):
-
-   ```sh
-   pip install fastembed
-   # 或 pip install sentence-transformers
-   ```
-
-2. 首次运行时从 Hugging Face 下载模型(默认为通用多语言模型 `intfloat/multilingual-e5-large`,约 2.2GB,MIT),之后使用本地缓存(如 `~/.cache/huggingface`)。
-   在网络受限的环境中,请允许 `huggingface.co` 及文件分发用的 `us.aws.cdn.hf.co`(视分发方式,还可能用到 `cdn-lfs.hf.co`、`cas-bridge.xethub.hf.co`)。
-
-3. 为两部法律生成 embedding 并传给 `align.py`:
-
-   ```sh
-   cd skills/jcl-compare
-   python3 scripts/embed.py work/jp.json work/cn.json --out-dir work/emb
-   python3 scripts/align.py work/jp.json work/cn.json --chapter-cn 总则 \
-       --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
-   ```
-
-   embedding 按法律缓存在 `*.emb.json` 中(不纳入 git 管理),法律修改后只重新生成有变化的条文。如需更轻量的模型,可指定 `--model sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`(约 0.22GB,前 10 个候选的命中率略低),中日两侧须使用同一模型。
-
-</details>
+数值来自暂定标准答案集。详见 [`evaluation.md`](skills/jcl-compare/references/evaluation.md)。
 
 ### 已知限制
 
-- 尚未确认:比较过程中的进度提示能否在 claude.ai 上显示。`embed.py --check` 能识别 fastembed 已缓存的模型,这一点已在 Linux(fastembed 0.9.1)上确认,macOS 和 Windows 尚未确认。
-- 国家法律法规数据库(flk.npc.gov.cn)的 API 没有公开文档,可能随时变更。如果获取中国法律失败,请先检查 jcl-cn。
-- 已在 Claude Code、Codex、Gemini CLI 上确认安装(插件可加载,三个技能均可识别)。Cursor 和 GitHub Copilot 尚未确认,完整的比较流程目前只在 Claude 上跑通过。
-- 主要在环境法(环境基本法 × 生态环境法典)上测试过。劳动法(劳动契约法 × 劳动合同法)只测量了对应候选的精度。所有标准答案集都是智能体编写的暂定版本,尚未经过法律专家审阅。
-- 每个国家可以同时比较多部法律(法律群,`jcl-comparison/0.2`)。比较哪些法律由你指定;智能体只根据被引用的法律和法律目录检查遗漏并告知你,不会自行加入。「没有规定」的佐证检索在该国法律群的所有法律中进行;法律群以外的法律通过官方数据库的全文检索确认,如检索到该用语,报告会注明结论仅限于法律群范围(中国的全文检索也会匹配用语的一部分,因此只作为线索)。施行令等下位法规目前不纳入法律群。
-- 让模型阅读条文的方式(2、3)几乎不会回答「没有对应条文」。是否没有对应,由智能体阅读条文后确认。
+- 完整的比较流程目前只在 Claude 上跑通过,主要以环境法测试。标准答案集为暂定版本,尚未经过法律专家审阅。
+- 尚未在 Cursor 和 GitHub Copilot 上确认安装。
+- 国家法律法规数据库(flk.npc.gov.cn)的 API 没有公开文档,可能随时变更。
+- 每个国家可以同时比较多部法律。智能体会提示可能遗漏的法律,但不会自行加入。施行令等下位法规暂不纳入。
 
 ## 开发者指南
 
-### 目录结构
-
-两个获取技能都输出通用格式 `jcl-law/0.1`(一部法律 = 一个 JSON 文件),由比较技能读取。规范:[`jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md)
-
-```
-skills/
-  jcl-jp/          SKILL.md, scripts/, LICENSE(上游 fork 的 MIT 声明)
-  jcl-cn/          SKILL.md, scripts/
-  jcl-compare/     SKILL.md, scripts/, references/(通用 schema、流程、方法论、评估), examples/, tests/
-tests/
-  fixtures/env-law/{jp,cn}/   测试用的已获取数据(环境法)
-  fixtures/labor/{jp,cn}/     测试用的已获取数据(劳动法)
-plugin.json                     Agent Plugins 清单(Codex、Cursor)
-gemini-extension.json           Gemini CLI 扩展清单
-.claude-plugin/                 plugin.json(Claude)、marketplace.json(Claude Code、Codex)
-tools/build_trial_zip.py        制作分发给不使用 GitHub 的人的试用 zip
-trial/                          试用 zip 中给智能体的安装说明(INSTALL.md)、一页说明
-```
-
-### 关于测试数据
-
-主要测试用例以环境法为对象。在中国,2026-08-15 施行的《中华人民共和国生态环境法典》废止了《环境保护法》等法律,因此日本的《环境基本法》等与法典中的条文进行对应。为确认技能没有偏向环境法,还加入了劳动法(劳动契约法 × 劳动合同法)的组合。
-
-<details>
-<summary><b>重新打包插件</b></summary>
-
-<br>
-
-在仓库根目录执行:
-
-```sh
-python3 - <<'EOF'
-# macOS 的 zip 命令不会为文件名设置 UTF-8 标志,含日文/中文文件名时 claude.ai 会拒绝上传。
-# Python 的 zipfile 会为非 ASCII 文件名设置该标志,因此用它来打包。
-# 每个技能在各自文件夹内自成一体。不包含测试数据(tests/)、提示词测试(evals/)和 marketplace 清单。
-import fnmatch, os, zipfile
-src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
-exclude = ['*/marketplace.json', '*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
-with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
-    for s in src:
-        paths = [s] if os.path.isfile(s) else [os.path.join(d, f) for d, _, fs in os.walk(s) for f in fs]
-        for p in sorted(paths):
-            if not any(fnmatch.fnmatch(p, e) for e in exclude):
-                z.write(p)
-EOF
-```
-
-</details>
-
-<details>
-<summary><b>制作试用 zip(分发给不使用 GitHub 的人)</b></summary>
-
-<br>
-
-```sh
-python3 tools/build_trial_zip.py      # -> out/jcl-trial-<version>.zip
-```
-
-zip 内只有一个 `jcl-plugin/` 文件夹,其中包含给智能体看的安装说明 `INSTALL.md`(来自 [`trial/INSTALL.md`](trial/INSTALL.md))和指向该文件夹本身的本地 marketplace。收到的人只需让 Claude Code 等智能体"安装这个 zip",智能体就会把它解压到 `~/jcl-plugin`、注册为插件,并询问是否准备 embedding 模型。分发用的说明(A4 一页,日英中)原稿为 `trial/handout.*.html`,可在浏览器中打开后打印为 PDF。已在 Claude Code 中确认安装,Codex 尚未确认。
-
-</details>
-
-<details>
-<summary><b>测试</b></summary>
-
-<br>
-
-```sh
-python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
-```
-
-所有测试均可离线运行。embedding 测试使用合成向量,无需下载模型或安装 fastembed。
-
-提示词测试(`evals/`)会用 Claude Code 端到端运行技能。由于需要调用模型,会产生费用,耗时约 15 分钟。embedding 相关用例假定环境中未安装 fastembed 和 sentence-transformers。
-
-```sh
-claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit
-```
-
-</details>
+目录结构、测试和打包方法见 [CONTRIBUTING.md](CONTRIBUTING.md)(英文)。
 
 ## 许可证
 

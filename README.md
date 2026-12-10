@@ -301,7 +301,7 @@ To do it yourself, run these in a terminal (outside the agent):
 
    This is the default model at the time of writing, and the default may change. Ask the agent "check whether jcl can use embeddings" and see whether it reports `ready: true`. If it reports `ready: false`, download the model it names, following its explanation (or let the agent do it).
 
-**If you skip this step, or embeddings cannot be used**, comparisons still work. The agent has a model read the articles and pick candidates: a lightweight sub-agent where sub-agents are available (as in Claude Code), otherwise the agent itself. This can give more accurate candidates but uses many tokens (your AI service's usage), so the agent shows an estimated token count and asks before starting (where sub-agents are available, it shows estimates both for a sub-agent and for reading the articles itself, and lets you choose). See "How candidates are found" (collapsed) under [Advanced usage](#advanced-usage) for details.
+**If you skip this step, or embeddings cannot be used**, comparisons still work. The agent has a model read the articles and pick candidates: a lightweight sub-agent where sub-agents are available (as in Claude Code), otherwise the agent itself. This can give more accurate candidates but uses many tokens (your AI service's usage), so the agent shows an estimated token count and asks before starting (where sub-agents are available, it shows estimates both for a sub-agent and for reading the articles itself, and lets you choose). See [How candidates are found](#how-candidates-are-found).
 
 ### 7. Try it out
 
@@ -350,142 +350,30 @@ Each report states the version, effective date, retrieval time and source URL of
 
 ### Requirements
 
-- Python 3.10+. Fetching, normalizing, alignment, verification and reporting use only the standard library.
-- Network access to the e-Gov Law API (`laws.e-gov.go.jp`) and the National Database (`flk.npc.gov.cn`, `flkoss.obs-bj2.cucloud.cn`) when fetching.
+- Python 3.10+ (standard library only).
+- Network access to `laws.e-gov.go.jp`, `flk.npc.gov.cn` and `flkoss.obs-bj2.cucloud.cn` when fetching.
 
-<details>
-<summary><b>How candidates are found: embeddings (optional, recommended) or a model reading the articles</b></summary>
+### How candidates are found
 
-<br>
+Candidate articles are found in one of two ways. Either way, the agent reads the articles before deciding on correspondences.
 
-`jcl-compare` can measure how close two articles are in meaning with multilingual sentence embeddings and use it to rank alignment candidates. On the gold sets, a correct article is in the top 10 for 0.86–0.91 of articles (environmental law) and 0.88 (labour law) ([`evaluation.md`](skills/jcl-compare/references/evaluation.md)). Everything else works without it.
+| Method | When | Top candidate correct (labour law) | Cost |
+|---|---|---|---|
+| Embeddings | the library and model are already on your computer | 0.44 | almost none |
+| A model reads the articles | otherwise | 0.81 (sub-agents) | many tokens; the agent shows an estimate and asks first |
 
-At the start of a comparison, the agent runs `python3 scripts/embed.py --check` to see within seconds whether embeddings are usable right now (library and model already present). If not, it installs and downloads nothing and has a model read the articles to pick candidates instead: lightweight sub-agents such as Haiku where sub-agents are available (Claude Code), or the agent itself where they are not (claude.ai), one bundle of articles at a time after narrowing by chapter (`bundle.py`). Because this uses many tokens, it shows you the estimated token count first and asks before going ahead. No field-specific dictionaries are used, so it works the same way in any field of law. If you ask for embeddings, it explains what is needed and asks for your consent.
-
-These are two separate flows. With embeddings (flow A), every Japanese article is compared with every Chinese article, since that costs no tokens; nothing is narrowed by a map of laws and chapters, so no right answer is cut off by one. When a model reads the articles (flow B), the agent first narrows the Chinese side with such a map to save tokens. Because the map is written from chapter names, `bundle.py make` warns about the Chinese parts and chapters it leaves out, and `bundle.py rescue` re-checks the articles whose best candidate is weak against the openings of the articles outside the map. The cost of that step is shown up front with the rest.
-
-| Method | When | Top candidate correct (labour law) | Correct in top 3 (labour law) | Rough cost |
-|---|---|---|---|---|
-| A. Embeddings (every article) | library and model already present | 0.44 | 0.56 | almost none (no model calls) |
-| B. Lightweight sub-agents (map-narrowed) | Claude Code etc. | 0.81 | 1.00 | about 55,000 tokens of fixed overhead per sub-agent, plus the articles |
-| B. The agent itself (map-narrowed) | claude.ai etc. | not measured (same bundles as the sub-agents) | not measured | the articles only (less than sub-agents for two small laws) |
-
-Figures are from the provisional Labour Contract Act × Labour Contract Law gold set. Every method only produces candidates: the agent decides the correspondences after reading the articles, and the report's limitations say which method produced the candidates.
-
-1. Install one library (fastembed is lighter and does not need PyTorch):
-
-   ```sh
-   pip install fastembed
-   # or: pip install sentence-transformers
-   ```
-
-2. The first run downloads the model from Hugging Face (default: the general-purpose multilingual `intfloat/multilingual-e5-large`, ~2.2 GB, MIT); later runs use the local cache (e.g. `~/.cache/huggingface`).
-   On restricted networks, allow `huggingface.co` and `us.aws.cdn.hf.co` (depending on the CDN, also `cdn-lfs.hf.co` and `cas-bridge.xethub.hf.co`).
-
-3. Embed both laws and pass them to `align.py`:
-
-   ```sh
-   cd skills/jcl-compare
-   python3 scripts/embed.py work/jp.json work/cn.json --out-dir work/emb
-   python3 scripts/align.py work/jp.json work/cn.json --chapter-cn 总则 \
-       --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
-   ```
-
-   Embeddings are cached per law in `*.emb.json` (not tracked by git); after an amendment only changed articles are re-embedded. For a lighter model use `--model sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (~0.22 GB, slightly lower top-10 recall), with the same model on both sides.
-
-</details>
+Figures are from a provisional gold set. Details: [`evaluation.md`](skills/jcl-compare/references/evaluation.md).
 
 ### Known limitations
 
-- Not yet confirmed: whether the progress updates during a comparison appear on claude.ai. That `embed.py --check` detects a model cached by fastembed has been confirmed on Linux (fastembed 0.9.1), but not yet on macOS or Windows.
-- The flk.npc.gov.cn API is undocumented and may change without notice. If fetching Chinese law fails, check the jcl-cn skill first.
-- Installation has been checked on Claude Code, Codex and Gemini CLI (the plugin loads and all three skills are found). Cursor and GitHub Copilot have not been checked yet, and full comparisons have so far been run only with Claude.
-- Tested mainly on environmental law (Basic Environment Act × Ecological Environment Code). For labour law (Labour Contract Act × Labour Contract Law) only candidate accuracy has been measured. All gold sets are provisional, written by an agent and not yet reviewed by a legal expert.
-- Each country can contribute several laws (a law set, `jcl-comparison/0.2`). You choose the laws; the agent only checks for omissions (laws the set cites, law-list searches) and tells you, without adding laws on its own. The search behind a "no provision" claim covers every law of that country's set; statutes outside the set are checked with the official databases' full-text search, and if the term turns up there the report says the claim covers the set only (the Chinese full-text search also matches parts of a term, so its hits are leads to check). Subordinate regulations such as enforcement orders are not included in law sets for now.
-- When a model reads the articles (methods 2 and 3), it almost never answers that there is no corresponding article. The agent checks "no counterpart" by reading the articles.
+- Full comparisons have been run only with Claude, mainly on environmental law. The gold sets are provisional and not yet reviewed by a legal expert.
+- Installation has not yet been checked on Cursor or GitHub Copilot.
+- The flk.npc.gov.cn API is undocumented and may change without notice.
+- You can compare several laws per country. The agent tells you about laws you may have missed but never adds them itself. Subordinate regulations (enforcement orders etc.) are not included yet.
 
 ## For developers
 
-### Layout
-
-Both fetchers emit the shared `jcl-law/0.1` format (one law = one JSON file), which the comparer reads. Spec: [`jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md)
-
-```
-skills/
-  jcl-jp/          SKILL.md, scripts/, LICENSE (MIT notice of the upstream fork)
-  jcl-cn/          SKILL.md, scripts/
-  jcl-compare/     SKILL.md, scripts/, references/ (schemas, workflow, methodology, evaluation), examples/, tests/
-tests/
-  fixtures/env-law/{jp,cn}/   pre-fetched test data (environmental law)
-  fixtures/labor/{jp,cn}/     pre-fetched test data (labour law)
-plugin.json                     Agent Plugins manifest (Codex, Cursor)
-gemini-extension.json           Gemini CLI extension manifest
-.claude-plugin/                 plugin.json (Claude), marketplace.json (Claude Code, Codex)
-tools/build_trial_zip.py        builds the trial zip for people who do not use GitHub
-trial/                          agent install guide in the trial zip (INSTALL.md), one-page handouts
-```
-
-### About the test data
-
-The main test case is environmental law. In China, the Ecological Environment Code (《中华人民共和国生态环境法典》, in force 2026-08-15) repealed the Environmental Protection Law and others, so Japan's Basic Environment Act and related laws are aligned with articles of the Code. A labour-law pair (Labour Contract Act × Labour Contract Law) is included to check that the skills are not tuned to environmental law.
-
-<details>
-<summary><b>Rebuilding the plugin package</b></summary>
-
-<br>
-
-Run from the repository root:
-
-```sh
-python3 - <<'EOF'
-# macOS zip does not set the UTF-8 filename flag, and claude.ai rejects uploads with Japanese/Chinese filenames.
-# Python's zipfile sets the flag for non-ASCII names, so build the package with it.
-# Each skill is self-contained. Test data (tests/), prompt tests (evals/) and the marketplace manifest are excluded.
-import fnmatch, os, zipfile
-src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
-exclude = ['*/marketplace.json', '*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
-with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
-    for s in src:
-        paths = [s] if os.path.isfile(s) else [os.path.join(d, f) for d, _, fs in os.walk(s) for f in fs]
-        for p in sorted(paths):
-            if not any(fnmatch.fnmatch(p, e) for e in exclude):
-                z.write(p)
-EOF
-```
-
-</details>
-
-<details>
-<summary><b>Building the trial zip (for people who do not use GitHub)</b></summary>
-
-<br>
-
-```sh
-python3 tools/build_trial_zip.py      # -> out/jcl-trial-<version>.zip
-```
-
-The zip holds one folder, `jcl-plugin/`, with installation instructions for the agent (`INSTALL.md`, from [`trial/INSTALL.md`](trial/INSTALL.md)) and a local marketplace that points at the folder itself. The recipient asks Claude Code (or another agent) to "install this zip"; the agent unpacks it to `~/jcl-plugin`, registers it as a plugin and asks whether to set up the embedding model. The one-page handouts (A4; Japanese, English, Chinese) are `trial/handout.*.html`; open one in a browser and print it to PDF. Installation was checked with Claude Code, not yet with Codex.
-
-</details>
-
-<details>
-<summary><b>Tests</b></summary>
-
-<br>
-
-```sh
-python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
-```
-
-All tests run offline. Embedding tests use synthetic vectors, so no model download or fastembed is needed.
-
-Prompt tests (`evals/`) run the skills end to end with Claude Code. They call the model, so they cost money and take about 15 minutes; the embedding cases assume fastembed and sentence-transformers are not installed.
-
-```sh
-claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit
-```
-
-</details>
+Layout, tests and package builds: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

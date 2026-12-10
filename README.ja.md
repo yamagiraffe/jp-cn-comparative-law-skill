@@ -301,7 +301,7 @@ Claude Code か Codex のどちらかを入れます。迷ったら、普段使�
 
    モデル名は執筆時点の既定です。既定のモデルは変わることがあるので、エージェントに「jcl の埋め込みが使えるか確かめて」と頼み、`ready: true` になるかを見てください。`ready: false` のときは、表示されたモデル名と説明に従って取り直します(エージェントに任せても構いません)。
 
-**準備しなかった場合、または使えなかった場合**も、比較はできます。エージェントはモデルに条文を読ませて対応候補を選びます。Claude Code のようにサブエージェントを使える環境では軽量モデルのサブエージェントが、使えない環境ではエージェント自身が判定します。この方式は候補の精度が高いこともありますが、トークン(AIサービスの利用量)を多く使います。そのため、始める前に推定トークン数を示して了承を求めます(サブエージェントを使える環境では、サブエージェントに任せる場合とエージェント自身が読む場合の両方を示して選んでもらいます)。詳しくは[詳しい使い方](#詳しい使い方)の「対応候補の探し方」(折りたたみ)を参照してください。
+**準備しなかった場合、または使えなかった場合**も、比較はできます。エージェントはモデルに条文を読ませて対応候補を選びます。Claude Code のようにサブエージェントを使える環境では軽量モデルのサブエージェントが、使えない環境ではエージェント自身が判定します。この方式は候補の精度が高いこともありますが、トークン(AIサービスの利用量)を多く使います。そのため、始める前に推定トークン数を示して了承を求めます(サブエージェントを使える環境では、サブエージェントに任せる場合とエージェント自身が読む場合の両方を示して選んでもらいます)。詳しくは[対応候補の探し方](#対応候補の探し方)を参照してください。
 
 ### 7. 動作を確かめる
 
@@ -350,142 +350,30 @@ Claude Code か Codex のどちらかを入れます。迷ったら、普段使�
 
 ### 必要なもの
 
-- Python 3.10 以上。取得・正規化・対応候補・検証・報告のスクリプトは標準ライブラリだけで動きます。
-- 取得時に、e-Gov法令API(`laws.e-gov.go.jp`)と国家法律法规数据库(`flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn`)への接続が必要です。
+- Python 3.10 以上(標準ライブラリだけで動きます)。
+- 取得時に `laws.e-gov.go.jp`、`flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn` への接続が必要です。
 
-<details>
-<summary><b>対応候補の探し方: 埋め込み(任意、推奨)とモデルによる判定</b></summary>
+### 対応候補の探し方
 
-<br>
+対応候補は次のどちらかで探します。どちらの場合も、対応関係はエージェントが条文を読んで決めます。
 
-`jcl-compare` は、多言語の文埋め込みで条文どうしの意味の近さを測り、対応候補の並べ替えに使えます。正解表での評価では、上位10件に正解が入る割合が 0.86〜0.91(環境法)、0.88(労働法)でした([`evaluation.md`](skills/jcl-compare/references/evaluation.md))。使わなくても他の機能はすべて動きます。
+| 方式 | 使う場面 | 最上位が正解(労働法) | 費用 |
+|---|---|---|---|
+| 埋め込み | ライブラリとモデルが手元にある | 0.44 | ほぼ0 |
+| モデルが条文を読む | それ以外 | 0.81(サブエージェント) | トークンを多く使う。始める前に推定を示して了承を求める |
 
-比較を始めるとき、エージェントは `python3 scripts/embed.py --check` で埋め込みがすぐ使えるか(ライブラリとモデルが手元にあるか)を数秒で確かめます。使えなければ、インストールやモデルの取得はせず、モデルに条文を読ませて対応候補を選ばせます。サブエージェントが使える環境(Claude Code など)では Haiku のような軽量モデルのサブエージェントに、使えない環境(claude.ai など)ではエージェント自身が、章で絞った条文の束ごとに判定します(`bundle.py`)。トークンを多く使うので、始める前に推定トークン数を示して了承を求めます。分野ごとの辞書は使わないので、どの法分野でも同じ手順で動きます。埋め込みを使うよう頼めば、必要な準備を説明して了承を求めます。
-
-この2つは別の系統として進みます。埋め込み(系統A)では、トークンがかからないので日本の全条と中国の全条を比べます。法令・章の対応表(map)で絞らないので、map から外れた章の正解を取りこぼしません。モデルが条文を読む場合(系統B)は、トークンを節約するため、先に map で中国側を絞ります。map は章の名前から作るので、`bundle.py make` が map から外れた中国の編・章を警告し、`bundle.py rescue` が確信度の低い条だけを map の外の条(冒頭だけ)と照らして拾い直します。その費用も最初にまとめて示します。
-
-| 方式 | 使う場面 | 最上位が正解(労働法) | 上位3件に正解(労働法) | 費用の目安 |
-|---|---|---|---|---|
-| A. 埋め込み(全条を比較) | ライブラリとモデルが手元にある | 0.44 | 0.56 | ほぼ0(モデルを呼ばない) |
-| B. 軽量サブエージェント(map で絞る) | Claude Code など | 0.81 | 1.00 | サブエージェント1体あたり約5.5万トークンの固定分 + 条文の量 |
-| B. エージェント自身(map で絞る) | claude.ai など | 未測定(サブエージェントと同じ束を判定) | 未測定 | 条文の量だけ(小さな法令どうしならサブエージェントより少ない) |
-
-数値は労働契約法×劳动合同法の仮の正解表での結果です。どの方式でも出てくるのは候補だけで、対応関係はエージェントが条文を読んで決め、報告の「限界」にどの方式で候補を出したかを書きます。
-
-1. ライブラリを入れる(どちらか一方。fastembed は PyTorch 不要で軽い)。
-
-   ```sh
-   pip install fastembed
-   # または pip install sentence-transformers
-   ```
-
-2. 初回の実行時に、Hugging Face からモデルを取得します(既定は汎用の多言語モデル `intfloat/multilingual-e5-large`、約2.2GB、MIT)。2回目以降はローカルのキャッシュ(`~/.cache/huggingface` など)を使います。
-   通信を制限している環境では、`huggingface.co` と、ファイル配信用の `us.aws.cdn.hf.co` を許可してください(配信の仕組みによっては `cdn-lfs.hf.co`、`cas-bridge.xethub.hf.co` も使います)。
-
-3. 比較する両法令の埋め込みを作り、`align.py` に渡します。
-
-   ```sh
-   cd skills/jcl-compare
-   python3 scripts/embed.py work/jp.json work/cn.json --out-dir work/emb
-   python3 scripts/align.py work/jp.json work/cn.json --chapter-cn 总则 \
-       --embeddings work/emb/jp.*.emb.json work/emb/cn.*.emb.json -o work/cand.json --md work/cand.md
-   ```
-
-   埋め込みは法令ごとに `*.emb.json` にキャッシュされ(git の管理対象外)、法令が改正されたら変わった条だけを作り直します。軽くしたいときは `--model sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`(約0.22GB、上位10件の候補に正解が入る割合はやや下がる)を指定します(日中で同じモデルを使うこと)。
-
-</details>
+数値は仮の正解表での結果です。詳しくは [`evaluation.md`](skills/jcl-compare/references/evaluation.md)。
 
 ### 既知の制限
 
-- まだ確かめていないこと: 比較の途中経過の表示が claude.ai で出るか。fastembed で取得済みのモデルを `embed.py --check` が見分けることは、Linux(fastembed 0.9.1)で確かめました。macOS と Windows ではまだ確かめていません。
-- 国家法律法规数据库(flk.npc.gov.cn)の API は公開仕様がなく、予告なく変わることがあります。中国法の取得に失敗したら、まず jcl-cn を確認してください。
-- インストールは Claude Code・Codex・Gemini CLI で確かめました(プラグインが読み込まれ、3つのスキルが見つかる)。Cursor と GitHub Copilot はまだ確かめておらず、比較を最後まで通したのは Claude だけです。
-- 主に環境法(環境基本法×生态环境法典)で試しています。労働法(労働契約法×劳动合同法)は対応候補の精度だけを測りました。正解表はどれもエージェントが作った仮のもので、専門家のレビュー前です。
-- 各国で複数の法令をまとめて比べられます(法令群、`jcl-comparison/0.2`)。比べる法令は利用者が指定し、エージェントは引用されている法令や法令一覧から漏れを確かめて知らせるだけで、自分の判断では加えません。「規定なし」の裏付け検索は、その国の法令群のすべての法令で行います。群の外の法律は公式データベースの全文検索で確かめ、語が見つかれば報告に「主張は法令群の範囲に限る」と書き添えます(中国の全文検索は語の一部でも当たるため、手がかりとして扱います)。施行令などの下位法令は、現時点では法令群に入れません。
-- モデルに条文を読ませる方式(2・3)は、「対応する条文がない」とはほとんど答えません。対応なしの判断は、エージェントが条文を読んで確かめます。
+- 比較を最後まで通したのは Claude だけで、主に環境法で試しています。正解表は仮のもので、専門家のレビュー前です。
+- Cursor と GitHub Copilot でのインストールはまだ確かめていません。
+- 国家法律法规数据库(flk.npc.gov.cn)の API は公開仕様がなく、予告なく変わることがあります。
+- 各国で複数の法令をまとめて比べられます。漏れていそうな法令は知らせますが、エージェントが自分で加えることはありません。施行令などの下位法令はまだ対象外です。
 
 ## 開発者向け
 
-### 構成
-
-取得スキルはどちらも共通フォーマット `jcl-law/0.1`(1法令=1 JSONファイル)を出力し、比較スキルがそれを読み込みます。仕様: [`jcl-law-0.1.md`](skills/jcl-compare/references/jcl-law-0.1.md)
-
-```
-skills/
-  jcl-jp/          SKILL.md, scripts/, LICENSE(フォーク元のMIT表記)
-  jcl-cn/          SKILL.md, scripts/
-  jcl-compare/     SKILL.md, scripts/, references/(共通スキーマ・手順・方法論・評価), examples/, tests/
-tests/
-  fixtures/env-law/{jp,cn}/   テスト用の取得済みデータ(環境法)
-  fixtures/labor/{jp,cn}/     テスト用の取得済みデータ(労働法)
-plugin.json                     Agent Plugins のマニフェスト(Codex・Cursor)
-gemini-extension.json           Gemini CLI 拡張機能のマニフェスト
-.claude-plugin/                 plugin.json(Claude)、marketplace.json(Claude Code・Codex)
-tools/build_trial_zip.py        GitHub を使わない人に配る試用zipの作成
-trial/                          試用zipに入れるエージェント向けの導入手順(INSTALL.md)、配布用の手順書
-```
-
-### テストデータについて
-
-主なテストケースは環境法です。中国では2026-08-15施行の《中华人民共和国生态环境法典》により环境保护法などが廃止されているため、日本の環境基本法などとは法典側の条文を対応付けます。環境法の事情にスキルが引っ張られていないか確かめるため、労働法(労働契約法×劳动合同法)の組も入れています。
-
-<details>
-<summary><b>プラグインパッケージの作り直し</b></summary>
-
-<br>
-
-リポジトリのルートで実行します。
-
-```sh
-python3 - <<'EOF'
-# macOS の zip コマンドはファイル名の UTF-8 フラグを付けず、日本語・中国語のファイル名があると claude.ai がアップロードを拒否する。
-# Python の zipfile は非ASCIIのファイル名にフラグを付けるので、こちらで作る。
-# 各スキルはフォルダ内で完結させる。テスト用のデータ(tests/)、依頼文テスト(evals/)、マーケットプレイスの定義は入れない。
-import fnmatch, os, zipfile
-src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
-exclude = ['*/marketplace.json', '*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
-with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
-    for s in src:
-        paths = [s] if os.path.isfile(s) else [os.path.join(d, f) for d, _, fs in os.walk(s) for f in fs]
-        for p in sorted(paths):
-            if not any(fnmatch.fnmatch(p, e) for e in exclude):
-                z.write(p)
-EOF
-```
-
-</details>
-
-<details>
-<summary><b>試用zipの作成(GitHub を使わない人への配布)</b></summary>
-
-<br>
-
-```sh
-python3 tools/build_trial_zip.py      # -> out/jcl-trial-<version>.zip
-```
-
-zip の中は `jcl-plugin/` フォルダ1つで、エージェント向けの導入手順 `INSTALL.md`([`trial/INSTALL.md`](trial/INSTALL.md))と、このフォルダ自身を指すローカルの marketplace が入ります。受け取った人が Claude Code などに「このzipを入れて」と頼むと、エージェントが `~/jcl-plugin` に展開してプラグインとして登録し、埋め込みモデルを準備するか尋ねます。配る手順書(A4 1枚、日英中)の原稿は [`trial/`](trial/) の `handout.*.html` で、ブラウザで開いてPDFに印刷できます。Claude Code での導入は確かめました。Codex はまだ確かめていません。
-
-</details>
-
-<details>
-<summary><b>テスト</b></summary>
-
-<br>
-
-```sh
-python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
-```
-
-テストはすべてオフラインで動きます。埋め込みのテストは合成したベクトルを使うので、モデルの取得や fastembed は不要です。
-
-依頼文テスト(`evals/`)は、Claude Code でスキルを最初から最後まで動かします。モデルを呼ぶので費用がかかり、15分ほどかかります。埋め込みのケースは、fastembed と sentence-transformers が入っていない環境を前提にしています。
-
-```sh
-claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit
-```
-
-</details>
+構成・テスト・パッケージの作り方は [CONTRIBUTING.md](CONTRIBUTING.md)(英語)を参照してください。
 
 ## ライセンス
 
