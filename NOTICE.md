@@ -13,5 +13,6 @@
 
 | 使う場所 | 取得するもの | ライセンス |
 |---|---|---|
-| `skills/jcl-compare/scripts/embed.py`(既定モデル) | [sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2)(Hugging Face から初回に取得) | Apache-2.0 |
+| `skills/jcl-compare/scripts/embed.py`(既定モデル) | [intfloat/multilingual-e5-large](https://huggingface.co/intfloat/multilingual-e5-large)(Hugging Face から初回に取得) | MIT |
+| 同(軽量モデル) | [sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2)(Hugging Face から初回に取得) | Apache-2.0 |
 | 同(任意のモデル) | `--model` で指定したモデル | 各モデルのライセンスに従う |
