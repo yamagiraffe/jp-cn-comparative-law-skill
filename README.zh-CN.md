@@ -291,7 +291,7 @@ Claude Code 和 Codex 任选其一。拿不准时,选与你已付费的 AI 服�
 3. 下载模型。大小视模型约为 0.2~2.2GB,网速慢时可能需要几十分钟,请在时间充裕、网速较快时进行:
 
    ```sh
-   python3 -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
+   python3 -c "from fastembed import TextEmbedding; TextEmbedding('intfloat/multilingual-e5-large')"
    # Windows 请把开头的 python3 换成 py
    ```
 
@@ -417,6 +417,8 @@ tests/
 plugin.json                     Agent Plugins 清单(Codex、Cursor)
 gemini-extension.json           Gemini CLI 扩展清单
 .claude-plugin/                 plugin.json(Claude)、marketplace.json(Claude Code、Codex)
+tools/build_trial_zip.py        制作分发给不使用 GitHub 的人的试用 zip
+trial/                          试用 zip 中给智能体的安装说明(INSTALL.md)、一页说明
 ```
 
 ### 关于测试数据
@@ -446,6 +448,19 @@ with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) 
                 z.write(p)
 EOF
 ```
+
+</details>
+
+<details>
+<summary><b>制作试用 zip(分发给不使用 GitHub 的人)</b></summary>
+
+<br>
+
+```sh
+python3 tools/build_trial_zip.py      # -> out/jcl-trial-<version>.zip
+```
+
+zip 内只有一个 `jcl-plugin/` 文件夹,其中包含给智能体看的安装说明 `INSTALL.md`(来自 [`trial/INSTALL.md`](trial/INSTALL.md))和指向该文件夹本身的本地 marketplace。收到的人只需让 Claude Code 等智能体"安装这个 zip",智能体就会把它解压到 `~/jcl-plugin`、注册为插件,并询问是否准备 embedding 模型。分发用的说明(A4 一页,日英中)原稿为 `trial/handout.*.html`,可在浏览器中打开后打印为 PDF。已在 Claude Code 中确认安装,Codex 尚未确认。
 
 </details>
 

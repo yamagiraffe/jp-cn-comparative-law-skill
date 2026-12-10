@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>jcl 試用の手順</title>
+<style>
+  @page { size: A4; margin: 10mm 13mm; }
+  body { font-family: "IPAPGothic", "IPAGothic", "Hiragino Sans", "Yu Gothic", sans-serif; font-size: 8.9pt; line-height: 1.42; color: #1a1a1a; margin: 0; }
+  h1 { font-size: 15pt; margin: 0 0 1mm; }
+  .sub { color: #555; margin: 0 0 3mm; }
+  h2 { font-size: 10.8pt; margin: 2.6mm 0 0.8mm; padding-left: 2mm; border-left: 3px solid #b5523b; }
+  p, ul, ol { margin: 0.8mm 0; }
+  ul, ol { padding-left: 5mm; }
+  li { margin: 0.4mm 0; }
+  code, .cmd { font-family: "DejaVu Sans Mono", "Menlo", "Consolas", monospace; font-size: 8.4pt; }
+  .cmd { display: block; background: #f3f1ee; border-radius: 2px; padding: 1mm 2mm; margin: 0.8mm 0; white-space: pre; }
+  .ask { display: block; background: #fbf3e6; border-left: 3px solid #d08a2e; padding: 1mm 2.5mm; margin: 1mm 0; font-weight: bold; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6mm; }
+  .note { color: #444; font-size: 8.6pt; }
+  .contact { margin-top: 2mm; border-top: 1px solid #ccc; padding-top: 1.5mm; font-size: 8.8pt; }
+</style>
+</head>
+<body>
+<h1>日中法令比較スキル jcl 試用の手順</h1>
+<p class="sub">v0.10.0(ベータ版)・配布物: <code>jcl-trial-0.10.0.zip</code> とこの手順書</p>
+
+<p>日本と中国の法令を公式データベース(e-Gov法令API・国家法律法规数据库)から最新版で取得し、条文単位で比べ、原文と照合してから報告を書くAIエージェント用のスキルです。手元のパソコンに入れた <b>Claude Code</b>(または Codex)から、「日本の○○法と中国の△△法を比べて」と頼むだけで使えます。GitHub を使う必要はありません。</p>
+
+<h2>必要なもの</h2>
+<ul>
+  <li>パソコン(macOS 13 以降、Windows 10/11、Linux)とインターネット接続。大学のネットワークで <code>laws.e-gov.go.jp</code>・<code>flk.npc.gov.cn</code>・<code>flkoss.obs-bj2.cucloud.cn</code> への接続が制限されていないこと。</li>
+  <li>有料のAIサービス: Claude(Pro・Max・Team・Enterprise)または ChatGPT(Plus 以上、Codex を使う場合)。</li>
+  <li>Python 3.10 以上。埋め込みモデルを使うなら、空き容量 3GB ほど。</li>
+</ul>
+
+<h2>1. Python を入れる(入っていれば不要)</h2>
+<p>ターミナル(Windows は PowerShell)で <code>python3 --version</code>(Windows は <code>py --version</code>)を実行し、3.10 以上なら次へ。なければ <code>python.org</code> から 3.12 か 3.13 を入れます。<b>macOS</b> は入れたあと「アプリケーション」→「Python 3.x」の「Install Certificates.command」をダブルクリック。<b>Windows</b> はインストーラの最初の画面で「Add python.exe to PATH」にチェック。</p>
+
+<h2>2. Claude Code を入れて起動する</h2>
+<div class="grid">
+<div>macOS・Linux(ターミナル)<span class="cmd">curl -fsSL https://claude.ai/install.sh | bash</span></div>
+<div>Windows(PowerShell)<span class="cmd">irm https://claude.ai/install.ps1 | iex</span></div>
+</div>
+<p>Windows は <b>Git for Windows</b>(git-scm.com)も入れてください。ターミナルを開き直し、作業用のフォルダを作って起動します。初回はブラウザで Claude にサインインし、フォルダを信頼するか聞かれたら「信頼する」を選びます。</p>
+<span class="cmd">mkdir jcl-work
+cd jcl-work
+claude</span>
+<p class="note">Codex の場合は <code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code>(Windows は <code>powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"</code>)で入れ、同じフォルダで <code>codex</code> を起動します。法令の取得に必要な通信の設定は、手順3でエージェントが案内します。</p>
+
+<h2>3. zip を入れてもらう</h2>
+<p>zip はダウンロードしたまま(展開不要。自動で展開されたら「ダウンロードにある jcl-plugin フォルダを入れて」)、Claude Code の入力欄でこう頼みます。</p>
+<span class="ask">ダウンロードフォルダにある jcl-trial-0.10.0.zip を入れて</span>
+<p>エージェントがホームフォルダの <code>jcl-plugin</code> に展開してスキルを登録します(<b>このフォルダは消さないでください</b>)。途中でコマンドの実行を許可するか聞かれたら、内容を確かめて許可します。終わったら <code>/exit</code> で終了し、<code>claude</code> で起動し直します(Codex は <code>/quit</code> のあと <code>codex</code>)。2回目からは、ターミナルで <code>cd jcl-work</code> のあと <code>claude</code>。</p>
+
+<h2>4. 埋め込みモデル(任意、勧めます)</h2>
+<p>対応する条文の候補は、手元の<b>埋め込みモデル</b>で探すと速く、ほぼ費用がかかりません。導入の最後にエージェントが準備するか聞いてきます。既定は汎用の多言語モデル <code>multilingual-e5-large</code>(<b>約2.2GB</b>、初回だけダウンロード、回線によっては数十分)。<b>準備しなくても比較はできます</b>。その場合はモデルが条文を読んで候補を選ぶのでトークン(利用量)を多く使い、エージェントは<b>始める前に推定トークン数を示して了承を求めます</b>。後から「jcl の埋め込みを使えるように準備して」と頼むこともできます。</p>
+
+<h2>5. 試す</h2>
+<div class="grid"><span class="ask">中国の环境保护法はまだ有効?</span><span class="ask">日本の環境基本法と中国の生态环境法典の総則を比べて</span></div>
+<p>比較は法令の大きさによって数分〜数十分。報告(Markdown ファイル)は <code>jcl-work</code> に保存されます。英語・中国語で頼めば、その言語で報告を書きます。</p>
+
+<h2>読むときの注意・困ったとき</h2>
+<ul>
+  <li>報告はAIの出力です。条文は原文のまま引用し、自信の低い箇所には「要確認」、訳には「参考訳(非公式)」と付きますが、結論は必ず原文で確かめてください。</li>
+  <li>公式データベースに届かないとき、スキルは Web 検索で代用せずに止まります。ネットワークの制限を確かめてください。</li>
+  <li><code>CERTIFICATE_VERIFY_FAILED</code>(macOS)は手順1の「Install Certificates.command」を、<code>python3</code> や <code>claude</code> が見つからないときはターミナルの開き直しを試してください。それ以外は、エラーをそのまま貼り付けてエージェントに聞くのが早道です。</li>
+</ul>
+
+<div class="contact">感想・不具合の連絡先: ________________________________　(画面のコピーと、頼んだ文を添えてください)</div>
+</body>
+</html>

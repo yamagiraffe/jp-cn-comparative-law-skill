@@ -291,7 +291,7 @@ To do it yourself, run these in a terminal (outside the agent):
 3. Download the model. Depending on the model it is about 0.2 to 2.2 GB, which can take tens of minutes on a slow connection, so do this when you have time and a fast connection:
 
    ```sh
-   python3 -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
+   python3 -c "from fastembed import TextEmbedding; TextEmbedding('intfloat/multilingual-e5-large')"
    # On Windows, replace the leading python3 with py
    ```
 
@@ -417,6 +417,8 @@ tests/
 plugin.json                     Agent Plugins manifest (Codex, Cursor)
 gemini-extension.json           Gemini CLI extension manifest
 .claude-plugin/                 plugin.json (Claude), marketplace.json (Claude Code, Codex)
+tools/build_trial_zip.py        builds the trial zip for people who do not use GitHub
+trial/                          agent install guide in the trial zip (INSTALL.md), one-page handouts
 ```
 
 ### About the test data
@@ -446,6 +448,19 @@ with zipfile.ZipFile('jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) 
                 z.write(p)
 EOF
 ```
+
+</details>
+
+<details>
+<summary><b>Building the trial zip (for people who do not use GitHub)</b></summary>
+
+<br>
+
+```sh
+python3 tools/build_trial_zip.py      # -> out/jcl-trial-<version>.zip
+```
+
+The zip holds one folder, `jcl-plugin/`, with installation instructions for the agent (`INSTALL.md`, from [`trial/INSTALL.md`](trial/INSTALL.md)) and a local marketplace that points at the folder itself. The recipient asks Claude Code (or another agent) to "install this zip"; the agent unpacks it to `~/jcl-plugin`, registers it as a plugin and asks whether to set up the embedding model. The one-page handouts (A4; Japanese, English, Chinese) are `trial/handout.*.html`; open one in a browser and print it to PDF. Installation was checked with Claude Code, not yet with Codex.
 
 </details>
 

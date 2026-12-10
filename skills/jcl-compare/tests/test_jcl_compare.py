@@ -1065,6 +1065,31 @@ class Packaging(unittest.TestCase):
             self.assertNotIn(desc.strip(), (">", "|", ">-", "|-"))  # 1行で書く(複数行だと長さを測れない)
             self.assertLessEqual(len(desc), 1024)
 
+    def test_trial_zip(self):
+        """試用zip(tools/build_trial_zip.py): jcl-plugin/ 1つに、ローカルの marketplace と導入手順が入る。"""
+        import importlib.util, tempfile, zipfile
+        spec = importlib.util.spec_from_file_location("build_trial_zip", REPO / "tools" / "build_trial_zip.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        version = json.loads((REPO / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
+        with tempfile.TemporaryDirectory() as td:
+            dest = mod.build(Path(td))
+            self.assertEqual(dest.name, f"jcl-trial-{version}.zip")
+            with zipfile.ZipFile(dest) as z:
+                names = z.namelist()
+                self.assertTrue(all(n.startswith("jcl-plugin/") for n in names))
+                for d in ("jcl-jp", "jcl-cn", "jcl-compare"):
+                    self.assertIn(f"jcl-plugin/skills/{d}/SKILL.md", names)
+                self.assertFalse([n for n in names if "/tests/" in n or "__pycache__" in n or n.endswith(".emb.json")])
+                market = json.loads(z.read("jcl-plugin/.claude-plugin/marketplace.json"))
+                self.assertEqual([p["source"] for p in market["plugins"]], ["./"])
+                self.assertEqual(market["name"], "jcl")
+                install = z.read("jcl-plugin/INSTALL.md").decode("utf-8")
+                self.assertIn(version, install)
+                self.assertNotIn("{version}", install)
+        for h in sorted((REPO / "trial").glob("handout.*.html")):  # 配布用の手順書の版と zip 名
+            self.assertIn(f"jcl-trial-{version}.zip", h.read_text(encoding="utf-8"), h.name)
+
 
 if __name__ == "__main__":
     unittest.main()
