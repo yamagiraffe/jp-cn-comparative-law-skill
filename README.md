@@ -179,13 +179,28 @@ Figures are from a provisional gold set. Details: [`evaluation.md`](skills/jcl-c
 
 ### Known limitations and issues
 
-- Full comparisons have been run only with Claude, mainly on environmental law (for labor law, only the accuracy of alignment candidates was measured). The gold sets (three for environmental law, one for labor law) were written by an agent, are provisional and not yet reviewed by a legal expert. The 0.81 for the model-reading method may be optimistic, because the same agent wrote the chapter mapping that narrows the candidates and the gold set.
-- Installation has not yet been checked on Cursor or GitHub Copilot.
-- The flk.npc.gov.cn API is undocumented and may change without notice. Some networks outside China may be blocked from it.
-- You can compare several laws per country. The agent tells you about laws you may have missed but never adds them itself. Subordinate regulations (cabinet orders, ministerial ordinances, 行政法规 etc.) can be fetched but cannot yet be added to a comparison. Case law and practice are out of scope.
-- Only these can be fetched: Japanese national laws in e-Gov, and the 宪法, 法律, 行政法规, 监察法规, 地方性法规 (including 自治条例, 单行条例 and 经济特区法规) and 司法解释 in China's 国家法律法规数据库. Japanese notices (告示), circulars (通達), guidelines, local ordinances and treaties cannot be fetched, nor can Chinese 部门规章, 地方政府规章, 规范性文件, standards (标准) or treaties. Fetching fails for documents without a 第X条 structure, such as 法律解释.
-- Chinese article text is read from the official DOCX, so tables, figures and annexes (附件) are not captured, and tables in the body may be lost.
-- Embeddings need a one-time model download (about 2.2 GB), and embedding a large law such as the 生态环境法典 (1,242 articles) takes around 10 minutes (on a 4-core CPU; later runs use a cache).
+#### Verification scope
+
+- Full comparisons have been run only with Claude, mainly on environmental law (for labor law, only alignment-candidate accuracy).
+- The gold sets (three environmental, one labor) were written by an agent and are provisional, not yet reviewed by a legal expert. The 0.81 for the model-reading method may be optimistic, because the same agent wrote the chapter mapping and the gold set.
+- Installation on Cursor and GitHub Copilot is unverified.
+
+#### What can be fetched
+
+- Japan: national laws in e-Gov. Not notices (告示), circulars (通達), guidelines, local ordinances or treaties.
+- China: 宪法, 法律, 行政法规, 监察法规, 地方性法规 (including 自治条例, 单行条例, 经济特区法规) and 司法解释 in the 国家法律法规数据库. Not 部门规章, 地方政府规章, 规范性文件, standards (标准) or treaties.
+- Documents without a 第X条 structure (such as 法律解释) fail to fetch.
+- Chinese laws are read from the official DOCX, so tables, figures and annexes (附件) are not captured.
+- The flk.npc.gov.cn API is undocumented and may change without notice. It may be blocked from outside China.
+
+#### Comparison scope
+
+- You can compare several laws per country. The agent flags laws you may have missed but does not add them.
+- Subordinate regulations (cabinet orders, ministerial ordinances, 行政法规 etc.) can be fetched but not yet compared. Case law and practice are out of scope.
+
+#### Embeddings
+
+- The first run downloads a model (about 2.2 GB). A large law such as the 生态环境法典 (1,242 articles) takes around 10 minutes (4-core CPU; later runs use a cache).
 
 ## For developers
 
