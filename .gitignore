@@ -22,3 +22,6 @@ claude_web_interface/
 docs/superpowers/
 # claude plugin eval の結果(evals/results/ に書き出される)
 evals/results/
+# Quarto でプレビューした README の出力
+README*.html
+README*_files/
