@@ -230,18 +230,19 @@ def semantic(ej, ec, jid, cid):
 
 
 def chapter_vectors(profiles, vec):
-    """id -> normalized mean embedding of the article's chapter (profile "chapter"; no path = the whole law)."""
+    """id -> normalized mean embedding of the article's chapter (law id + profile "chapter"; no path = the whole law)."""
+    ch = {x["id"]: (x["id"].split(":")[1], x["chapter"]) for x in profiles}
     sums = {}
     for x in profiles:
         v = vec.get(x["id"])
         if v is not None:
-            s = sums.setdefault(x["chapter"], [0.0] * len(v))
+            s = sums.setdefault(ch[x["id"]], [0.0] * len(v))
             for i, y in enumerate(v):
                 s[i] += y
     for k, s in sums.items():
         n = math.sqrt(sum(y * y for y in s)) or 1.0
         sums[k] = [y / n for y in s]
-    return {x["id"]: sums.get(x["chapter"]) for x in profiles}
+    return {x["id"]: sums.get(ch[x["id"]]) for x in profiles}
 
 
 def chapter_sim(cj, cc, jid, cid):

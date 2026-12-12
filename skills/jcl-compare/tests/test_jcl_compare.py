@@ -1135,13 +1135,16 @@ class Narrowing(unittest.TestCase):
 
     def test_chapter_similarity_uses_chapter_means(self):
         import align
-        J = [{"id": "j1", "chapter": "罰則"}, {"id": "j2", "chapter": "罰則"}]
-        C = [{"id": "c1", "chapter": "法律责任"}, {"id": "c2", "chapter": "通则"}, {"id": "c3", "chapter": ""}]
-        cj = align.chapter_vectors(J, {"j1": [1.0, 0.0], "j2": [0.6, 0.8]})
-        cc = align.chapter_vectors(C, {"c1": [0.8, 0.6], "c2": [0.0, 1.0]})  # c3 has no embedding
-        self.assertAlmostEqual(align.chapter_sim(cj, cc, "j1", "c1"), align.chapter_sim(cj, cc, "j2", "c1"))
-        self.assertGreater(align.chapter_sim(cj, cc, "j1", "c1"), align.chapter_sim(cj, cc, "j1", "c2"))
-        self.assertEqual(align.chapter_sim(cj, cc, "j1", "c3"), 0.0)
+        j1, j2, j3 = "JP:A:art1", "JP:A:art2", "JP:B:art1"  # j3: same chapter name in another law
+        c1, c2, c3 = "CN:X:art1", "CN:X:art2", "CN:X:art3"
+        J = [{"id": j1, "chapter": "罰則"}, {"id": j2, "chapter": "罰則"}, {"id": j3, "chapter": "罰則"}]
+        C = [{"id": c1, "chapter": "法律责任"}, {"id": c2, "chapter": "通则"}, {"id": c3, "chapter": ""}]
+        cj = align.chapter_vectors(J, {j1: [1.0, 0.0], j2: [0.6, 0.8], j3: [0.0, 1.0]})
+        cc = align.chapter_vectors(C, {c1: [0.8, 0.6], c2: [0.0, 1.0]})  # c3 has no embedding
+        self.assertAlmostEqual(align.chapter_sim(cj, cc, j1, c1), align.chapter_sim(cj, cc, j2, c1))
+        self.assertGreater(align.chapter_sim(cj, cc, j1, c1), align.chapter_sim(cj, cc, j1, c2))
+        self.assertAlmostEqual(align.chapter_sim(cj, cc, j3, c2), 1.0)  # not merged with law A's 罰則
+        self.assertEqual(align.chapter_sim(cj, cc, j1, c3), 0.0)
 
 
 if __name__ == "__main__":
