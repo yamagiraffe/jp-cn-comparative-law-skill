@@ -15,7 +15,7 @@ AI agent skills that fetch current Japanese and Chinese statutes from the offici
 [![Version](https://img.shields.io/badge/version-0.10.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#quick-start)
 
-[Features](#features) · [Quick start](#quick-start) · [Getting started from scratch](#getting-started-from-scratch) · [Sample output](#sample-output) · [Skills](#skills) · [Advanced usage](#advanced-usage) · [For developers](#for-developers) · [License](#license)
+[What it does](#what-it-does) · [Quick start](#quick-start) · [Getting started from scratch](#getting-started-from-scratch) · [Sample output](#sample-output) · [Skills](#skills) · [Advanced usage](#advanced-usage) · [For developers](#for-developers) · [License](#license)
 
 </div>
 
@@ -24,22 +24,24 @@ Works with Claude (web, desktop and Claude Code), Codex, Gemini CLI, Cursor, Git
 > [!WARNING]
 > **Beta.** Commands, output formats and the `jcl-law` / `jcl-comparison` schemas may change without notice. Please report problems in [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues).
 
-<p align="center">
-  <img src="assets/pipeline.en.svg" alt="Flow: fetch the current official text of Japanese and Chinese law, put both in the same format, match articles, note the differences, check them against the source (fixing and re-checking as needed), and write the report" width="100%">
-</p>
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"lineColor": "#397A67", "primaryTextColor": "#203A32", "edgeLabelBackground": "#F5F1E7"}}}%%
+flowchart LR
+    A["<b>① Fetch</b><br>official texts<br>in one format"]:::fetch --> B["<b>② Compare</b><br>find articles,<br>note differences"]:::match --> C["<b>③ Verify</b><br>check quotes<br>against source"]:::check --> R["<b>Report</b>"]:::report
+    C -. fix .-> B
+    classDef fetch fill:#F5F1E7,stroke:#397A67,color:#203A32
+    classDef match fill:#DDE7DC,stroke:#397A67,color:#203A32
+    classDef check fill:#FBF0D6,stroke:#C9874F,color:#203A32
+    classDef report fill:#397A67,stroke:#397A67,color:#F8F5EC
+```
 
-> [!NOTE]
-> Replies and reports are written in the language you ask in: ask in English and you get an English report (Japanese and Chinese work the same way; for other languages the agent translates the report's fixed headings). Statute text is always quoted in the original, and translations into the report language are labelled as unofficial reference translations.
+## What it does
 
-## Features
-
-- **Just ask**: say "Compare Japan's X Act with China's Y Law" and it fetches the statutes, matches the articles and writes the report. No uploading statutes or writing prompts.
-- **Official, current text**: statutes come from the [e-Gov Law API v2](https://laws.e-gov.go.jp/apitop/) and the [National Database of Laws and Regulations](https://flk.npc.gov.cn/), not from the model's memory or web search.
-- **Every quote checked**: quotes and "no provision" claims are checked against the fetched source text. Anything uncertain is marked 要確認 (needs review).
-- **Choose an approach**: functional, textual, structural, regulatory intensity and more. Functional comparison works even when the two laws are organized differently.
-- **Any field of law**: no field-specific dictionaries. Environmental law, labour law and others go through the same steps.
-- **Kanji forms unified**: 环境 and 環境 match as the same term.
-- **Just Python**: Python 3.10+ is all you need. Embeddings are optional.
+- **A comparison from one prompt**: say "Compare Japan's X Act with China's Y Law" and the agent fetches the statutes, matches the articles and writes the comparison report. No more collecting and uploading statutes by hand or giving detailed instructions.
+- **Current Japanese and Chinese statutes, fetched automatically**: statutes come from the [e-Gov Law API v2](https://laws.e-gov.go.jp/apitop/) and the [National Database of Laws and Regulations](https://flk.npc.gov.cn/). This prevents hallucinations that come from relying on the model's memory or web search.
+- **Choose an approach**: functional, textual, structural, regulatory intensity and more. For example, functional comparison works even when the two laws are organized differently.
+- **Works in fields without a bilingual dictionary**: corresponding articles are found by combining kanji overlap, closeness in meaning and the agent's own reading, so fields with no Japanese–Chinese legal dictionary are covered too.
+- **Quoted articles checked against the source**: after the report is written, its quotes are checked against the fetched statutes. Anything the agent is unsure of is marked 要確認 (needs review).
 
 ## Quick start
 
@@ -47,6 +49,9 @@ Works with Claude (web, desktop and Claude Code), Codex, Gemini CLI, Cursor, Git
 
 > [!TIP]
 > New to coding agents? [Getting started from scratch](#getting-started-from-scratch) walks through installing Claude Code or a similar agent on your own computer and adding these skills. The web version works too, but on your own computer the embedding model used to find corresponding articles runs locally, which is faster and uses far fewer tokens.
+
+> [!NOTE]
+> **On the web version, the embedding model may not be available for finding corresponding articles.** The agent then reads all the candidate articles itself without narrowing them down first, so **token usage may be large**. When embeddings are unavailable, the agent shows an estimate before it starts, so you can decide whether that is acceptable. For regular use, we recommend installing Claude Code or a similar agent that can run the embedding model locally.
 
 1. Download `jp-cn-comparative-law.plugin` from [Releases](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/releases).
 2. In claude.ai, open **Plugins** in the sidebar → **Add** (top right) → **Upload plugin**, choose the file and upload.
@@ -99,6 +104,9 @@ If your agent sandboxes commands, allow network access to the domains listed und
 - "How do Japan and China differ in regulating Z?" (no law names needed; the agent finds the relevant laws)
 - "Which Chinese article corresponds to Article 10 of the Basic Environment Act?"
 - "Is China's Environmental Protection Law still in force?"
+
+> [!NOTE]
+> Replies and reports are written in the language you ask in: ask in English and you get an English report, and Japanese or Chinese work the same way (for other languages, the agent translates the report's fixed headings). Statute text is always quoted in the original, and translations into the report language are labelled as unofficial reference translations.
 
 ## Getting started from scratch
 
@@ -164,43 +172,56 @@ Each report states the version, effective date, retrieval time and source URL of
 ### Requirements
 
 - Python 3.10+ (standard library only).
-- Network access to `laws.e-gov.go.jp`, `flk.npc.gov.cn` and `flkoss.obs-bj2.cucloud.cn` when fetching.
+- Access to the statute databases (`laws.e-gov.go.jp`, `flk.npc.gov.cn`, `flkoss.obs-bj2.cucloud.cn`) when fetching.
 
-### How candidates are found
+### How matching articles are found
 
-Candidate articles are found in one of two ways. Either way, the agent reads the articles before deciding on correspondences.
+First, candidate articles are narrowed down on both sides; the agent then reads those candidates and compares their content. Candidates are listed in one of two ways, chosen automatically.
 
-| Method | When | Top candidate correct (labour law) | Cost |
+| Method | Used when | How good the candidates are (labour law) | Cost |
 |---|---|---|---|
-| Embeddings | the library and model are already on your computer | 0.44 | almost none |
-| A model reads the articles | otherwise | 0.81 (sub-agents) | many tokens; the agent shows an estimate and asks first |
+| Embeddings (computes how close articles are in meaning) | an embedding model is installed on your computer | top candidate correct: 44%; correct one in top 10: 94% | almost none |
+| A model reads the articles and picks | embeddings are unavailable (e.g. claude.ai) | top candidate correct: 81%; correct one in top 3: 100% | many tokens |
 
-Figures are from a provisional gold set. Details: [`evaluation.md`](skills/jcl-compare/references/evaluation.md).
+Embeddings rarely put the right article first, but they do narrow the field to a few top candidates, so they are used as a filter that keeps the agent's token usage down. These figures are from a provisional gold set. Details: [`evaluation.md`](skills/jcl-compare/references/evaluation.md).
 
 ### Known limitations and issues
 
+#### Methodological limitations
+
+- **Matching on shared kanji**: character forms (simplified Chinese and Japanese kanji) are unified before matching. This assumes that the same kanji carries the same meaning in Japanese and Chinese, but in practice there are different-form synonyms and same-form false friends. Embeddings are now used alongside kanji overlap to address this, and we are looking into adding a Japanese–Chinese legal terminology dictionary.
+- **How the comparison method is given**: the agent is only given the ideas behind the main approaches of comparative law as part of its prompt. There is no detailed comparison procedure, and no particular tool is enforced. Reference: 五十嵐清『比較法ハンドブック』(勁草書房, 2015).
+- **General-purpose embedding model**: there is no existing model specialized in Japanese and Chinese law, so a general multilingual model is used for now. How this affects the results has not been tested, but legal language uses many terms and expressions that differ greatly from everyday language, so we are looking into a more suitable embedding model.
+
 #### Verification scope
 
-- Full comparisons have been run only with Claude, mainly on environmental law (for labor law, only alignment-candidate accuracy).
-- The gold sets (three environmental, one labor) were written by an agent and are provisional, not yet reviewed by a legal expert. The 0.81 for the model-reading method may be optimistic, because the same agent wrote the chapter mapping and the gold set.
+- Test conditions: the model was Claude (Opus 5.5), and the laws were mainly Japanese and Chinese environmental law (for labour law, only candidate accuracy was measured).
+- The gold sets (three environmental, one labour) were written by an agent and are provisional; they have not been reviewed yet. We are looking for people who can help evaluate the skills, for example by building gold data.
 - Installation on Cursor and GitHub Copilot is unverified.
 
 #### What can be fetched
 
-- Japan: national laws in e-Gov. Not notices (告示), circulars (通達), guidelines, local ordinances or treaties.
-- China: 宪法, 法律, 行政法规, 监察法规, 地方性法规 (including 自治条例, 单行条例, 经济特区法规) and 司法解释 in the 国家法律法规数据库. Not 部门规章, 地方政府规章, 规范性文件, standards (标准) or treaties.
-- Documents without a 第X条 structure (such as 法律解释) fail to fetch.
+| | Can be fetched | Cannot be fetched |
+|---|---|---|
+| Japan (in [e-Gov](https://laws.e-gov.go.jp/)) | Constitution, Acts, Cabinet Orders, Imperial Ordinances, Ministerial Ordinances, Rules | notices (告示), circulars (通達), guidelines, local ordinances, treaties |
+| China (in the [国家法律法规数据库](https://flk.npc.gov.cn/)) | 宪法, 法律, 行政法规, 监察法规, 地方性法规 (including 自治条例, 单行条例, 经济特区法规), 司法解释 | 部门规章, 地方政府规章, 规范性文件, standards (标准), treaties |
+
+Also note:
+
+- Documents without a 第X条 structure (such as Chinese 法律解释) fail to fetch.
 - Chinese laws are read from the official DOCX, so tables, figures and annexes (附件) are not captured.
-- The flk.npc.gov.cn API is undocumented and may change without notice. It may be blocked from outside China.
+- The API of China's National Database of Laws and Regulations (flk.npc.gov.cn) is undocumented and may change without notice. It may be blocked from outside China.
 
 #### Comparison scope
 
 - You can compare several laws per country. The agent flags laws you may have missed but does not add them.
 - Subordinate regulations (cabinet orders, ministerial ordinances, 行政法规 etc.) can be fetched but not yet compared. Case law and practice are out of scope.
 
-#### Embeddings
+#### Embedding model download and processing time
 
-- The first run downloads a model (about 2.2 GB). A large law such as the 生态环境法典 (1,242 articles) takes around 10 minutes (4-core CPU; later runs use a cache).
+- The first run downloads the embedding model (about 2.2 GB).
+- How long the similarity scoring takes depends on your computer and on the number of laws and articles involved.
+- Example: a large law such as the 生态环境法典 (1,242 articles) takes around 10 minutes (4-core CPU; later runs use a cache).
 
 ## For developers
 
@@ -208,7 +229,7 @@ Layout, tests and package builds: [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 ## License
 
-Author: Kosei Yamada (山田浩成, [@yamagiraffe](https://github.com/yamagiraffe)). This repository is licensed under the [GNU General Public License v3.0](LICENSE).
+Author: [@yamagiraffe](https://github.com/yamagiraffe). This repository is licensed under the [GNU General Public License v3.0](LICENSE).
 
 `skills/jcl-jp/` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License); the original copyright notice and MIT license text are kept in that directory's `LICENSE` (MIT code may be included in a GPLv3 project). See [`NOTICE.md`](NOTICE.md) for details.
 
