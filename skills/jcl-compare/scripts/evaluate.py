@@ -109,7 +109,7 @@ def build(gold_path: Path, emb_dir=None, model=DEFAULT_MODEL, exclude=True):
                 x["semantic"] = s_
                 for w in SEM_WEIGHTS:
                     x[f"mix{w}"] = (1 - w) * a + w * b
-                x["mix_chap"] = x["mix0.85"] + align.CHAPTER_WEIGHT * d  # align.py's default ranking
+                x["mix_chap"] = x["mix0.85"] + 0.2 * d  # align.py --chapter-weight 0.2 (not adopted)
             if pools is not None:  # the same ranking computed inside the map's pool only (flow B's narrowing)
                 inp = [(x, s_) for (_, x), s_ in zip(feats, sv) if x["in_pool"]]
                 zf = align.zscores([x["form"] for x, _ in inp])
@@ -331,7 +331,7 @@ def main():
                 res["単一特徴: semantic(埋め込み)"] = ranking_metrics(rows, lambda x: x["semantic"])
                 for w in SEM_WEIGHTS[:-1]:
                     res[f"形 + 意味(s={w})"] = ranking_metrics(rows, lambda x, w=w: x[f"mix{w}"])
-                res[f"形 + 意味(s=0.85) + 章(w={align.CHAPTER_WEIGHT})、align.py の既定"] = ranking_metrics(
+                res["形 + 意味(s=0.85) + 章(w=0.2)"] = ranking_metrics(
                     rows, lambda x: x["mix_chap"])
                 if pool_recall(rows) is not None:
                     res["形 + 意味(s=0.85)、map で絞った場合"] = ranking_metrics(

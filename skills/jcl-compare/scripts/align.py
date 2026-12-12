@@ -9,13 +9,12 @@ No hand-made dictionaries are used, so it does not depend on the field of law.
 With --embeddings (vectors from embed.py), candidates are ranked by
 
       (1 - s) * z(form) + s * z(semantic) + w * z(chapter),
-      s = --semantic-weight (default 0.85), w = --chapter-weight (default 0.2)
+      s = --semantic-weight (default 0.85), w = --chapter-weight (default 0: experimental)
 
   semantic = cosine of the two articles in a multilingual embedding space
   form     = kanji bigram TF-IDF cosine (simplified -> Japanese mapping;
              chapter titles included); textual: 0.7 * that + 0.3 * relative position
-  chapter  = cosine of the mean embeddings of the two articles' chapters (path);
-             lifts e.g. penalties in a code's 法律责任编 for a JP 罰則 article
+  chapter  = cosine of the mean embeddings of the two articles' chapters (path)
   z()      = standardized over each article's candidates
 
 "No clear counterpart" is flagged when the best semantic cosine is below
@@ -72,7 +71,7 @@ FORM_WEIGHTS = {  # lexical, position
     "textual": (0.7, 0.3),
 }
 SEMANTIC_WEIGHT = 0.85
-CHAPTER_WEIGHT = 0.2  # added on top of the s mix; from evaluate.py (references/evaluation.md)
+CHAPTER_WEIGHT = 0.0  # experimental: reranking only, not adopted (references/evaluation.md)
 # "no clear counterpart" threshold on the best semantic cosine. It depends on the model: E5 cosines sit
 # in a narrow, high band. Values from evaluate.py (references/evaluation.md).
 SEM_THRESHOLDS = {"multilingual-e5-large": 0.87, "paraphrase-multilingual-mpnet-base-v2": 0.65,
@@ -425,8 +424,8 @@ def main():
         "approach": args.approach,
         "mode": mode,
         "flow": "embedding" if sem else None,   # flow A; form-only ranking is for the textual / structural approaches
-        "method": ("並べ替えは (1-{s})×z(形の近さ) + {s}×z(意味の類似 semantic、{m}) + {c}×z(章どうしの意味の類似)。形の近さ = 漢字 {wb} + 位置 {wp}。"
-                   "候補であり確定ではない".format(s=s_w, c=c_w, m=model, wb=fw[0], wp=fw[1]) if sem else
+        "method": ("並べ替えは (1-{s})×z(形の近さ) + {s}×z(意味の類似 semantic、{m}){c}。形の近さ = 漢字 {wb} + 位置 {wp}。"
+                   "候補であり確定ではない".format(s=s_w, c=f" + {c_w}×z(章どうしの意味の類似)" if c_w else "", m=model, wb=fw[0], wp=fw[1]) if sem else
                    "形の近さ(漢字 {} + 位置 {})だけで並べた。機能による対応は測っていない。候補であり確定ではない".format(*fw)),
         "embedding_model": model,
         "excluded": excluded,   # fixed rules (references/exclude_rules.json); empty with --no-exclude
