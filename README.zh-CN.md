@@ -41,7 +41,7 @@ flowchart LR
 - **自动获取两国最新法律**:条文数据来自 [e-Gov 法令 API v2](https://laws.e-gov.go.jp/apitop/) 和[国家法律法规数据库](https://flk.npc.gov.cn/),不依赖 AI 的记忆或网络搜索,避免幻觉。
 - **比较方法可选**:功能比较、文本对照、结构比较、规制强度比较等,可按需选择。比如两部法律结构不同,用功能比较也能比。
 - **不依赖对译词典**:条文对应关系靠汉字重合度、语义接近程度和智能体的阅读判断来查找,没有中日对译词典的领域同样适用。
-- **引文与原文逐条核对**:报告生成后,所有引文都会与获取的法律原文逐一核对。AI 没有把握的地方标为"需人工确认"。
+- **引文与原文逐条核对**:报告生成后,所有引文都会与获取的法律原文逐一核对。AI 没有把握的地方标为"需确认"。
 
 ## 快速开始
 
@@ -51,14 +51,14 @@ flowchart LR
 > 没用过编程智能体?[新手入门](#新手入门)一步步说明如何在自己的电脑上安装 Claude Code 等智能体并装上这些技能。网页版也能用,但在本机可以运行用于查找对应条文的嵌入模型(embedding),速度更快,token(词元)消耗也少得多。
 
 > [!NOTE]
-> **网页版有时无法使用嵌入模型(embedding)查找对应条文。** 此时 AI 会在不预先筛选的情况下阅读全部候选条文,**token 消耗可能很大**。无法使用嵌入模型时,开始前会给出预计消耗并征求确认,请据此判断是否可以接受。如需长期使用,建议安装可在本机运行 embedding 模型的 Claude Code 等智能体。
+> **网页版有时无法使用嵌入模型查找对应条文。** 此时 AI 会在不预先筛选的情况下阅读全部候选条文,**token 消耗可能很大**。无法使用嵌入模型时,开始前会给出预计消耗并征求确认,请据此判断是否可以接受。如需长期使用,建议安装可在本机运行嵌入模型的 Claude Code 等智能体。
 
 1. 从 [Releases](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/releases) 下载 `jp-cn-comparative-law.plugin`。
 2. 在 claude.ai 左侧栏打开 Plugins(插件),点右上角 Add(添加)→ Upload plugin(上传插件),选择刚下载的文件并上传。
 3. 在 Settings → Capabilities(设置 → 功能)中启用代码执行,并在"额外允许的域名"中加入以下条目:
    - `laws.e-gov.go.jp`(日本法)
    - `flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn`(中国法)
-   - 仅在使用嵌入模型(embedding)时:`huggingface.co`、`us.aws.cdn.hf.co`、`pypi.org`、`files.pythonhosted.org`
+   - 仅在使用嵌入模型时:`huggingface.co`、`us.aws.cdn.hf.co`、`pypi.org`、`files.pythonhosted.org`
 4. 提问:
 
    > 日本の環境基本法と中国の生态环境法典の総則を比べて
@@ -110,10 +110,10 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 ## 新手入门
 
-即使从未用过终端,也只需四步。在自己的电脑上可以用本地嵌入模型(embedding)查找对应条文的候选,比网页版更快,消耗的 token 也少得多。
+即使从未用过终端,也只需四步。在自己的电脑上可以用本地嵌入模型查找对应条文的候选,比网页版更快,消耗的 token 也少得多。
 
 1. **安装 Python 3.10 以上。** 从 [python.org](https://www.python.org/downloads/) 下载安装程序并运行。Windows 请在安装程序第一屏勾选"Add python.exe to PATH";macOS 在"应用程序"文件夹中找到"Python 3.x",双击里面的"Install Certificates.command"完成证书安装。
-2. **安装 Claude Code**(需要 Claude 付费套餐)。打开终端(macOS)或 PowerShell(Windows),粘贴以下命令并按回车:
+2. **安装 Claude Code**(需要 Claude 付费套餐)。打开终端(macOS、Linux)或 PowerShell(Windows),粘贴以下命令并按回车:
 
    ```sh
    # macOS, Linux
@@ -140,7 +140,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
    /plugin install jcl@jcl
    ```
 
-之后只需提出请求,例如"让 jcl 可以使用嵌入模型(embedding)""比较日本《环境基本法》和中国《生态环境法典》的总则"。遇到困难时,直接把错误信息粘贴给智能体,请它帮忙排查。
+之后只需提出请求,例如"让 jcl 可以使用嵌入模型""比较日本《环境基本法》和中国《生态环境法典》的总则"。遇到困难时,直接把错误信息粘贴给智能体,请它帮忙排查。
 
 各操作系统的注意事项、使用 Codex 的方法和常见问题见 [docs/getting-started.zh-CN.md](docs/getting-started.zh-CN.md)。
 
@@ -183,7 +183,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 | 嵌入模型(计算条文语义的接近程度) | 本地已安装嵌入模型 | 首位正确:44%;前 10 位包含正确答案:94% | 几乎为零 |
 | 由模型阅读条文并挑选 | 无法使用嵌入模型时(如网页版) | 首位正确:81%;前 3 位包含正确答案:100% | 消耗较多 token |
 
-嵌入模型的首位正确率不高,但它能把范围缩小到前几位候选,用作筛选器可以明显减少智能体的 token 消耗。另外,这些数值来自暂定标准答案集。详见 [`evaluation.md`](skills/jcl-compare/references/evaluation.md)。
+嵌入模型的首位正确率不高,但它能把范围缩小到前几位候选,用作筛选器可以减少智能体的 token 消耗。另外,这些数值来自暂定标准答案集。详见 [`evaluation.md`](skills/jcl-compare/references/evaluation.md)。
 
 ### 已知限制与问题
 
@@ -196,7 +196,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 #### 验证范围
 
 - 测试条件:模型为 Claude(Opus 5.5),对象主要是中日环境法(劳动法只测了对应候选的准确度)。
-- 标准答案集(环境法 3 套、劳动法 1 套)由智能体编写,尚为暂定版本,未经法律专家审阅。我们正在招募志愿者协助评估本技能(如编写标准答案数据)。
+- 标准答案集(环境法 3 套、劳动法 1 套)由智能体编写,为暂定版本,尚未经过审阅。我们正在招募志愿者协助评估本技能(如编写标准答案数据)。
 - Cursor、GitHub Copilot 上的安装尚未验证。
 
 #### 可获取的法规
