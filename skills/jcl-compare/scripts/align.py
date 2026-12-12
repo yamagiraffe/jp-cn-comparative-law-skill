@@ -8,11 +8,13 @@ the comparison JSON (see references/workflow.md, step 3).
 No hand-made dictionaries are used, so it does not depend on the field of law.
 With --embeddings (vectors from embed.py), candidates are ranked by
 
-      (1 - s) * z(form) + s * z(semantic),   s = --semantic-weight (default 0.85)
+      (1 - s) * z(form) + s * z(semantic) + w * z(chapter),
+      s = --semantic-weight (default 0.85), w = --chapter-weight (default 0: experimental)
 
   semantic = cosine of the two articles in a multilingual embedding space
   form     = kanji bigram TF-IDF cosine (simplified -> Japanese mapping;
              chapter titles included); textual: 0.7 * that + 0.3 * relative position
+  chapter  = cosine of the mean embeddings of the two articles' chapters (path)
   z()      = standardized over each article's candidates
 
 "No clear counterpart" is flagged when the best semantic cosine is below
@@ -69,6 +71,7 @@ FORM_WEIGHTS = {  # lexical, position
     "textual": (0.7, 0.3),
 }
 SEMANTIC_WEIGHT = 0.85
+CHAPTER_WEIGHT = 0.0  # experimental: reranking only, not adopted (references/evaluation.md)
 # "no clear counterpart" threshold on the best semantic cosine. It depends on the model: E5 cosines sit
 # in a narrow, high band. Values from evaluate.py (references/evaluation.md).
 SEM_THRESHOLDS = {"multilingual-e5-large": 0.87, "paraphrase-multilingual-mpnet-base-v2": 0.65,
@@ -81,6 +84,27 @@ def sem_threshold(model) -> float:
     if name in SEM_THRESHOLDS:
         return SEM_THRESHOLDS[name]
     return SEM_THRESHOLDS["multilingual-e5-large"] if "e5" in name.lower() else SEM_THRESHOLD
+
+
+EXCLUDE_RULES = Path(__file__).resolve().parent.parent / "references" / "exclude_rules.json"
+
+
+def exclusion(a: dict, side: str, rules: list) -> str | None:
+    """id of the first fixed rule (references/exclude_rules.json) the article matches, else None."""
+    t = (a.get("text") or "").strip()
+    return next((r["id"] for r in rules if r["side"] == side and re.search(r["text"], t)), None)
+
+
+def split_excluded(arts: list, side: str, rules: list):
+    """(kept articles, [{"id", "label", "rule"}] of the excluded ones)."""
+    kept, out = [], []
+    for a in arts:
+        rid = exclusion(a, side, rules)
+        if rid:
+            out.append({"id": a["id"], "label": a.get("label") or a.get("num"), "rule": rid})
+        else:
+            kept.append(a)
+    return kept, out
 
 
 def bigrams(text: str) -> Counter:
@@ -204,6 +228,27 @@ def semantic(ej, ec, jid, cid):
     return s
 
 
+def chapter_vectors(profiles, vec):
+    """id -> normalized mean embedding of the article's chapter (law id + profile "chapter"; no path = the whole law)."""
+    ch = {x["id"]: (x["id"].split(":")[1], x["chapter"]) for x in profiles}
+    sums = {}
+    for x in profiles:
+        v = vec.get(x["id"])
+        if v is not None:
+            s = sums.setdefault(ch[x["id"]], [0.0] * len(v))
+            for i, y in enumerate(v):
+                s[i] += y
+    for k, s in sums.items():
+        n = math.sqrt(sum(y * y for y in s)) or 1.0
+        sums[k] = [y / n for y in s]
+    return {x["id"]: sums.get(ch[x["id"]]) for x in profiles}
+
+
+def chapter_sim(cj, cc, jid, cid):
+    a, b = cj.get(jid), cc.get(cid)
+    return 0.0 if a is None or b is None else sum(x * y for x, y in zip(a, b))
+
+
 def zscores(xs):
     n = len(xs)
     m = sum(xs) / n
@@ -269,7 +314,11 @@ def main():
     ap.add_argument("--embeddings", nargs="+", metavar="EMB", help="embed.py の出力(両国のすべての法令の分。順不同)")
     ap.add_argument("--md-dir", help="候補表を日本の法令ごとに分けて書くフォルダ(1回の実行で1法令ずつ読むため)")
     ap.add_argument("--map", help=argparse.SUPPRESS)  # refused: law maps narrow candidates only in flow B (bundle.py)
+    ap.add_argument("--no-exclude", action="store_true",
+                    help="references/exclude_rules.json の規則(施行日の条など)で候補から外さない")
     ap.add_argument("--semantic-weight", type=float, default=SEMANTIC_WEIGHT)
+    ap.add_argument("--chapter-weight", type=float, default=CHAPTER_WEIGHT,
+                    help="章どうしの意味の類似の重み(埋め込みありのときだけ。0 で使わない)")
     ap.add_argument("--sem-threshold", type=float, default=None,
                     help="最上位の意味の類似がこれ未満なら「明確な対応なし?」(埋め込みありのときだけ)")
     args = ap.parse_args()
@@ -282,11 +331,17 @@ def main():
     jlaws, claws = [x for _, x in sides["JP"]], [x for _, x in sides["CN"]]
     multi = len(jlaws) > 1 or len(claws) > 1
 
-    def side_profile(laws, chapter):
+    rules = [] if args.no_exclude else load_json(EXCLUDE_RULES)["rules"]
+    excluded = []
+
+    def side_profile(laws, chapter, side):
         out = []
         for lw in laws:
-            arts = select_articles([lw], [chapter]) if chapter else None
-            out += profile(lw, arts=arts) if arts is not None else profile(lw)
+            arts = select_articles([lw], [chapter]) if chapter else \
+                [a for a in lw.get("articles") or [] if not a.get("deleted")]
+            arts, ex = split_excluded(arts, side, rules)
+            excluded.extend(ex)
+            out += profile(lw, arts=arts)
         if multi:  # show which law each article belongs to
             names = {law_id(lw): short_title(law_title(lw)) for lw in laws}
             for x in out:
@@ -295,7 +350,7 @@ def main():
                 x["chapter"] = f"{n} / {x['chapter']}" if x["chapter"] else n
         return out
 
-    J, C = side_profile(jlaws, args.chapter_jp), side_profile(claws, args.chapter_cn)
+    J, C = side_profile(jlaws, args.chapter_jp, "JP"), side_profile(claws, args.chapter_cn, "CN")
     if not J or not C:
         sys.exit("比較対象の条文が 0 件です(--chapter 指定を確認)")
     jarts = {a["id"]: a for lw in jlaws for a in lw.get("articles") or []}
@@ -311,13 +366,16 @@ def main():
             sys.exit(f"日本と中国で埋め込みモデルが違います(または片方の埋め込みがない): {ej['model']} / {ec['model']}")
         model = ej["model"]
         sem = {k: semantic(ej, ec, *k) for k in matrix}
+        if args.chapter_weight:
+            cj, cc = chapter_vectors(J, ej["vec"]), chapter_vectors(C, ec["vec"])
+            chap = {k: chapter_sim(cj, cc, *k) for k in matrix}
     else:
         print("[warn] 埋め込みなし: 候補は漢字の重なり" + ("と位置" if fw[1] else "") + "だけで並べています。条文の機能による対応は測れないので、"
               "対応を探すには bundle.py(軽量モデルのサブエージェントかエージェント自身による判定)を使ってください",
               file=sys.stderr)
     if args.sem_threshold is None:
         args.sem_threshold = sem_threshold(model)
-    s_w = args.semantic_weight
+    s_w, c_w = args.semantic_weight, args.chapter_weight
 
     def top_for(side, all_others, key):
         res = []
@@ -326,7 +384,8 @@ def main():
             base = [matrix[key(x, o)][0] for o in others]
             if sem:
                 sv = [sem[key(x, o)] for o in others]
-                rank = [(1 - s_w) * a + s_w * b for a, b in zip(zscores(base), zscores(sv))]
+                cv = zscores([chap[key(x, o)] for o in others]) if c_w else [0.0] * len(others)
+                rank = [(1 - s_w) * a + s_w * b + c_w * c for a, b, c in zip(zscores(base), zscores(sv), cv)]
             else:
                 rank = base
             order = sorted(range(len(others)), key=lambda i: -rank[i])[: args.top]
@@ -366,10 +425,11 @@ def main():
         "approach": args.approach,
         "mode": mode,
         "flow": "embedding" if sem else None,   # flow A; form-only ranking is for the textual / structural approaches
-        "method": ("並べ替えは (1-{s})×z(形の近さ) + {s}×z(意味の類似 semantic、{m})。形の近さ = 漢字 {wb} + 位置 {wp}。"
-                   "候補であり確定ではない".format(s=s_w, m=model, wb=fw[0], wp=fw[1]) if sem else
+        "method": ("並べ替えは (1-{s})×z(形の近さ) + {s}×z(意味の類似 semantic、{m}){c}。形の近さ = 漢字 {wb} + 位置 {wp}。"
+                   "候補であり確定ではない".format(s=s_w, c=f" + {c_w}×z(章どうしの意味の類似)" if c_w else "", m=model, wb=fw[0], wp=fw[1]) if sem else
                    "形の近さ(漢字 {} + 位置 {})だけで並べた。機能による対応は測っていない。候補であり確定ではない".format(*fw)),
         "embedding_model": model,
+        "excluded": excluded,   # fixed rules (references/exclude_rules.json); empty with --no-exclude
         "mutual_best": [], "jp_to_cn": [], "cn_to_jp": [],
     }
     for x, bs, cands in jp_top:
@@ -395,11 +455,16 @@ def main():
         sm = c["detail"].get("semantic")
         return f"{c['label']}(" + (f"意味 {sm:.2f}, " if sm is not None else "") + f"形 {c['score']:.2f})"
 
+    names = {law_id(lw): short_title(law_title(lw)) for lw in jlaws + claws} if multi else {}
+
     def head(title):
         return [f"# {title}(アプローチ: {args.approach})", "",
                 "スコアは候補の並べ替え用。必ず両条文を読んで確定すること。"
                 + (f"並びは埋め込み({model})による意味の類似を主にしている。日本の全条 × 中国の全条を比べた(map で絞っていない)。"
-                   if sem else "**埋め込みなし: 漢字の重なり" + ("と位置" if fw[1] else "") + "だけの並び。機能による対応は測っていない。**"), ""]
+                   if sem else "**埋め込みなし: 漢字の重なり" + ("と位置" if fw[1] else "") + "だけの並び。機能による対応は測っていない。**"), ""] \
+            + (["固定の規則(references/exclude_rules.json)で候補から外した条: "
+                + "、".join(f"{names.get(x['id'].split(':')[1], '')} {x['label']}({x['rule']})".strip() for x in excluded), ""]
+               if excluded else [])
 
     def jp_lines(rows, mutual):
         L = []

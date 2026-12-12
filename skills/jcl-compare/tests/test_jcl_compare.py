@@ -779,7 +779,8 @@ class LawSets(unittest.TestCase):
             self.assertEqual(row["candidates"][0]["id"], "CN:96630961659b4d87a65b7b1c595097fa:art200")
             self.assertTrue(row["label"].startswith("大気汚染防止法 "))
             n_cn = sum(1 for a in load_law(CN_CODE)["articles"] if not a.get("deleted"))
-            self.assertEqual(len(out["cn_to_jp"]), n_cn)   # every CN article is compared, none drops out
+            ex_cn = [x for x in out["excluded"] if x["id"].startswith("CN:")]  # fixed rules, recorded
+            self.assertEqual(len(out["cn_to_jp"]) + len(ex_cn), n_cn)   # every CN article is compared or listed
             ch = next(x for x in out["chapter_map"] if x["jp"] == "大気汚染防止法:第一章")
             self.assertEqual(ch["jp_display"], "大気汚染防止法 第一章 総則")
             self.assertTrue(all(c["chapter"].startswith("生态环境法典") for c in ch["cn"]))
@@ -1089,6 +1090,61 @@ class Packaging(unittest.TestCase):
                 self.assertNotIn("{version}", install)
         for h in sorted((REPO / "trial").glob("handout.*.html")):  # 配布用の手順書の版と zip 名
             self.assertIn(f"jcl-trial-{version}.zip", h.read_text(encoding="utf-8"), h.name)
+
+
+
+@unittest.skipUnless(JP_TAIKI.exists() and CN_CODE.exists(), "fixtures missing")
+class Narrowing(unittest.TestCase):
+    """Fixes from the 大気汚染防止法 × 生态环境法典 evaluation (references/evaluation.md)."""
+
+    def test_fixed_exclusion_rules(self):
+        with tempfile.TemporaryDirectory() as t:
+            r = run(SKILL / "scripts" / "align.py", JP_TAIKI, CN_CODE, "-o", Path(t) / "o.json")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = json.loads((Path(t) / "o.json").read_text(encoding="utf-8"))
+            ex = {x["id"].rsplit(":art", 1)[1]: x["rule"] for x in out["excluded"]}
+            self.assertEqual(ex.get("1242"), "cn-effective-date")
+            self.assertEqual(ex.get("30-2"), "jp-order-transitional")
+            self.assertNotIn("1239", ex)  # 附则 as a chapter is not excluded
+            self.assertNotIn("1242", {c["id"].rsplit(":art", 1)[1] for x in out["jp_to_cn"] for c in x["candidates"]})
+            r = run(SKILL / "scripts" / "align.py", JP_TAIKI, CN_CODE, "--no-exclude", "-o", Path(t) / "o.json")
+            self.assertEqual(json.loads((Path(t) / "o.json").read_text(encoding="utf-8"))["excluded"], [])
+
+    def test_rejected_candidates_ids_are_checked(self):
+        comp = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+        for s in ("JP", "CN"):
+            comp["laws"][s]["file"] = str((EXAMPLE.parent / comp["laws"][s]["file"]).resolve())
+        jid = comp["pairs"][0]["jp_articles"][0]
+        comp["rejected_candidates"] = [{"jp": jid, "cn": "CN:96630961659b4d87a65b7b1c595097fa:art99999", "reason": "x"}]
+        with tempfile.TemporaryDirectory() as t:
+            src = Path(t) / "c.json"
+            src.write_text(json.dumps(comp, ensure_ascii=False), encoding="utf-8")
+            r = run(SKILL / "scripts" / "verify.py", src)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("rejected_candidates[0]", r.stderr)
+
+    def test_agreement_between_runs(self):
+        import evaluate
+        with tempfile.TemporaryDirectory() as t:
+            a, b = Path(t) / "a.json", Path(t) / "b.json"
+            a.write_text(json.dumps({"pairs": [{"jp_articles": ["J1", "J2"], "cn_articles": ["C1", "C2"]}]}))
+            b.write_text(json.dumps({"pairs": [{"jp_articles": ["J1"], "cn_articles": ["C1"]}]}))
+            m = evaluate.agreement([a, b])
+            self.assertEqual(m["per_article"], {"J2": 0.0, "J1": 0.5})
+            self.assertEqual((m["paired_in_all"], m["paired_in_any"]), (1, 2))
+
+    def test_chapter_similarity_uses_chapter_means(self):
+        import align
+        j1, j2, j3 = "JP:A:art1", "JP:A:art2", "JP:B:art1"  # j3: same chapter name in another law
+        c1, c2, c3 = "CN:X:art1", "CN:X:art2", "CN:X:art3"
+        J = [{"id": j1, "chapter": "罰則"}, {"id": j2, "chapter": "罰則"}, {"id": j3, "chapter": "罰則"}]
+        C = [{"id": c1, "chapter": "法律责任"}, {"id": c2, "chapter": "通则"}, {"id": c3, "chapter": ""}]
+        cj = align.chapter_vectors(J, {j1: [1.0, 0.0], j2: [0.6, 0.8], j3: [0.0, 1.0]})
+        cc = align.chapter_vectors(C, {c1: [0.8, 0.6], c2: [0.0, 1.0]})  # c3 has no embedding
+        self.assertAlmostEqual(align.chapter_sim(cj, cc, j1, c1), align.chapter_sim(cj, cc, j2, c1))
+        self.assertGreater(align.chapter_sim(cj, cc, j1, c1), align.chapter_sim(cj, cc, j1, c2))
+        self.assertAlmostEqual(align.chapter_sim(cj, cc, j3, c2), 1.0)  # not merged with law A's 罰則
+        self.assertEqual(align.chapter_sim(cj, cc, j1, c3), 0.0)
 
 
 if __name__ == "__main__":
