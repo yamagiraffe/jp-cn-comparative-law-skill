@@ -779,7 +779,8 @@ class LawSets(unittest.TestCase):
             self.assertEqual(row["candidates"][0]["id"], "CN:96630961659b4d87a65b7b1c595097fa:art200")
             self.assertTrue(row["label"].startswith("大気汚染防止法 "))
             n_cn = sum(1 for a in load_law(CN_CODE)["articles"] if not a.get("deleted"))
-            self.assertEqual(len(out["cn_to_jp"]), n_cn)   # every CN article is compared, none drops out
+            ex_cn = [x for x in out["excluded"] if x["id"].startswith("CN:")]  # fixed rules, recorded
+            self.assertEqual(len(out["cn_to_jp"]) + len(ex_cn), n_cn)   # every CN article is compared or listed
             ch = next(x for x in out["chapter_map"] if x["jp"] == "大気汚染防止法:第一章")
             self.assertEqual(ch["jp_display"], "大気汚染防止法 第一章 総則")
             self.assertTrue(all(c["chapter"].startswith("生态环境法典") for c in ch["cn"]))
@@ -1093,3 +1094,61 @@ class Packaging(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(JP_TAIKI.exists() and CN_CODE.exists(), "fixtures missing")
+class Narrowing(unittest.TestCase):
+    """Fixes from the 大気汚染防止法 × 生态环境法典 evaluation (references/evaluation.md)."""
+
+    def test_embed_input_has_path_and_long_articles_are_chunked(self):
+        import embed
+        from jcl_common import load_law
+        jp = {a["num"]: a for a in load_law(JP_TAIKI)["articles"]}
+        cn = {a["num"]: a for a in load_law(CN_CODE)["articles"]}
+        self.assertTrue(embed.article_inputs(cn["1107"], 400)[0].startswith("法律责任和附则／法律责任分则"))
+        self.assertTrue(embed.article_inputs(jp["33"], 400)[0].startswith("罰則"))  # no caption, body says nothing of 罰則
+        chunks = embed.article_inputs(jp["3"], 400)  # 1,000+ characters
+        self.assertGreater(len(chunks), 1)
+        self.assertTrue(all(len(c) <= 400 and c.startswith("ばい煙の排出の規制等 （排出基準）") for c in chunks))
+
+    def test_semantic_takes_best_chunk_pair(self):
+        import align
+        ej = {"vec": {"j": [[1.0, 0.0], [0.0, 1.0]]}, "desc": {}}
+        ec = {"vec": {"c": [[0.0, 1.0]]}, "desc": {}}
+        self.assertEqual(align.semantic(ej, ec, "j", "c"), 1.0)
+
+    def test_fixed_exclusion_rules(self):
+        with tempfile.TemporaryDirectory() as t:
+            r = run(SKILL / "scripts" / "align.py", JP_TAIKI, CN_CODE, "-o", Path(t) / "o.json")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = json.loads((Path(t) / "o.json").read_text(encoding="utf-8"))
+            ex = {x["id"].rsplit(":art", 1)[1]: x["rule"] for x in out["excluded"]}
+            self.assertEqual(ex.get("1242"), "cn-effective-date")
+            self.assertEqual(ex.get("30-2"), "jp-order-transitional")
+            self.assertNotIn("1239", ex)  # 附则 as a chapter is not excluded
+            self.assertNotIn("1242", {c["id"].rsplit(":art", 1)[1] for x in out["jp_to_cn"] for c in x["candidates"]})
+            r = run(SKILL / "scripts" / "align.py", JP_TAIKI, CN_CODE, "--no-exclude", "-o", Path(t) / "o.json")
+            self.assertEqual(json.loads((Path(t) / "o.json").read_text(encoding="utf-8"))["excluded"], [])
+
+    def test_rejected_candidates_ids_are_checked(self):
+        comp = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+        for s in ("JP", "CN"):
+            comp["laws"][s]["file"] = str((EXAMPLE.parent / comp["laws"][s]["file"]).resolve())
+        jid = comp["pairs"][0]["jp_articles"][0]
+        comp["rejected_candidates"] = [{"jp": jid, "cn": "CN:96630961659b4d87a65b7b1c595097fa:art99999", "reason": "x"}]
+        with tempfile.TemporaryDirectory() as t:
+            src = Path(t) / "c.json"
+            src.write_text(json.dumps(comp, ensure_ascii=False), encoding="utf-8")
+            r = run(SKILL / "scripts" / "verify.py", src)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("rejected_candidates[0]", r.stderr)
+
+    def test_agreement_between_runs(self):
+        import evaluate
+        with tempfile.TemporaryDirectory() as t:
+            a, b = Path(t) / "a.json", Path(t) / "b.json"
+            a.write_text(json.dumps({"pairs": [{"jp_articles": ["J1", "J2"], "cn_articles": ["C1", "C2"]}]}))
+            b.write_text(json.dumps({"pairs": [{"jp_articles": ["J1"], "cn_articles": ["C1"]}]}))
+            m = evaluate.agreement([a, b])
+            self.assertEqual(m["per_article"], {"J2": 0.0, "J1": 0.5})
+            self.assertEqual((m["paired_in_all"], m["paired_in_any"]), (1, 2))

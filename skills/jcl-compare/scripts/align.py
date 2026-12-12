@@ -83,6 +83,27 @@ def sem_threshold(model) -> float:
     return SEM_THRESHOLDS["multilingual-e5-large"] if "e5" in name.lower() else SEM_THRESHOLD
 
 
+EXCLUDE_RULES = Path(__file__).resolve().parent.parent / "references" / "exclude_rules.json"
+
+
+def exclusion(a: dict, side: str, rules: list) -> str | None:
+    """id of the first fixed rule (references/exclude_rules.json) the article matches, else None."""
+    t = (a.get("text") or "").strip()
+    return next((r["id"] for r in rules if r["side"] == side and re.search(r["text"], t)), None)
+
+
+def split_excluded(arts: list, side: str, rules: list):
+    """(kept articles, [{"id", "label", "rule"}] of the excluded ones)."""
+    kept, out = [], []
+    for a in arts:
+        rid = exclusion(a, side, rules)
+        if rid:
+            out.append({"id": a["id"], "label": a.get("label") or a.get("num"), "rule": rid})
+        else:
+            kept.append(a)
+    return kept, out
+
+
 def bigrams(text: str) -> Counter:
     t = "".join(c for c in to_common(norm_text(text)) if CJK.match(c))
     return Counter(t[i:i + 2] for i in range(len(t) - 1))
@@ -157,7 +178,7 @@ def load_embeddings(path, law, ids):
     cs = (e.get("law") or {}).get("content_sha256")
     if cs and law.get("content_sha256") and cs != law.get("content_sha256"):
         print(f"[warn] {path}: 法令データが埋め込み作成後に変わっています。embed.py を再実行してください", file=sys.stderr)
-    vec = {i: x["v"] for i, x in (e.get("vectors") or {}).items()}
+    vec = {i: [x["v"], *x.get("vs", [])] for i, x in (e.get("vectors") or {}).items()}
     desc = {i: x["v"] for i, x in (e.get("desc_vectors") or {}).items()}
     missing = [i for i in ids if i not in vec]
     if missing:
@@ -174,7 +195,7 @@ def load_embeddings_many(paths, laws, ids):
         e = load_json(p)
         if e.get("schema") != "jcl-embeddings/0.1":
             sys.exit(f"{p}: jcl-embeddings/0.1 ではありません(embed.py で作る)")
-        vec = {i: x["v"] for i, x in (e.get("vectors") or {}).items()}
+        vec = {i: [x["v"], *x.get("vs", [])] for i, x in (e.get("vectors") or {}).items()}
         if not any(i.split(":")[1] in lids for i in vec if i.count(":") >= 2):
             continue  # cache of a law that is not in this side's set
         if merged["model"] not in (None, e.get("model")):
@@ -194,10 +215,11 @@ def load_embeddings_many(paths, laws, ids):
 
 
 def semantic(ej, ec, jid, cid):
+    """Cosine of the two articles; a long article has several chunk vectors (embed.py): the best pair counts."""
     a, b = ej["vec"].get(jid), ec["vec"].get(cid)
     if a is None or b is None:
         return 0.0
-    s = sum(x * y for x, y in zip(a, b))
+    s = max(sum(x * y for x, y in zip(u, w)) for u in a for w in b)
     da, db = ej["desc"].get(jid), ec["desc"].get(cid)
     if da is not None and db is not None:  # experimental: neutral functional descriptions on both sides
         s = (s + sum(x * y for x, y in zip(da, db))) / 2
@@ -269,6 +291,8 @@ def main():
     ap.add_argument("--embeddings", nargs="+", metavar="EMB", help="embed.py の出力(両国のすべての法令の分。順不同)")
     ap.add_argument("--md-dir", help="候補表を日本の法令ごとに分けて書くフォルダ(1回の実行で1法令ずつ読むため)")
     ap.add_argument("--map", help=argparse.SUPPRESS)  # refused: law maps narrow candidates only in flow B (bundle.py)
+    ap.add_argument("--no-exclude", action="store_true",
+                    help="references/exclude_rules.json の規則(施行日の条など)で候補から外さない")
     ap.add_argument("--semantic-weight", type=float, default=SEMANTIC_WEIGHT)
     ap.add_argument("--sem-threshold", type=float, default=None,
                     help="最上位の意味の類似がこれ未満なら「明確な対応なし?」(埋め込みありのときだけ)")
@@ -282,11 +306,17 @@ def main():
     jlaws, claws = [x for _, x in sides["JP"]], [x for _, x in sides["CN"]]
     multi = len(jlaws) > 1 or len(claws) > 1
 
-    def side_profile(laws, chapter):
+    rules = [] if args.no_exclude else load_json(EXCLUDE_RULES)["rules"]
+    excluded = []
+
+    def side_profile(laws, chapter, side):
         out = []
         for lw in laws:
-            arts = select_articles([lw], [chapter]) if chapter else None
-            out += profile(lw, arts=arts) if arts is not None else profile(lw)
+            arts = select_articles([lw], [chapter]) if chapter else \
+                [a for a in lw.get("articles") or [] if not a.get("deleted")]
+            arts, ex = split_excluded(arts, side, rules)
+            excluded.extend(ex)
+            out += profile(lw, arts=arts)
         if multi:  # show which law each article belongs to
             names = {law_id(lw): short_title(law_title(lw)) for lw in laws}
             for x in out:
@@ -295,7 +325,7 @@ def main():
                 x["chapter"] = f"{n} / {x['chapter']}" if x["chapter"] else n
         return out
 
-    J, C = side_profile(jlaws, args.chapter_jp), side_profile(claws, args.chapter_cn)
+    J, C = side_profile(jlaws, args.chapter_jp, "JP"), side_profile(claws, args.chapter_cn, "CN")
     if not J or not C:
         sys.exit("比較対象の条文が 0 件です(--chapter 指定を確認)")
     jarts = {a["id"]: a for lw in jlaws for a in lw.get("articles") or []}
@@ -370,6 +400,7 @@ def main():
                    "候補であり確定ではない".format(s=s_w, m=model, wb=fw[0], wp=fw[1]) if sem else
                    "形の近さ(漢字 {} + 位置 {})だけで並べた。機能による対応は測っていない。候補であり確定ではない".format(*fw)),
         "embedding_model": model,
+        "excluded": excluded,   # fixed rules (references/exclude_rules.json); empty with --no-exclude
         "mutual_best": [], "jp_to_cn": [], "cn_to_jp": [],
     }
     for x, bs, cands in jp_top:
