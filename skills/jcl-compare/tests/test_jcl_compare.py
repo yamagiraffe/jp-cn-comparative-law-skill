@@ -1133,6 +1133,16 @@ class Narrowing(unittest.TestCase):
             self.assertEqual(m["per_article"], {"J2": 0.0, "J1": 0.5})
             self.assertEqual((m["paired_in_all"], m["paired_in_any"]), (1, 2))
 
+    def test_chapter_similarity_uses_chapter_means(self):
+        import align
+        J = [{"id": "j1", "chapter": "罰則"}, {"id": "j2", "chapter": "罰則"}]
+        C = [{"id": "c1", "chapter": "法律责任"}, {"id": "c2", "chapter": "通则"}, {"id": "c3", "chapter": ""}]
+        cj = align.chapter_vectors(J, {"j1": [1.0, 0.0], "j2": [0.6, 0.8]})
+        cc = align.chapter_vectors(C, {"c1": [0.8, 0.6], "c2": [0.0, 1.0]})  # c3 has no embedding
+        self.assertAlmostEqual(align.chapter_sim(cj, cc, "j1", "c1"), align.chapter_sim(cj, cc, "j2", "c1"))
+        self.assertGreater(align.chapter_sim(cj, cc, "j1", "c1"), align.chapter_sim(cj, cc, "j1", "c2"))
+        self.assertEqual(align.chapter_sim(cj, cc, "j1", "c3"), 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

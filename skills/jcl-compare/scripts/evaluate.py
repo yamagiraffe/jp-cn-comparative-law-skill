@@ -89,6 +89,7 @@ def build(gold_path: Path, emb_dir=None, model=DEFAULT_MODEL, exclude=True):
         ej = align.load_embeddings_many([f(x) for x in files["jp"]], jlaws, [x["id"] for x in J])
         ec = align.load_embeddings_many([f(x) for x in files["cn"]], claws, [x["id"] for x in C])
         sem = lambda a, b: align.semantic(ej, ec, a, b)  # noqa: E731
+        cj, cc = align.chapter_vectors(J, ej["vec"]), align.chapter_vectors(C, ec["vec"])
     rows = []
     for j in J:
         jn = key(j["id"])
@@ -103,10 +104,12 @@ def build(gold_path: Path, emb_dir=None, model=DEFAULT_MODEL, exclude=True):
             sv = [sem(j["id"], c["id"]) for c in C]
             zf = align.zscores([x["form"] for _, x in feats])
             zs = align.zscores(sv)
-            for (_, x), s_, a, b in zip(feats, sv, zf, zs):
+            zc = align.zscores([align.chapter_sim(cj, cc, j["id"], c["id"]) for c in C])
+            for (_, x), s_, a, b, d in zip(feats, sv, zf, zs, zc):
                 x["semantic"] = s_
                 for w in SEM_WEIGHTS:
                     x[f"mix{w}"] = (1 - w) * a + w * b
+                x["mix_chap"] = x["mix0.85"] + align.CHAPTER_WEIGHT * d  # align.py's default ranking
             if pools is not None:  # the same ranking computed inside the map's pool only (flow B's narrowing)
                 inp = [(x, s_) for (_, x), s_ in zip(feats, sv) if x["in_pool"]]
                 zf = align.zscores([x["form"] for x, _ in inp])
@@ -328,6 +331,8 @@ def main():
                 res["単一特徴: semantic(埋め込み)"] = ranking_metrics(rows, lambda x: x["semantic"])
                 for w in SEM_WEIGHTS[:-1]:
                     res[f"形 + 意味(s={w})"] = ranking_metrics(rows, lambda x, w=w: x[f"mix{w}"])
+                res[f"形 + 意味(s=0.85) + 章(w={align.CHAPTER_WEIGHT})、align.py の既定"] = ranking_metrics(
+                    rows, lambda x: x["mix_chap"])
                 if pool_recall(rows) is not None:
                     res["形 + 意味(s=0.85)、map で絞った場合"] = ranking_metrics(
                         rows, lambda x: x["pool_mix"], keep=lambda x: x["in_pool"])
