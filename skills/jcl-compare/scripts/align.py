@@ -425,11 +425,16 @@ def main():
         sm = c["detail"].get("semantic")
         return f"{c['label']}(" + (f"意味 {sm:.2f}, " if sm is not None else "") + f"形 {c['score']:.2f})"
 
+    names = {law_id(lw): short_title(law_title(lw)) for lw in jlaws + claws} if multi else {}
+
     def head(title):
         return [f"# {title}(アプローチ: {args.approach})", "",
                 "スコアは候補の並べ替え用。必ず両条文を読んで確定すること。"
                 + (f"並びは埋め込み({model})による意味の類似を主にしている。日本の全条 × 中国の全条を比べた(map で絞っていない)。"
-                   if sem else "**埋め込みなし: 漢字の重なり" + ("と位置" if fw[1] else "") + "だけの並び。機能による対応は測っていない。**"), ""]
+                   if sem else "**埋め込みなし: 漢字の重なり" + ("と位置" if fw[1] else "") + "だけの並び。機能による対応は測っていない。**"), ""] \
+            + (["固定の規則(references/exclude_rules.json)で候補から外した条: "
+                + "、".join(f"{names.get(x['id'].split(':')[1], '')} {x['label']}({x['rule']})".strip() for x in excluded), ""]
+               if excluded else [])
 
     def jp_lines(rows, mutual):
         L = []

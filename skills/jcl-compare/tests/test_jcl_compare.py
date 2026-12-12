@@ -1092,9 +1092,6 @@ class Packaging(unittest.TestCase):
             self.assertIn(f"jcl-trial-{version}.zip", h.read_text(encoding="utf-8"), h.name)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 @unittest.skipUnless(JP_TAIKI.exists() and CN_CODE.exists(), "fixtures missing")
 class Narrowing(unittest.TestCase):
@@ -1135,3 +1132,7 @@ class Narrowing(unittest.TestCase):
             m = evaluate.agreement([a, b])
             self.assertEqual(m["per_article"], {"J2": 0.0, "J1": 0.5})
             self.assertEqual((m["paired_in_all"], m["paired_in_any"]), (1, 2))
+
+
+if __name__ == "__main__":
+    unittest.main()

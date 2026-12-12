@@ -284,6 +284,9 @@ def main():
 
     for i, rc in enumerate(comp.get("rejected_candidates") or []):  # candidates read and turned down (optional)
         where = f"rejected_candidates[{i}]"
+        if not isinstance(rc, dict) or not all(isinstance(rc.get(k), (str, type(None))) for k in ("jp", "cn")):
+            R.add("error", "V3", where, "退けた候補は {\"jp\": 条文 id, \"cn\": 条文 id, \"reason\": \"…\"} の形(id は1つずつ)")
+            continue
         check_ids([rc.get("jp")] if rc.get("jp") else [], "JP", where)
         check_ids([rc.get("cn")] if rc.get("cn") else [], "CN", where)
         if not (rc.get("jp") and rc.get("cn")):

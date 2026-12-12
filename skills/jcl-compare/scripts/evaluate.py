@@ -166,6 +166,8 @@ def ranking_metrics(rows, scorer, keep=None):
     n = n or 1
     alls.sort()
     med = alls[len(alls) // 2] if len(alls) % 2 else (alls[len(alls) // 2 - 1] + alls[len(alls) // 2]) / 2 if alls else None
+    if med == float("inf"):
+        med = None  # some correct article is never listed (always so for --candidates, which lists only the top few)
     return {"P@1": p1 / n, "R@3": r3 / n, "R@10": r10 / n, "MRR": mrr / n, "all_rank_median": med}
 
 
@@ -185,6 +187,8 @@ def jaccard(a: set, b: set) -> float:
 def agreement(paths):
     """How much several runs of the agent agree: per JP article paired in any run, the mean Jaccard of
     the CN sets over every pair of runs (an article missing from a run counts as an empty set)."""
+    if len(paths) < 2:
+        raise ValueError("agreement needs at least two runs")
     runs = [paired(Path(p)) for p in paths]
     jps = sorted(set().union(*runs))
     per = {j: sum(jaccard(a.get(j, set()), b.get(j, set())) for i, a in enumerate(runs) for b in runs[i + 1:])
@@ -235,7 +239,7 @@ def majority(rows):
 # ------------------------------------------------------------------ main
 def table(title, res):
     L = [f"## {title}", "", "| 手法 | P@1 | R@3 | R@10 | MRR | 正解をすべて拾う順位(中央値) |", "|---|---|---|---|---|---|"]
-    L += [f"| {k} | {m['P@1']:.2f} | {m['R@3']:.2f} | {m['R@10']:.2f} | {m['MRR']:.2f} | {'—' if m['all_rank_median'] is None else format(m['all_rank_median'], 'g')} |"
+    L += [f"| {k} | {m['P@1']:.2f} | {m['R@3']:.2f} | {m['R@10']:.2f} | {m['MRR']:.2f} | {'—(拾いきれない)' if m['all_rank_median'] is None else format(m['all_rank_median'], 'g')} |"
           for k, m in res.items()]
     return L + [""]
 
@@ -273,7 +277,8 @@ def main():
             L += ["## 複数回の実行の一致度", "",
                   f"実行 {len(a['runs'])} 回。組にした日本の条: 各回 {a['paired_per_run']}、すべての回 {a['paired_in_all']}、"
                   f"いずれかの回 {a['paired_in_any']}。",
-                  f"条ごとの中国側の条の集合の Jaccard(回の組ごとの平均)の平均: {a['mean_jaccard']:.2f}", "",
+                  "条ごとの中国側の条の集合の Jaccard(回の組ごとの平均)の平均: "
+                  + ("—(どの回も組がない)" if a["mean_jaccard"] is None else f"{a['mean_jaccard']:.2f}"), "",
                   "一致しなかった条(低い順): " + ("、".join(low) or "なし"), ""]
         for gp, cp in args.comparison or []:
             m = comparison_vs_gold(Path(gp), Path(cp))
