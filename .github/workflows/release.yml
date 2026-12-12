@@ -61,5 +61,5 @@ jobs:
         if: steps.ver.outputs.skip != 'true'
         run: |
           gh release create "${{ steps.ver.outputs.tag }}" out/*.plugin out/*.zip \
-            --target "$GITHUB_SHA" --title "${{ steps.ver.outputs.tag }}" \
+            --target "$GITHUB_SHA" --title "${{ steps.ver.outputs.tag }} ベータ版" \
             --prerelease --generate-notes
