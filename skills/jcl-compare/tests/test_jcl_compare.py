@@ -1100,23 +1100,6 @@ if __name__ == "__main__":
 class Narrowing(unittest.TestCase):
     """Fixes from the 大気汚染防止法 × 生态环境法典 evaluation (references/evaluation.md)."""
 
-    def test_embed_input_has_path_and_long_articles_are_chunked(self):
-        import embed
-        from jcl_common import load_law
-        jp = {a["num"]: a for a in load_law(JP_TAIKI)["articles"]}
-        cn = {a["num"]: a for a in load_law(CN_CODE)["articles"]}
-        self.assertTrue(embed.article_inputs(cn["1107"], 400)[0].startswith("法律责任和附则／法律责任分则"))
-        self.assertTrue(embed.article_inputs(jp["33"], 400)[0].startswith("罰則"))  # no caption, body says nothing of 罰則
-        chunks = embed.article_inputs(jp["3"], 400)  # 1,000+ characters
-        self.assertGreater(len(chunks), 1)
-        self.assertTrue(all(len(c) <= 400 and c.startswith("ばい煙の排出の規制等 （排出基準）") for c in chunks))
-
-    def test_semantic_takes_best_chunk_pair(self):
-        import align
-        ej = {"vec": {"j": [[1.0, 0.0], [0.0, 1.0]]}, "desc": {}}
-        ec = {"vec": {"c": [[0.0, 1.0]]}, "desc": {}}
-        self.assertEqual(align.semantic(ej, ec, "j", "c"), 1.0)
-
     def test_fixed_exclusion_rules(self):
         with tempfile.TemporaryDirectory() as t:
             r = run(SKILL / "scripts" / "align.py", JP_TAIKI, CN_CODE, "-o", Path(t) / "o.json")

@@ -25,9 +25,6 @@ Usage:
   embed.py --check [--model NAME]   # usable right now? JSON; exit 0 = ready, 1 = find candidates with bundle.py
   embed.py LAW.json [LAW2.json ...] [--model NAME] [--out-dir DIR] [--max-chars 400]
            [--descriptions desc.json]
-Each article is embedded as "part／chapter／section caption body" (the path carries the structure:
-CN code articles have no caption). An article longer than --max-chars is split at paragraph
-boundaries into chunks ("v" = first chunk, "vs" = the rest); align.py uses the best chunk pair.
 Output: DIR/<law file stem>.<model slug>.emb.json (default DIR: next to each law)
 """
 from __future__ import annotations
@@ -69,33 +66,8 @@ def prefix_for(model: str) -> str:
     return "query: " if "e5" in model.lower() else ""  # E5 models expect a role prefix
 
 
-def _ws(s: str) -> str:
-    return re.sub(r"\s+", " ", s).strip()
-
-
-def article_inputs(a: dict, max_chars: int) -> list[str]:
-    """Texts to embed for one article: "part／chapter／section caption body".
-
-    The path titles carry the structure (CN code articles have no caption, and a JP 罰則 article says
-    nothing about penalties in its body). An article longer than max_chars is split at paragraph
-    (項/款) boundaries into several chunks, each with the same head; align.py takes the best chunk pair."""
-    head = _ws("／".join(p.get("title_plain") or p.get("title") or "" for p in a.get("path") or [])
-               + " " + (a.get("caption") or ""))
-    body = _ws(a.get("text") or "")
-    room = max(max_chars - len(head) - 1, max_chars // 2)
-    if len(body) <= room:
-        return [_ws(head + " " + body)]
-    paras = [_ws(p.get("text") or "") for p in a.get("paragraphs") or []] or [body]
-    chunks, cur = [], ""
-    for p in paras:
-        for piece in (p[i:i + room] for i in range(0, len(p), room)) if p else ():
-            if cur and len(cur) + 1 + len(piece) > room:
-                chunks.append(cur)
-                cur = ""
-            cur = _ws(cur + " " + piece)
-    if cur:
-        chunks.append(cur)
-    return [_ws(head + " " + c) for c in chunks]
+def article_input(a: dict, max_chars: int) -> str:
+    return re.sub(r"\s+", " ", ((a.get("caption") or "") + " " + (a.get("text") or "")).strip())[:max_chars]
 
 
 def sha(s: str) -> str:
@@ -215,25 +187,22 @@ def embed_law(law_path: Path, enc: Encoder, out_path: Path, max_chars: int, desc
                       "jurisdiction": law.get("jurisdiction"), "content_sha256": law.get("content_sha256")},
               "vectors": {}, "desc_vectors": {}}
     reused = 0
-    for kind, items in (("vectors", [(a["id"], article_inputs(a, max_chars))
+    for kind, items in (("vectors", [(a["id"], article_input(a, max_chars))
                                      for a in iter_articles(law, include_suppl=True)
                                      if a.get("id") and not a.get("deleted") and (a.get("text") or "").strip()]),
-                        ("desc_vectors", [(i, [d]) for i, d in descriptions.items()
+                        ("desc_vectors", [(i, d) for i, d in descriptions.items()
                                           if i.split(":", 1)[0] == law.get("jurisdiction") and d.strip()])):
         todo = []
-        for aid, texts in items:
-            texts = [pre + t for t in texts]
-            h = sha("\n".join(texts))
+        for aid, text in items:
+            h = sha(pre + text)
             hit = (old.get(kind) or {}).get(aid)
             if hit and hit.get("sha") == h:
                 result[kind][aid] = hit
                 reused += 1
             else:
-                todo.append((aid, h, texts))
-        flat = enc.encode([t for _, _, ts in todo for t in ts])
-        for aid, h, ts in todo:
-            vs, flat = flat[:len(ts)], flat[len(ts):]
-            result[kind][aid] = {"sha": h, "v": vs[0], **({"vs": vs[1:]} if len(vs) > 1 else {})}
+                todo.append((aid, h, pre + text))
+        for (aid, h, _), v in zip(todo, enc.encode([t for _, _, t in todo])):
+            result[kind][aid] = {"sha": h, "v": v}
     out_path.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"[info] {law_path.name}: {len(result['vectors'])} 条 (+記述 {len(result['desc_vectors'])}), "
           f"再利用 {reused} -> {out_path}", file=sys.stderr)

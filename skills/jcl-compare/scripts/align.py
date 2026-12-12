@@ -178,7 +178,7 @@ def load_embeddings(path, law, ids):
     cs = (e.get("law") or {}).get("content_sha256")
     if cs and law.get("content_sha256") and cs != law.get("content_sha256"):
         print(f"[warn] {path}: 法令データが埋め込み作成後に変わっています。embed.py を再実行してください", file=sys.stderr)
-    vec = {i: [x["v"], *x.get("vs", [])] for i, x in (e.get("vectors") or {}).items()}
+    vec = {i: x["v"] for i, x in (e.get("vectors") or {}).items()}
     desc = {i: x["v"] for i, x in (e.get("desc_vectors") or {}).items()}
     missing = [i for i in ids if i not in vec]
     if missing:
@@ -195,7 +195,7 @@ def load_embeddings_many(paths, laws, ids):
         e = load_json(p)
         if e.get("schema") != "jcl-embeddings/0.1":
             sys.exit(f"{p}: jcl-embeddings/0.1 ではありません(embed.py で作る)")
-        vec = {i: [x["v"], *x.get("vs", [])] for i, x in (e.get("vectors") or {}).items()}
+        vec = {i: x["v"] for i, x in (e.get("vectors") or {}).items()}
         if not any(i.split(":")[1] in lids for i in vec if i.count(":") >= 2):
             continue  # cache of a law that is not in this side's set
         if merged["model"] not in (None, e.get("model")):
@@ -215,11 +215,10 @@ def load_embeddings_many(paths, laws, ids):
 
 
 def semantic(ej, ec, jid, cid):
-    """Cosine of the two articles; a long article has several chunk vectors (embed.py): the best pair counts."""
     a, b = ej["vec"].get(jid), ec["vec"].get(cid)
     if a is None or b is None:
         return 0.0
-    s = max(sum(x * y for x, y in zip(u, w)) for u in a for w in b)
+    s = sum(x * y for x, y in zip(a, b))
     da, db = ej["desc"].get(jid), ec["desc"].get(cid)
     if da is not None and db is not None:  # experimental: neutral functional descriptions on both sides
         s = (s + sum(x * y for x, y in zip(da, db))) / 2
