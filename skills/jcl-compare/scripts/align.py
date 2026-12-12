@@ -366,8 +366,9 @@ def main():
             sys.exit(f"日本と中国で埋め込みモデルが違います(または片方の埋め込みがない): {ej['model']} / {ec['model']}")
         model = ej["model"]
         sem = {k: semantic(ej, ec, *k) for k in matrix}
-        cj, cc = chapter_vectors(J, ej["vec"]), chapter_vectors(C, ec["vec"])
-        chap = {k: chapter_sim(cj, cc, *k) for k in matrix}
+        if args.chapter_weight:
+            cj, cc = chapter_vectors(J, ej["vec"]), chapter_vectors(C, ec["vec"])
+            chap = {k: chapter_sim(cj, cc, *k) for k in matrix}
     else:
         print("[warn] 埋め込みなし: 候補は漢字の重なり" + ("と位置" if fw[1] else "") + "だけで並べています。条文の機能による対応は測れないので、"
               "対応を探すには bundle.py(軽量モデルのサブエージェントかエージェント自身による判定)を使ってください",
@@ -383,7 +384,7 @@ def main():
             base = [matrix[key(x, o)][0] for o in others]
             if sem:
                 sv = [sem[key(x, o)] for o in others]
-                cv = zscores([chap[key(x, o)] for o in others])
+                cv = zscores([chap[key(x, o)] for o in others]) if c_w else [0.0] * len(others)
                 rank = [(1 - s_w) * a + s_w * b + c_w * c for a, b, c in zip(zscores(base), zscores(sv), cv)]
             else:
                 rank = base
