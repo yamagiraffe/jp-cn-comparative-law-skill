@@ -22,7 +22,7 @@ AI agent skills for retrieving current Japanese and Chinese statutes from offici
 Works with Claude (web, desktop, and Claude Code), Codex, Gemini CLI, Cursor, GitHub Copilot, and other agents that support Agent Skills.
 
 > [!WARNING]
-> **Beta.** Commands, output formats and the `jcl-law` / `jcl-comparison` schemas may change without notice. Please report problems in [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues).
+> **Beta.** Commands, output formats, and the `jcl-law` / `jcl-comparison` schemas may change without notice. Please report problems in [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues).
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"lineColor": "#397A67", "primaryTextColor": "#203A32", "edgeLabelBackground": "#F5F1E7"}}}%%
@@ -106,7 +106,7 @@ If your agent sandboxes commands, allow network access to the domains listed und
 - "Is China's Environmental Protection Law still in force?"
 
 > [!NOTE]
-> Replies and reports use the language of your prompt. For other languages, the agent translates the report's standard headings. Statute text is always quoted in the original language; any translation into the report language is labelled as an unofficial reference translation.
+> Replies and reports use the language of your prompt (English, Japanese, or Chinese). For other languages, the agent translates the report's standard headings. Statute text is always quoted in the original language; any translation into the report language is labelled as an unofficial reference translation.
 
 ## Getting started from scratch
 
@@ -142,7 +142,7 @@ New to the terminal? Follow these four steps to get started. On your computer, a
 
 Now ask, for example, "Set up jcl to use embeddings," followed by "Compare the general provisions of Japan's Basic Environment Act and China's Ecological Environment Code." If something goes wrong, paste the error message into the agent.
 
-Detailed steps for each OS, Codex and troubleshooting: [docs/getting-started.md](docs/getting-started.md).
+Detailed steps for each OS, Codex, and troubleshooting: [docs/getting-started.md](docs/getting-started.md).
 
 ## Sample output
 
@@ -191,7 +191,7 @@ Embeddings rarely put the right article first, but they do narrow the field to a
 
 - **Matching by shared kanji**: Japanese kanji and simplified Chinese characters are normalized before matching. This assumes that shared characters have the same meaning in both languages, but synonyms may use different characters and identical forms may have different meanings. Embeddings are used alongside kanji overlap to address this; we are also exploring a Japanese–Chinese legal terminology dictionary.
 - **Comparison methodology**: The prompt gives the agent the core ideas behind major comparative-law approaches, but does not prescribe a detailed procedure or require a particular tool. Reference: 五十嵐清『比較法ハンドブック』(勁草書房, 2015).
-- **General-purpose embedding model**: No model specialized in Japanese and Chinese law is currently used, so the skills use a general multilingual model. Its effect on results has not been tested. Because legal language contains many terms and expressions that differ from everyday usage, we are exploring more suitable models.
+- **General-purpose embedding model**: No embedding model specialized in Japanese and Chinese law exists yet, so the skills use a general multilingual model. Its effect on results has not been tested. Because legal language contains many terms and expressions that differ from everyday usage, we are exploring more suitable models.
 
 #### Verification scope
 
