@@ -24,9 +24,16 @@
 > [!WARNING]
 > **测试版(Beta)。** 命令、输出格式以及 `jcl-law` / `jcl-comparison` 规范可能随时变更,恕不另行通知。如遇问题,请在 [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues) 中反馈。
 
-<p align="center">
-  <img src="assets/pipeline.zh-CN.svg" alt="流程:从官方数据库获取中日法律,统一格式,查找对应条文,整理差异,对照原文核验(如有错误或不足则修正后再核验),生成比较报告" width="100%">
-</p>
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"lineColor": "#397A67", "primaryTextColor": "#203A32", "edgeLabelBackground": "#F5F1E7"}}}%%
+flowchart LR
+    A["<b>① 获取</b><br>从官方数据库<br>获取最新文本"]:::fetch --> B["<b>② 对应与比较</b><br>查找对应条文<br>整理差异"]:::match --> C["<b>③ 对照原文</b><br>核对引文<br>与依据"]:::check --> R["<b>比较报告</b>"]:::report
+    C -. 修正 .-> B
+    classDef fetch fill:#F5F1E7,stroke:#397A67,color:#203A32
+    classDef match fill:#DDE7DC,stroke:#397A67,color:#203A32
+    classDef check fill:#FBF0D6,stroke:#C9874F,color:#203A32
+    classDef report fill:#397A67,stroke:#397A67,color:#F8F5EC
+```
 
 > [!NOTE]
 > 回答和报告使用您提问时所用的语言:用中文提问即得到中文报告(日语、英语同理;其他语言由 AI 翻译报告中的固定标题)。法律条文始终按原文引用,译成报告语言的译文标注为非官方参考译文。
@@ -166,16 +173,16 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 - Python 3.10 以上(仅使用标准库)。
 - 获取时需要能访问 `laws.e-gov.go.jp`、`flk.npc.gov.cn` 和 `flkoss.obs-bj2.cucloud.cn`。
 
-### 对应候选的查找方式
+### 如何查找对应条文的候选
 
-对应候选通过以下两种方式之一查找。无论哪种方式,对应关系都由智能体阅读条文后确定。
+比较时,先为日本的每一条列出中国方面可能与之对应的条文作为候选,再由智能体实际阅读这些候选并确定对应关系。候选的列出方式有两种,根据环境自动选择。
 
-| 方式 | 适用场景 | 首位候选正确(劳动法) | 费用 |
+| 方式 | 何时使用 | 候选质量(劳动法评测) | 费用 |
 |---|---|---|---|
-| embedding | 库和模型已在本地 | 0.44 | 几乎为零 |
-| 由模型阅读条文 | 其他情况 | 0.81(子智能体) | 消耗较多 token,开始前会给出预计并征求同意 |
+| embedding(计算条文语义的接近程度) | 本地电脑已安装 embedding 模型 | 首位正确:44%;前10位含正确:94% | 几乎为零 |
+| 由模型阅读条文并挑选 | 无法使用 embedding 时(如网页版) | 首位正确:81%;前3位含正确:100% | 消耗较多 token,开始前会给出预计并征求同意 |
 
-数值来自暂定标准答案集。详见 [`evaluation.md`](skills/jcl-compare/references/evaluation.md)。
+embedding 的首位正确率不高,但正确条文几乎总在前几位候选中,智能体从中挑选即可。数值来自暂定标准答案集。详见 [`evaluation.md`](skills/jcl-compare/references/evaluation.md)。
 
 ### 已知限制与问题
 
@@ -187,9 +194,14 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 #### 可获取的法规
 
-- 日本:e-Gov 收录的国家法令。不含告示、通知(通達)、指南、地方条例、条约。
-- 中国:国家法律法规数据库收录的宪法、法律、行政法规、监察法规、地方性法规(含自治条例、单行条例、经济特区法规等)、司法解释。不含部门规章、地方政府规章、规范性文件、标准、条约。
-- 没有“第X条”结构的文件(如法律解释)会获取失败。
+| | 可以获取 | 不能获取 |
+|---|---|---|
+| 日本([e-Gov](https://laws.e-gov.go.jp/) 收录) | 宪法、法律、政令、敕令、府省令、规则 | 告示、通知(通達)、指南、地方条例、条约 |
+| 中国([国家法律法规数据库](https://flk.npc.gov.cn/) 收录) | 宪法、法律、行政法规、监察法规、地方性法规(含自治条例、单行条例、经济特区法规)、司法解释 | 部门规章、地方政府规章、规范性文件、标准、条约 |
+
+另请注意:
+
+- 没有“第X条”结构的文件(如中国的法律解释)会获取失败。
 - 中国法规从官方 DOCX 读取,不包含表格、图和附件。
 - flk.npc.gov.cn 的 API 没有公开文档,可能随时变更。在中国境外可能无法访问。
 
@@ -208,7 +220,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 ## 许可证
 
-作者:山田浩成(Kosei Yamada,[@yamagiraffe](https://github.com/yamagiraffe))。本仓库整体采用 [GNU General Public License v3.0](LICENSE)。
+作者:[@yamagiraffe](https://github.com/yamagiraffe)。本仓库整体采用 [GNU General Public License v3.0](LICENSE)。
 
 `skills/jcl-jp/` fork 自 [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License),原版权声明和 MIT 许可证文本保留在该目录的 `LICENSE` 中(MIT 代码可以包含在 GPLv3 项目中)。详见 [`NOTICE.md`](NOTICE.md)。
 

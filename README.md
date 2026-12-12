@@ -24,9 +24,16 @@ Works with Claude (web, desktop and Claude Code), Codex, Gemini CLI, Cursor, Git
 > [!WARNING]
 > **Beta.** Commands, output formats and the `jcl-law` / `jcl-comparison` schemas may change without notice. Please report problems in [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues).
 
-<p align="center">
-  <img src="assets/pipeline.en.svg" alt="Flow: fetch the current official text of Japanese and Chinese law, put both in the same format, match articles, note the differences, check them against the source (fixing and re-checking as needed), and write the report" width="100%">
-</p>
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"lineColor": "#397A67", "primaryTextColor": "#203A32", "edgeLabelBackground": "#F5F1E7"}}}%%
+flowchart LR
+    A["<b>① Fetch</b><br>official texts<br>in one format"]:::fetch --> B["<b>② Compare</b><br>find articles,<br>note differences"]:::match --> C["<b>③ Verify</b><br>check quotes<br>against source"]:::check --> R["<b>Report</b>"]:::report
+    C -. fix .-> B
+    classDef fetch fill:#F5F1E7,stroke:#397A67,color:#203A32
+    classDef match fill:#DDE7DC,stroke:#397A67,color:#203A32
+    classDef check fill:#FBF0D6,stroke:#C9874F,color:#203A32
+    classDef report fill:#397A67,stroke:#397A67,color:#F8F5EC
+```
 
 > [!NOTE]
 > Replies and reports are written in the language you ask in: ask in English and you get an English report (Japanese and Chinese work the same way; for other languages the agent translates the report's fixed headings). Statute text is always quoted in the original, and translations into the report language are labelled as unofficial reference translations.
@@ -166,16 +173,16 @@ Each report states the version, effective date, retrieval time and source URL of
 - Python 3.10+ (standard library only).
 - Network access to `laws.e-gov.go.jp`, `flk.npc.gov.cn` and `flkoss.obs-bj2.cucloud.cn` when fetching.
 
-### How candidates are found
+### How matching articles are found
 
-Candidate articles are found in one of two ways. Either way, the agent reads the articles before deciding on correspondences.
+For each Japanese article, the skill first lists Chinese articles that might correspond to it. The agent then reads those candidates and decides the actual correspondence. Candidates are listed in one of two ways, chosen automatically.
 
-| Method | When | Top candidate correct (labour law) | Cost |
+| Method | Used when | How good the candidates are (labour law) | Cost |
 |---|---|---|---|
-| Embeddings | the library and model are already on your computer | 0.44 | almost none |
-| A model reads the articles | otherwise | 0.81 (sub-agents) | many tokens; the agent shows an estimate and asks first |
+| Embeddings (computes how close articles are in meaning) | an embedding model is installed on your computer | top candidate correct: 44%; correct one in top 10: 94% | almost none |
+| A model reads the articles and picks | embeddings are unavailable (e.g. claude.ai) | top candidate correct: 81%; correct one in top 3: 100% | many tokens; the agent shows an estimate and asks first |
 
-Figures are from a provisional gold set. Details: [`evaluation.md`](skills/jcl-compare/references/evaluation.md).
+Embeddings rarely put the right article first, but it is almost always among the top candidates, which is where the agent chooses from. Figures are from a provisional gold set. Details: [`evaluation.md`](skills/jcl-compare/references/evaluation.md).
 
 ### Known limitations and issues
 
@@ -187,9 +194,14 @@ Figures are from a provisional gold set. Details: [`evaluation.md`](skills/jcl-c
 
 #### What can be fetched
 
-- Japan: national laws in e-Gov. Not notices (告示), circulars (通達), guidelines, local ordinances or treaties.
-- China: 宪法, 法律, 行政法规, 监察法规, 地方性法规 (including 自治条例, 单行条例, 经济特区法规) and 司法解释 in the 国家法律法规数据库. Not 部门规章, 地方政府规章, 规范性文件, standards (标准) or treaties.
-- Documents without a 第X条 structure (such as 法律解释) fail to fetch.
+| | Can be fetched | Cannot be fetched |
+|---|---|---|
+| Japan (in [e-Gov](https://laws.e-gov.go.jp/)) | Constitution, Acts, Cabinet Orders, Imperial Ordinances, Ministerial Ordinances, Rules | notices (告示), circulars (通達), guidelines, local ordinances, treaties |
+| China (in the [国家法律法规数据库](https://flk.npc.gov.cn/)) | 宪法, 法律, 行政法规, 监察法规, 地方性法规 (including 自治条例, 单行条例, 经济特区法规), 司法解释 | 部门规章, 地方政府规章, 规范性文件, standards (标准), treaties |
+
+Also note:
+
+- Documents without a 第X条 structure (such as Chinese 法律解释) fail to fetch.
 - Chinese laws are read from the official DOCX, so tables, figures and annexes (附件) are not captured.
 - The flk.npc.gov.cn API is undocumented and may change without notice. It may be blocked from outside China.
 
@@ -208,7 +220,7 @@ Layout, tests and package builds: [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 ## License
 
-Author: Kosei Yamada (山田浩成, [@yamagiraffe](https://github.com/yamagiraffe)). This repository is licensed under the [GNU General Public License v3.0](LICENSE).
+Author: [@yamagiraffe](https://github.com/yamagiraffe). This repository is licensed under the [GNU General Public License v3.0](LICENSE).
 
 `skills/jcl-jp/` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License); the original copyright notice and MIT license text are kept in that directory's `LICENSE` (MIT code may be included in a GPLv3 project). See [`NOTICE.md`](NOTICE.md) for details.
 

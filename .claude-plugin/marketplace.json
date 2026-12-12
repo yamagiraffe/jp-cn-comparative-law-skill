@@ -1,6 +1,6 @@
 {
   "name": "jcl",
-  "owner": { "name": "Kosei Yamada (yamagiraffe)", "url": "https://github.com/yamagiraffe" },
+  "owner": { "name": "yamagiraffe", "url": "https://github.com/yamagiraffe" },
   "description": "日中法令比較スキル集 Hikaku(jcl)の配布元",
   "interface": { "displayName": "Hikaku" },
   "plugins": [

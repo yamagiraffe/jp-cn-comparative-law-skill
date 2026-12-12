@@ -24,9 +24,16 @@ Claude(Web版・デスクトップ版・Claude Code)、Codex、Gemini CLI、Curs
 > [!WARNING]
 > **ベータ版です。** コマンド、出力形式、`jcl-law` / `jcl-comparison` の仕様は予告なく変わることがあります。不具合は [Issues](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues) で知らせてください。
 
-<p align="center">
-  <img src="assets/pipeline.ja.svg" alt="処理の流れ: 日本と中国の法令を公式データベースから取得し、形式をそろえ、対応する条文を探し、違いを整理し、原文と照合して(誤りや改善点があれば直して再照合)、比較報告にまとめる" width="100%">
-</p>
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"lineColor": "#397A67", "primaryTextColor": "#203A32", "edgeLabelBackground": "#F5F1E7"}}}%%
+flowchart LR
+    A["<b>① 取得</b><br>日中の法令を<br>公式DBから取得"]:::fetch --> B["<b>② 対応・比較</b><br>対応条文を探し<br>違いを整理"]:::match --> C["<b>③ 原文と照合</b><br>引用と根拠を<br>原文で確認"]:::check --> R["<b>比較報告</b>"]:::report
+    C -. 直す .-> B
+    classDef fetch fill:#F5F1E7,stroke:#397A67,color:#203A32
+    classDef match fill:#DDE7DC,stroke:#397A67,color:#203A32
+    classDef check fill:#FBF0D6,stroke:#C9874F,color:#203A32
+    classDef report fill:#397A67,stroke:#397A67,color:#F8F5EC
+```
 
 > [!NOTE]
 > 返答と報告は、質問に使った言語で書かれます。日本語で聞けば日本語、英語なら英語、中国語なら中国語の報告になります(それ以外の言語では、報告の決まった見出しをAIが訳します)。条文は常に原文のまま引用し、報告の言語への訳には参考訳(非公式)と明記します。
@@ -47,6 +54,9 @@ Claude(Web版・デスクトップ版・Claude Code)、Codex、Gemini CLI、Curs
 
 > [!TIP]
 > コーディングエージェントを使ったことがない方は、[はじめての方へ](#はじめての方へ)で、手元のパソコンに Claude Code などを入れてこのスキルを使うまでを順に説明しています。Web版でも使えますが、対応条文探しに使う埋め込みモデルを手元で動かせるので、速く、トークンの消費も少なく済みます。
+
+> [!NOTE]
+> **Web版では、対応条文探しに埋め込みモデルを使えないことがあります。** その場合、AIが条文を読んで候補を探すため、トークンの利用量が増えます。実行前に見積もりを示して確認します。継続して使う場合は、埋め込みモデルを手元で動かせる Claude Code などがおすすめです。
 
 1. [Releases](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/releases) から `jp-cn-comparative-law.plugin` をダウンロードする。
 2. claude.ai の左の一覧から「プラグイン」を開き、右上の「追加」→「プラグインをアップロード」で、そのファイルを選んで「アップロード」を押す。
@@ -166,16 +176,16 @@ OS ごとの注意点、Codex の場合、困ったときの対処は [docs/gett
 - Python 3.10 以上(標準ライブラリだけで動きます)。
 - 取得時に `laws.e-gov.go.jp`、`flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn` への接続が必要です。
 
-### 対応候補の探し方
+### 対応する条文の候補を探す仕組み
 
-対応候補は次のどちらかで探します。どちらの場合も、対応関係はエージェントが条文を読んで決めます。
+比較では、まず日本の各条文について「中国側でこれに当たりそうな条文」の候補を挙げ、エージェントがその候補を実際に読んで対応を決めます。候補の挙げ方は2通りあり、環境に応じて自動で選びます。
 
-| 方式 | 使う場面 | 最上位が正解(労働法) | 費用 |
+| 方式 | 選ばれる場面 | 候補の当たり方(労働法での評価) | 費用 |
 |---|---|---|---|
-| 埋め込み | ライブラリとモデルが手元にある | 0.44 | ほぼ0 |
-| モデルが条文を読む | それ以外 | 0.81(サブエージェント) | トークンを多く使う。始める前に推定を示して了承を求める |
+| 埋め込み(条文の意味の近さを計算) | 埋め込みモデルを入れた手元のパソコン | 1位が正解: 44%、上位10件に正解: 94% | ほぼかからない |
+| AIが条文を読んで選ぶ | 埋め込みを使えないとき(Web版など) | 1位が正解: 81%、上位3件に正解: 100% | トークンを多く使う。始める前に見積もりを示して確認する |
 
-数値は仮の正解表での結果です。詳しくは [`evaluation.md`](skills/jcl-compare/references/evaluation.md)。
+埋め込みは1位の正解率こそ低いものの、上位の候補にはほぼ正解が入るので、エージェントがその中から選べば足ります。数値は仮の正解表での結果です。詳しくは [`evaluation.md`](skills/jcl-compare/references/evaluation.md)。
 
 ### 既知の制約・問題
 
@@ -187,11 +197,16 @@ OS ごとの注意点、Codex の場合、困ったときの対処は [docs/gett
 
 #### 取得できる法令
 
-- 日本: e-Gov 収録の国の法令。告示・通達・ガイドライン・条例・条約は不可。
-- 中国: 国家法律法规数据库収録の憲法・法律・行政法規・監察法規・地方性法規(自治条例・単行条例・経済特区法規など)・司法解釈。部門規章・地方政府規章・規範性文件・標準・条約は不可。
-- 「第X条」の構造がない文書(法律解釈など)は取得に失敗します。
-- 中国の法令は公式 DOCX から読むため、表・図・附件は取り込まれません。
-- flk.npc.gov.cn の API は非公開仕様で予告なく変わりえます。中国国外から遮断される場合もあります。
+| | 取得できる | 取得できない |
+|---|---|---|
+| 日本([e-Gov](https://laws.e-gov.go.jp/)収録分) | 憲法・法律・政令・勅令・府省令・規則 | 告示・通達・ガイドライン・条例・条約 |
+| 中国([国家法律法规数据库](https://flk.npc.gov.cn/)収録分) | 憲法・法律・行政法規・監察法規・地方性法規(自治条例・単行条例・経済特区法規を含む)・司法解釈 | 部門規章・地方政府規章・規範性文件・標準・条約 |
+
+どちらの国でも、次の点に注意してください。
+
+- 「第X条」の構造がない文書(中国の法律解釈など)は取得に失敗します。
+- 中国の法令は公式の DOCX から読むため、表・図・附件は取り込まれません。
+- flk.npc.gov.cn の API は非公開仕様で、予告なく変わることがあります。中国国外からの接続が遮断されることもあります。
 
 #### 比較の範囲
 
@@ -208,7 +223,7 @@ OS ごとの注意点、Codex の場合、困ったときの対処は [docs/gett
 
 ## ライセンス
 
-作者: 山田浩成(Kosei Yamada, [@yamagiraffe](https://github.com/yamagiraffe))。このリポジトリ全体は [GNU General Public License v3.0](LICENSE) です。
+作者: [@yamagiraffe](https://github.com/yamagiraffe)。このリポジトリ全体は [GNU General Public License v3.0](LICENSE) です。
 
 `skills/jcl-jp/` は [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)をフォークしたもので、元の著作権表示とMITライセンス文を同ディレクトリの `LICENSE` に残しています(MITのコードはGPLv3のプロジェクトに含められます)。詳しくは [`NOTICE.md`](NOTICE.md) を参照してください。
 
