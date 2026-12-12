@@ -1,0 +1,65 @@
+# 版を上げて main に入れたら自動でリリースする。
+# 「大きな変更」= .claude-plugin/plugin.json の version を上げたこと(版番号の正本)。
+# その版のタグ v<version> がまだなければ、テストを通してから
+# タグ・Pre-release・添付(.plugin と試用zip)を作る。本文は自動生成なので、あとで手で整える。
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths: [.claude-plugin/plugin.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 版とタグを確認
+        id: ver
+        run: |
+          v=$(python3 -c "import json;print(json.load(open('.claude-plugin/plugin.json'))['version'])")
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" >/dev/null 2>&1; then
+            echo "v$v はリリース済み。何もしない。"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: テスト(版の揃い・handout の zip 名も含む)
+        if: steps.ver.outputs.skip != 'true'
+        run: |
+          python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
+          (cd skills/jcl-cn && python3 tests/test_parse.py)
+          (cd skills/jcl-jp && python3 -m unittest discover -s tests -p 'test_*.py' \
+             && bash tests/test-law-text.sh && bash tests/test-source-url.sh)
+
+      - name: 添付を作る
+        if: steps.ver.outputs.skip != 'true'
+        run: |
+          mkdir -p out
+          # .github/CONTRIBUTING.md の手順と同じ。CI のチェックアウトには未追跡ファイルがないので混入しない。
+          python3 - <<'EOF'
+          import fnmatch, os, zipfile
+          src = ['.claude-plugin', 'skills', 'assets', 'README.md', 'README.ja.md', 'README.zh-CN.md', 'LICENSE', 'NOTICE.md']
+          exclude = ['*/marketplace.json', '*/tests/*', '*/evals/*', '*__pycache__*', '*.DS_Store', '*.emb.json']
+          with zipfile.ZipFile('out/jp-cn-comparative-law.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
+              for s in src:
+                  paths = [s] if os.path.isfile(s) else [os.path.join(d, f) for d, _, fs in os.walk(s) for f in fs]
+                  for p in sorted(paths):
+                      if not any(fnmatch.fnmatch(p, e) for e in exclude):
+                          z.write(p)
+          EOF
+          python3 trial/build_zip.py -o out
+
+      - name: リリースを作る
+        if: steps.ver.outputs.skip != 'true'
+        run: |
+          gh release create "${{ steps.ver.outputs.tag }}" out/*.plugin out/*.zip \
+            --target "$GITHUB_SHA" --title "${{ steps.ver.outputs.tag }}" \
+            --prerelease --generate-notes

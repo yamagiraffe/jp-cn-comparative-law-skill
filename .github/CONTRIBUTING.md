@@ -24,6 +24,10 @@ trial/                          trial zip builder (build_zip.py), agent install 
 
 The main test case is environmental law. In China, the Ecological Environment Code (《中华人民共和国生态环境法典》, in force 2026-08-15) repealed the Environmental Protection Law and others, so Japan's Basic Environment Act and related laws are aligned with articles of the Code. A labour-law pair (Labour Contract Act × Labour Contract Law) is included to check that the skills are not tuned to environmental law.
 
+## Releases
+
+Bump the version in `.claude-plugin/plugin.json` (and the other manifests, README badges and `trial/handout.*.html`; the tests check they match) and merge to `main`. [`.github/workflows/release.yml`](workflows/release.yml) then runs the tests, builds both packages below and creates the pre-release `v<version>` with generated notes; edit the notes afterwards. Nothing happens if that release already exists.
+
 ## Rebuilding the plugin package
 
 Run from the repository root:
