@@ -2,7 +2,7 @@
   "_note": "比較法のアプローチ定義。verify.py と report.py が読む。選び方は references/approaches.md、根拠は references/methodology.md。",
   "_sources": [
     "滝沢正『比較法』三省堂、2009年、第1編第1章・第3章",
-    "『比較法ハンドブック』第4章「比較法の方法」"
+    "五十嵐清『比較法ハンドブック』勁草書房、2015年、第4章「比較法の方法」"
   ],
   "default": "functional",
   "default_emphasis": "両方",
@@ -68,7 +68,7 @@
         "view": "functional",
         "depth": "doctrinal"
       },
-      "pitfalls": "機能が近いことを理由に、法技術としての独自の制度の有無を見落とさない(機能的比較は両刃の剣)。同じ制度がないことを相違の結論にせず、代わりの仕組みを探す。"
+      "pitfalls": "機能が近いことを理由に、一方だけが持つ独自の制度の有無を見落とさない。同じ制度がないことを相違の結論にせず、代わりの仕組みを探す。"
     },
     {
       "id": "textual",
@@ -163,7 +163,7 @@
         "view": "institutional",
         "depth": "cultural"
       },
-      "pitfalls": "同じ名の制度でも、継受後に別の発展をしていることがある。"
+      "pitfalls": "他国から取り入れた制度でも、取り入れた後の改正や運用で元の制度と違っていることがある。"
     },
     {
       "id": "contextual",

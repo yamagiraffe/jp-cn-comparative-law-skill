@@ -190,7 +190,7 @@ Embeddings rarely put the right article first, but they do narrow the field to a
 #### Methodological limitations
 
 - **Matching by shared kanji**: Japanese kanji and simplified Chinese characters are normalized before matching. This assumes that shared characters have the same meaning in both languages, but synonyms may use different characters and identical forms may have different meanings. Embeddings are used alongside kanji overlap to address this; we are also exploring a Japanese–Chinese legal terminology dictionary.
-- **Comparison methodology**: The prompt gives the agent the core ideas behind major comparative-law approaches, but does not prescribe a detailed procedure or require a particular tool. Reference: 五十嵐清『比較法ハンドブック』(勁草書房, 2015).
+- **Comparison methodology**: The prompt gives the agent the core ideas behind major comparative-law approaches, but does not prescribe a detailed procedure or require a particular tool. References: 五十嵐清『比較法ハンドブック』(勁草書房, 2015); 滝沢正『比較法』(三省堂, 2009). The skill contains no text from these books, only the rules derived from them with page references ([`methodology.md`](skills/jcl-compare/references/methodology.md)).
 - **General-purpose embedding model**: No embedding model specialized in Japanese and Chinese law exists yet, so the skills use a general multilingual model. Its effect on results has not been tested. Because legal language contains many terms and expressions that differ from everyday usage, we are exploring more suitable models.
 
 #### Verification scope

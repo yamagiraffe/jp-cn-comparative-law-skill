@@ -139,7 +139,7 @@ description: 日本と中国の法令を条文レベルで比較する。jcl-jp 
 | `scripts/evaluate.py` | 正解表(`references/gold/`)による対応候補の評価(埋め込みの重み、`--candidates` で任意の候補ファイル)。結果は `references/evaluation.md` |
 | `references/workflow.md` | 手順の詳細と判断基準 |
 | `references/approaches.md` / `approaches.json` | 比較のアプローチの一覧、選び方、三つの軸での位置、目的と重点、アプローチごとの検証条件 |
-| `references/methodology.md` | 比較法の方法論の要約(滝沢『比較法』、『比較法ハンドブック』)と、スキルへの当てはめ |
+| `references/methodology.md` | 比較法の方法論に基づくスキルの規則と、参考文献(滝沢『比較法』、五十嵐『比較法ハンドブック』)の該当箇所 |
 | `references/comparison-schema.md` | 比較 JSON (jcl-comparison/0.2。各国複数の法令。0.1 も読める) の仕様 |
 | `references/report_labels.json` | 報告の見出し・列名・定型文(ja / en / zh)と、アプローチ名・説明の英訳・中国語訳 |
 | `references/false_friends.json` | 日中で字が同じでも意味や法的性格が違う語(検証 V12 の警告用、追記してよい) |
