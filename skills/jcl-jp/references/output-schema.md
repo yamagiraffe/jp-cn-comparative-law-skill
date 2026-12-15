@@ -69,7 +69,7 @@ description: fetch_articles.py の出力形式と、e-Gov のデータ項目・�
 | `label` | 原文の条名（`第二条の二`） |
 | `caption` | 原文の見出し（`（定義）`）。見出しのない条文は `null`（節名が見出しを兼ねる条文がある。例: 環境基本法16条） |
 | `path[]` | 所属する編章節款目。`{level, num, title}`、`title` は原文（`第一章　総則`） |
-| `deleted` | 削除条文なら `true` |
+| `deleted` | 削除条なら `true` |
 | `paragraphs[]` | 項。`{num, label, text, items[], caption, anchor, sentences[]}` |
 | `unit_id` | 追加。`JP:{law_id}:art{Num}`（附則は `suppl{n}-art{Num}`） |
 | `cite` | 追加。`環境基本法第2条` |

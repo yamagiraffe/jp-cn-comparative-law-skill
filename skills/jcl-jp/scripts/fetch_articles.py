@@ -618,7 +618,7 @@ def main(argv=None) -> int:
             r = resolve_law(a.law, a.asof)
             resolved = r["candidates"]
             # 章節の階層を得るため法令全体を1回で取得し、ローカルで条文を切り出す
-            # （elm 指定だとルートが条文になり、所属する章節が返らない）
+            # （elm 指定だとルートが条(Article 要素)になり、所属する章節が返らない）
             api_url, data = http_get_json("/law_data/" + urllib.parse.quote(r["law_id"]),
                                           {"asof": a.asof}, timeout=a.timeout)
         out, partial = build_output(data, api_url, query, selectors, mode, a.asof, a.suppl)
