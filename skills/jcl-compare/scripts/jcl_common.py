@@ -363,16 +363,16 @@ def plan_pools(jlaws: list[dict], claws: list[dict], J: list[dict], C: list[dict
                 warns.append(f"map の groups[{i}] は日本側が空です。外した理由を note に書く(書かないと外したことにならない)")
             continue
         if not js:
-            warns.append(f"map の groups[{i}] に当たる日本の条がありません: {g.get('jp')}")
+            warns.append(f"map の groups[{i}] に当たる日本の条文がありません: {g.get('jp')}")
             continue
         if not cs:
-            raise SystemExit(f"map の groups[{i}] に当たる中国の条がありません: {g.get('cn')}"
+            raise SystemExit(f"map の groups[{i}] に当たる中国の条文がありません: {g.get('cn')}"
                              "(outline の「法令」「編・章・節」「番号」の値で書く)")
         for j in js:
             pools[j] |= cs
     rest = [j for j in pools if not pools[j]]
     if rest and groups:
-        warns.append(f"map に入っていない日本の条 {len(rest)} 条は、中国側の対象範囲全体と比べます")
+        warns.append(f"map に入っていない日本の条文 {len(rest)} 条は、中国側の対象範囲全体と比べます")
     for j in rest:
         pools[j] = set(cset)
     return pools, warns

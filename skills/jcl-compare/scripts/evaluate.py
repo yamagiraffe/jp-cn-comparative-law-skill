@@ -278,20 +278,20 @@ def main():
             out["agreement"] = a
             low = [f"{k.rsplit(':', 1)[-1]}({v:.2f})" for k, v in a["per_article"].items() if v < 1][:15]
             L += ["## 複数回の実行の一致度", "",
-                  f"実行 {len(a['runs'])} 回。組にした日本の条: 各回 {a['paired_per_run']}、すべての回 {a['paired_in_all']}、"
+                  f"実行 {len(a['runs'])} 回。組にした日本の条文: 各回 {a['paired_per_run']}、すべての回 {a['paired_in_all']}、"
                   f"いずれかの回 {a['paired_in_any']}。",
-                  "条ごとの中国側の条の集合の Jaccard(回の組ごとの平均)の平均: "
+                  "条文ごとの中国側の条文の集合の Jaccard(回の組ごとの平均)の平均: "
                   + ("—(どの回も組がない)" if a["mean_jaccard"] is None else f"{a['mean_jaccard']:.2f}"), "",
-                  "一致しなかった条(低い順): " + ("、".join(low) or "なし"), ""]
+                  "一致しなかった条文(低い順): " + ("、".join(low) or "なし"), ""]
         for gp, cp in args.comparison or []:
             m = comparison_vs_gold(Path(gp), Path(cp))
             out["results"][f"{Path(gp).stem} <- {Path(cp).name}"] = m
             L += [f"## {Path(gp).stem} × {Path(cp).name}(エージェントの組)", "",
-                  f"正解のある日本の条 {m['gold_articles']}: 組にした {m['paired']:.2f}、正解と重なる {m['overlap']:.2f}、"
+                  f"正解のある日本の条文 {m['gold_articles']}: 組にした {m['paired']:.2f}、正解と重なる {m['overlap']:.2f}、"
                   f"集合の Jaccard の平均 {m['mean_jaccard']:.2f}", "",
-                  "正解と重ならなかった条: " + ("、".join(m["missed"]) or "なし"), ""]
+                  "正解と重ならなかった条文: " + ("、".join(m["missed"]) or "なし"), ""]
     elif args.candidates:
-        L += ["指標は「対応のある日本の条」について、P@1 = 最上位の候補が正解、R@k = 上位k件に正解あり、"
+        L += ["指標は「対応のある日本の条文」について、P@1 = 最上位の候補が正解、R@k = 上位k件に正解あり、"
               "MRR = 最初の正解の順位の逆数の平均。候補ファイルに載った件数までしか数えない。", "",
               "| 正解表 | 候補ファイル | 方式 | P@1 | R@3 | R@10 | MRR | 対応なしの判定の正解率 | 多数派を答えた場合 |",
               "|---|---|---|---|---|---|---|---|---|"]
@@ -318,9 +318,9 @@ def main():
                   file=sys.stderr)
         L += [f"正解表: {', '.join(sets)}(作成者はエージェント、専門家レビュー前)", ""]
         if args.embeddings_dir:
-            L += [f"埋め込みモデル: {args.model}。「形 + 意味(s)」は align.py --embeddings と同じく、各条の候補ごとに"
+            L += [f"埋め込みモデル: {args.model}。「形 + 意味(s)」は align.py --embeddings と同じく、各条文の候補ごとに"
                   "標準化した (1-s)×形の近さ + s×意味の類似。形の近さ = 漢字の類似(機能的比較の既定。位置は入れない)。", ""]
-        L += ["指標は「対応のある日本の条」について、P@1 = 最上位の候補が正解、R@k = 上位k件に正解あり、"
+        L += ["指標は「対応のある日本の条文」について、P@1 = 最上位の候補が正解、R@k = 上位k件に正解あり、"
               "MRR = 最初の正解の順位の逆数の平均。", ""]
         for name, rows in sets.items():
             res = {f"単一特徴: {f}": ranking_metrics(rows, lambda x, f=f: x[f]) for f in ("lexical", "position")}
@@ -341,7 +341,7 @@ def main():
             pr = pool_recall(rows)
             if pr is not None:
                 out["results"][name]["pool_recall"] = pr
-                L += [f"map のプール再現率(正解の中国の条が map の候補プールに入っていた割合): {pr:.2f}"
+                L += [f"map のプール再現率(正解の中国の条文が map の候補プールに入っていた割合): {pr:.2f}"
                       "。系統B(モデルの判定)はこの範囲の外を拾い直し(bundle.py rescue)でしか探さない", ""]
         if args.embeddings_dir:
             t = best_threshold(list(sets.values()))

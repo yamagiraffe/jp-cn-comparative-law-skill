@@ -331,7 +331,7 @@ def main():
              "下位法令は現時点では法令群に入れない。", ""]
         for side, name in (("JP", "日本"), ("CN", "中国")):
             rows = [r for r in out["cited"] if r["side"] == side]
-            L += [f"## {name}", "", "| 法令 | 法令番号 | 種類 | 引用する条の数 | 引用の例 |", "|---|---|---|---|---|"]
+            L += [f"## {name}", "", "| 法令 | 法令番号 | 種類 | 引用する条文の数 | 引用の例 |", "|---|---|---|---|---|"]
             kinds = {"statute": "法律", "subordinate": "下位法令など(対象外)"}
             L += [f"| {r['title']} | {r['law_number'] or '—'} | {kinds[r['kind']]}"
                   f"{'(推定)' if r['side'] == 'CN' else ''} | {r['citing_articles']} | {'、'.join(r['cited_in'][:3])} |"

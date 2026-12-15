@@ -2,7 +2,7 @@
 
 エージェントが書き、`verify.py` が検証し、`report.py` が報告にする。実例は `examples/kihon_x_code/comparison.json`(0.1 の形。今も読める)。
 
-0.2 では、各国の比較対象を複数の法令(法令群)にできる。一対多・多対多の比較(例: 日本の環境基本法+大気汚染防止法 × 中国の生态环境法典)のため。0.1 との違いは `laws` がリストになることと、`omission_check`・`law_map` が加わることだけで、`pairs`・`absences` の書き方は同じ(条文 id に法令ID が入っているので、どの法令の条かは id でわかる)。0.1 のファイル(`laws.JP` が1つのオブジェクト)は、法令1つの法令群として読む。
+0.2 では、各国の比較対象を複数の法令(法令群)にできる。一対多・多対多の比較(例: 日本の環境基本法+大気汚染防止法 × 中国の生态环境法典)のため。0.1 との違いは `laws` がリストになることと、`omission_check`・`law_map` が加わることだけで、`pairs`・`absences` の書き方は同じ(条文 id に法令ID が入っているので、どの法令の条文かは id でわかる)。0.1 のファイル(`laws.JP` が1つのオブジェクト)は、法令1つの法令群として読む。
 
 エージェントは、この JSON を `work/parts/` に断片として分けて書き(`00_head.json`、組を2〜4個ずつ入れた `10_…json`、`90_tail.json`)、`scripts/assemble.py work/parts -o work/comparison.json` で結合する。断片は下の形の一部分を持つ JSON オブジェクトで、リストの項目は結合時につなげる。リスト以外の項目が断片どうしで食い違うとエラーになる。
 
@@ -47,7 +47,7 @@
     {"jp": [], "cn": ["生态环境法典:第三编"], "note": "生態保護は問いの外"}   // 意図して外した編・章(理由が必須)
   ],
   "candidate_search": {             // 0.2 の法令群では書く(無いと V15 の警告)。対応候補の探し方。報告の留意事項に自動で載る
-    "flow": "llm",                  // embedding(系統A: 埋め込みで全条を比較)| llm(系統B: map で絞った束をモデルが判定)
+    "flow": "llm",                  // embedding(系統A: 埋め込みで全条文を比較)| llm(系統B: map で絞った束をモデルが判定)
     "reader": "subagent",           // llm のとき: subagent(軽量モデルのサブエージェント)| self(エージェント自身)
     "rescue": true                  // llm のとき: map の外の拾い直し(bundle.py rescue)をしたか
     // embedding のときは "model": "intfloat/multilingual-e5-large" のようにモデル名
@@ -91,7 +91,7 @@
       "claim": "生态环境法典には「公害」の定義規定が見当たらない",
       "search_terms": ["所称公害", "公害是指"],       // 必須。全文を検索する(字体の違いは吸収)
       "related_articles": ["JP:...:art2"],
-      "reviewed_hits": [],                           // ヒットを読んで無関係と判断した条の id
+      "reviewed_hits": [],                           // ヒットを読んで無関係と判断した条文の id
       "note": "reviewed_hits の理由",
       "db_search": [                                 // 任意。lawset.py hits が書く(公式DBの全文検索で、法令群の外を確かめた結果)
         {"side": "CN", "query": "所称公害", "source": "国家法律法规数据库 全文検索(searchRange=2)", "retrieved_at": "...",
@@ -105,7 +105,7 @@
     }
   ],
   "rejected_candidates": [          // 任意。候補表の上位にあったが、条文を読んで対応としなかったもの(選択の過程を検証できるように)
-    {"jp": "JP:...:art3", "cn": "CN:...:art210", "reason": "大気の排出基準ではなく、水の排出基準の条"}  // id は存在を確かめる(V3)、reason が無いと警告
+    {"jp": "JP:...:art3", "cn": "CN:...:art210", "reason": "大気の排出基準ではなく、水の排出基準の条文"}  // id は存在を確かめる(V3)、reason が無いと警告
   ],
   "conclusions": ["要旨(箇条)"],
   "limitations": ["比較範囲外にしたもの、前提、不確かな点"]

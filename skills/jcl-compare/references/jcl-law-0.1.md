@@ -17,7 +17,7 @@
 | `language` | ○ | string | `"ja"` / `"zh-Hans"` |
 | `source` | ○ | object | 出典(下記) |
 | `law` | ○ | object | 法令のメタデータ(下記) |
-| `articles` | ○ | array | 本則の条(下記) |
+| `articles` | ○ | array | 本則の条文(下記) |
 | `supplementary` | ○ | array | 附則/附则。無ければ `[]` |
 
 ## source
@@ -60,7 +60,7 @@
 | `caption` | | 条の見出し(原文どおり「（定義）」)。中国は通常 null |
 | `path[]` | ○ | 所属する編・章・節。上位から順に `{"level", "num", "title"}` |
 | `paragraphs[]` | ○ | 項/款(下記) |
-| `deleted` | ○ | 削除された条なら true |
+| `deleted` | ○ | 削除された条文なら true |
 
 `path[].level`: `part`(編/编)、`subpart`(分编)、`chapter`(章)、`section`(節/节)、`subsection`(款)、`division`(目)。`title` は原文どおり(「第一章　総則」でも「总则」でもよい。番号を外した `title_plain` は正規化で付く)。
 

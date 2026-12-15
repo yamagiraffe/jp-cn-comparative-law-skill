@@ -185,7 +185,7 @@ def load_embeddings(path, law, ids):
     desc = {i: x["v"] for i, x in (e.get("desc_vectors") or {}).items()}
     missing = [i for i in ids if i not in vec]
     if missing:
-        print(f"[warn] {path}: 埋め込みのない条が {len(missing)} 件(意味の類似は 0 として扱う)", file=sys.stderr)
+        print(f"[warn] {path}: 埋め込みのない条文が {len(missing)} 件(意味の類似は 0 として扱う)", file=sys.stderr)
     return {"model": e.get("model"), "vec": vec, "desc": desc}
 
 
@@ -212,7 +212,7 @@ def load_embeddings_many(paths, laws, ids):
         merged["desc"].update({i: x["v"] for i, x in (e.get("desc_vectors") or {}).items()})
     missing = [i for i in ids if i not in merged["vec"]]
     if missing:
-        print(f"[warn] 埋め込みのない条が {len(missing)} 件(意味の類似は 0 として扱う)。"
+        print(f"[warn] 埋め込みのない条文が {len(missing)} 件(意味の類似は 0 として扱う)。"
               "法令群のすべての法令について embed.py の出力を --embeddings に渡す", file=sys.stderr)
     return merged
 
@@ -315,7 +315,7 @@ def main():
     ap.add_argument("--md-dir", help="候補表を日本の法令ごとに分けて書くフォルダ(1回の実行で1法令ずつ読むため)")
     ap.add_argument("--map", help=argparse.SUPPRESS)  # refused: law maps narrow candidates only in flow B (bundle.py)
     ap.add_argument("--no-exclude", action="store_true",
-                    help="references/exclude_rules.json の規則(施行日の条など)で候補から外さない")
+                    help="references/exclude_rules.json の規則(施行日の条文など)で候補から外さない")
     ap.add_argument("--semantic-weight", type=float, default=SEMANTIC_WEIGHT)
     ap.add_argument("--chapter-weight", type=float, default=CHAPTER_WEIGHT,
                     help="章どうしの意味の類似の重み(埋め込みありのときだけ。0 で使わない)")
@@ -323,7 +323,7 @@ def main():
                     help="最上位の意味の類似がこれ未満なら「明確な対応なし?」(埋め込みありのときだけ)")
     args = ap.parse_args()
     if args.map:
-        sys.exit("align.py は系統A(埋め込み)の道具で、map で絞りません(全条どうしを比べてもトークンはかからないため)。"
+        sys.exit("align.py は系統A(埋め込み)の道具で、map で絞りません(全条文どうしを比べてもトークンはかからないため)。"
                  "map で絞るのは系統B(bundle.py: モデルが条文を読んで判定する)だけです。--map を外して実行してください")
     fw = FORM_WEIGHTS[args.approach]
 
@@ -460,9 +460,9 @@ def main():
     def head(title):
         return [f"# {title}(アプローチ: {args.approach})", "",
                 "スコアは候補の並べ替え用。必ず両条文を読んで確定すること。"
-                + (f"並びは埋め込み({model})による意味の類似を主にしている。日本の全条 × 中国の全条を比べた(map で絞っていない)。"
+                + (f"並びは埋め込み({model})による意味の類似を主にしている。日本の全条文 × 中国の全条文を比べた(map で絞っていない)。"
                    if sem else "**埋め込みなし: 漢字の重なり" + ("と位置" if fw[1] else "") + "だけの並び。機能による対応は測っていない。**"), ""] \
-            + (["固定の規則(references/exclude_rules.json)で候補から外した条: "
+            + (["固定の規則(references/exclude_rules.json)で候補から外した条文: "
                 + "、".join(f"{names.get(x['id'].split(':')[1], '')} {x['label']}({x['rule']})".strip() for x in excluded), ""]
                if excluded else [])
 
@@ -471,14 +471,14 @@ def main():
         if sem:
             L += ["## 相互に最上位の組(強い候補)", "", "| 日本 | 中国 | 意味の類似 |", "|---|---|---|"]
             L += [f"| {m['jp_label']} | {m['cn_label']} | {m['semantic']:.2f} |" for m in mutual]
-        L += ["", "## 日本の各条 → 中国の候補", ""]
+        L += ["", "## 日本の各条文 → 中国の候補", ""]
         for r in rows:
             mark = " (明確な対応なし?)" if r["no_clear_counterpart"] else ""
             L.append(f"- **{r['label']}** {r['caption'] or ''}{mark}: " + "; ".join(cfmt(c) for c in r["candidates"]))
         return L
 
     def cn_lines():
-        L = ["", "## 中国の各条 → 日本の候補", ""]
+        L = ["", "## 中国の各条文 → 日本の候補", ""]
         for r in out["cn_to_jp"]:
             mark = " (明確な対応なし?)" if r["no_clear_counterpart"] else ""
             L.append(f"- **{r['label']}**{mark}: " + "; ".join(cfmt(c) for c in r["candidates"]))
@@ -498,7 +498,7 @@ def main():
             return []
         L = ["", "## 構成の対照(構造比較用)", ""]
         for side, name in (("JP", "日本"), ("CN", "中国")):
-            L += [f"### {name}", "", "| 編・章・節 | 条 | 条数 | 見出しの例 |", "|---|---|---|---|"]
+            L += [f"### {name}", "", "| 編・章・節 | 条の範囲 | 条数 | 見出しの例 |", "|---|---|---|---|"]
             L += [f"| {g['chapter'] or '(章なし)'} | {g['first']}〜{g['last']} | {g['count']} | {'、'.join(g['captions'])} |"
                   for g in out["structure_outline"][side]]
             L.append("")
@@ -518,7 +518,7 @@ def main():
             mutual = [m for m in out["mutual_best"] if m["jp"].split(":")[1] == lid]
             files.append((d / f"jp_{lid}.md", head(f"対応候補: {law_title(lw)} × {out['cn']['title']}") + jp_lines(rows, mutual)))
         files.append((d / "chapter_map.md", head(f"章の対応: {title}") + map_lines() + struct_lines()))
-        files.append((d / "cn_to_jp.md", head(f"中国の各条から見た候補: {title}") + cn_lines()))
+        files.append((d / "cn_to_jp.md", head(f"中国の各条文から見た候補: {title}") + cn_lines()))
         print("[info] 候補表(1回の実行で1ファイルずつ読む。推定トークン):", file=sys.stderr)
         for f, L in files:
             text = "\n".join(L) + "\n"

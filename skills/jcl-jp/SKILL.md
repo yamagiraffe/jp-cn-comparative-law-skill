@@ -11,7 +11,7 @@ metadata:
 
 日本の法令を e-Gov 法令API v2（デジタル庁、認証不要）から取得する。主役は
 `scripts/fetch_articles.py`（Python 3.9+ 標準ライブラリのみ）で、法令の特定 → 最新版の取得 →
-条の切り出し → 構造化までを1回で行い、中国法令スキルと同じ `jcl-law/0.1` 形式で出力する。
+条文の切り出し → 構造化までを1回で行い、中国法令スキルと同じ `jcl-law/0.1` 形式で出力する。
 キーワード検索・改正履歴などは上流の bash スクリプト（curl のみ依存）をそのまま使う。
 `python3` が見つからない環境（Windows など）では `python` で実行する。
 
@@ -61,13 +61,13 @@ python3 scripts/fetch_articles.py --law 345AC0000000137 --articles 15-15の4
 # 条の一覧（番号・見出し・章節だけ。対応付けの下調べに使う）
 python3 scripts/fetch_articles.py --law 温対法 --toc
 
-# 本則の全条をファイルに保存（日中比較の入力。1法令=1ファイル）
+# 本則の全条文をファイルに保存（日中比較の入力。1法令=1ファイル）
 python3 scripts/fetch_articles.py --law 水質汚濁防止法 --all --out-dir /mnt/project-files/statutes/JP
 
 # 過去時点の版（改正前後の比較）
 python3 scripts/fetch_articles.py --law 環境基本法 --articles 16 --asof 2020-01-01
 
-# トークン節約（項・号の構造を省き、条ごとの平文だけ）／人が読む Markdown
+# トークン節約（項・号の構造を省き、条文ごとの平文だけ）／人が読む Markdown
 python3 scripts/fetch_articles.py --law 環境基本法 --articles 1-5 --brief
 python3 scripts/fetch_articles.py --law 環境基本法 --articles 2 --format md
 ```
@@ -75,8 +75,8 @@ python3 scripts/fetch_articles.py --law 環境基本法 --articles 2 --format md
 | オプション | 意味 |
 |---|---|
 | `--law` | 法令名（完全一致を優先）・略称（API の `abbrev`）・law_id・法令番号 |
-| `--articles` | `1-3,16,14の2,第十四条の二`。範囲は本則上の並び順で解決し、枝番号の条も含む |
-| `--all` / `--toc` | 本則の全条 / 本文なしの一覧（`--articles` と併用可） |
+| `--articles` | `1-3,16,14の2,第十四条の二`。範囲は本則上の並び順で解決し、枝番号の条文も含む |
+| `--all` / `--toc` | 本則の全条文 / 本文なしの一覧（`--articles` と併用可） |
 | `--brief` | `paragraphs` を省き `text` だけ |
 | `--suppl none\|original\|all` | 附則を含めるか（既定 none） |
 | `--asof YYYY-MM-DD` | その日時点の版。省略時は現行版 |
@@ -84,10 +84,10 @@ python3 scripts/fetch_articles.py --law 環境基本法 --articles 2 --format md
 | `--from-file` | 保存済みの `/law_data` 応答を解析（通信しない） |
 
 終了コード: `0` 成功 / `1` API・通信エラー / `2` 法令名が一意に決まらない（stdout に候補一覧。
-law_id を選んで再実行する）/ `3` 一部の条が見つからない（見つかった分は出力、`warnings` に列挙）/ `64` 引数エラー。
+law_id を選んで再実行する）/ `3` 一部の条文が見つからない（見つかった分は出力、`warnings` に列挙）/ `64` 引数エラー。
 
-仕組み: 法令全体を `/law_data/{law_id}` で1回取得し、手元で条を切り出す。`elm` 指定で条だけ取ると
-応答のルートが条になり所属する章節が返らないため、比較に必要な `path`（編章節）を得る目的でこうしている。
+仕組み: 法令全体を `/law_data/{law_id}` で1回取得し、手元で条文を切り出す。`elm` 指定で条文だけ取ると
+応答のルートが条文になり所属する章節が返らないため、比較に必要な `path`（編章節）を得る目的でこうしている。
 大きな法令（廃棄物処理法など）でも1〜2秒程度。
 
 ## 出力の読み方（要点）
@@ -97,14 +97,14 @@ law_id を選んで再実行する）/ `3` 一部の条が見つからない（�
 - `law.status` が `in_force` 以外なら `warnings` を読んでユーザーに伝える（過去版=amended・未施行・廃止）
 - 条番号 `num` は算用数字＋ハイフン（`14-2`）、原文表記は `label`（`第十四条の二`）
 - 項 → 号 → 号細分は `paragraphs[].items[].subitems[]`。ただし書きは `sentences[].function == "proviso"`
-- 削除条は `deleted: true`。「第三十条及び第三十一条　削除」のようなまとめ削除は `num: "30:31"`
+- 削除条文は `deleted: true`。「第三十条及び第三十一条　削除」のようなまとめ削除は `num: "30:31"`
 - 日中の構造単位の対応（日本の項＝中国の款、号＝项 など）は output-schema.md の末尾
 
 ## 日中比較での使い方
 
 1. 比較テーマに対応する日本の法令を決める（例: 環境基本法、大気汚染防止法）。わからなければ
    `bash scripts/search-laws.sh <語>` か `bash scripts/search-keyword.sh <語>` で探す
-2. `--toc` で章節と条見出しを見て、比較対象の条を絞る
+2. `--toc` で章節と条見出しを見て、比較対象の条文を絞る
 3. `--articles` か `--all --out-dir /mnt/project-files/statutes/JP` で取得する
 4. 条文の引用は `text` / `paragraphs[].text` をそのまま使い、言い換えや要約と原文を混ぜない
 5. 版の情報（施行日・revision_id・取得日時）を比較結果に残す。中国側も同じ項目を持つ
