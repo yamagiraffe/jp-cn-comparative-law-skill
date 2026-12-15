@@ -676,7 +676,7 @@ class LawSets(unittest.TestCase):
             self.assertIn("[warn] V14 omission_check", r.stderr)
             if CN_PERMIT.exists():
                 self.assertIn("下位法令", r.stderr)
-            self.assertIn("[info] V14 laws.JP: 大気汚染防止法 の条はどの組", r.stderr)
+            self.assertIn("[info] V14 laws.JP: 大気汚染防止法 の条文はどの組", r.stderr)
 
     def test_selectors(self):
         from jcl_common import law_of_key, load_law, select_articles, unknown_law_keys
@@ -909,7 +909,7 @@ class LawSets(unittest.TestCase):
             self.assertNotIn("[warn] V15", r.stderr)
             self.assertIn("[info] V15 law_map", r.stderr)
             run(SKILL / "scripts" / "report.py", out, "-o", md)
-            self.assertIn("全条と中国の全条を多言語埋め込み(intfloat/multilingual-e5-large)", md.read_text(encoding="utf-8"))
+            self.assertIn("全条文と中国の全条文を多言語埋め込み(intfloat/multilingual-e5-large)", md.read_text(encoding="utf-8"))
             comp["candidate_search"] = {"flow": "dictionary"}
             r, _ = self._verify(comp, t)
             self.assertIn("[error] V15 candidate_search", r.stderr)

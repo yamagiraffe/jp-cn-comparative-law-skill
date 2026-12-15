@@ -353,7 +353,7 @@ def parse_article(node, hierarchy: list, law_id: str, cite_title: str, prefix: s
 
 
 def iter_articles(node, hierarchy=None):
-    """本則（MainProvision）の条を出現順に (article_node, hierarchy) で返す。"""
+    """本則（MainProvision）の条文を出現順に (article_node, hierarchy) で返す。"""
     hierarchy = hierarchy or []
     if not is_node(node):
         return
@@ -448,7 +448,7 @@ def select_articles(all_arts, selectors):
 
 
 def build_output(data: dict, api_url: str, query: dict, selectors, mode: str, asof, suppl: str) -> tuple:
-    """mode: full / brief / toc。返り値は (jcl-law dict, 指定条の欠落があったか)。"""
+    """mode: full / brief / toc。返り値は (jcl-law dict, 指定条文の欠落があったか)。"""
     li = data.get("law_info") or {}
     ri = data.get("revision_info") or {}
     law_id = li.get("law_id") or ""
@@ -461,7 +461,7 @@ def build_output(data: dict, api_url: str, query: dict, selectors, mode: str, as
     all_arts = list(iter_articles(main_provision(ft)))
     picked, missing = select_articles(all_arts, selectors)
     if missing:
-        warnings.append("見つからない条: %s（枝番号・附則・未施行の可能性。--toc で確認）"
+        warnings.append("見つからない条文: %s（枝番号・附則・未施行の可能性。--toc で確認）"
                         % ", ".join(num_label(m) for m in missing))
 
     def shape(art):
@@ -570,10 +570,10 @@ def main(argv=None) -> int:
     ap.add_argument("--from-file", help="保存済みの /law_data 応答 JSON を解析する（通信しない）")
     sel = ap.add_mutually_exclusive_group()
     sel.add_argument("--articles", help="条番号。例: 1-3,16,14の2,第十四条の二")
-    sel.add_argument("--all", action="store_true", help="本則の全条")
+    sel.add_argument("--all", action="store_true", help="本則の全条文")
     ap.add_argument("--toc", action="store_true",
-                    help="本文なしで条の一覧（番号・見出し・章節）だけ返す。--articles と併用可、単独なら全条")
-    ap.add_argument("--brief", action="store_true", help="項・号の構造を省き、条ごとの平文 text だけ返す（トークン節約）")
+                    help="本文なしで条文の一覧（番号・見出し・章節）だけ返す。--articles と併用可、単独なら全条文")
+    ap.add_argument("--brief", action="store_true", help="項・号の構造を省き、条文ごとの平文 text だけ返す（トークン節約）")
     ap.add_argument("--suppl", choices=["none", "original", "all"], default="none",
                     help="附則を含めるか。original=制定時の附則のみ、all=改正附則も全部（既定 none）")
     ap.add_argument("--asof", help="時点 YYYY-MM-DD（省略時は現行）")
@@ -617,8 +617,8 @@ def main(argv=None) -> int:
         else:
             r = resolve_law(a.law, a.asof)
             resolved = r["candidates"]
-            # 章節の階層を得るため法令全体を1回で取得し、ローカルで条を切り出す
-            # （elm 指定だとルートが条になり、所属する章節が返らない）
+            # 章節の階層を得るため法令全体を1回で取得し、ローカルで条文を切り出す
+            # （elm 指定だとルートが条(Article 要素)になり、所属する章節が返らない）
             api_url, data = http_get_json("/law_data/" + urllib.parse.quote(r["law_id"]),
                                           {"asof": a.asof}, timeout=a.timeout)
         out, partial = build_output(data, api_url, query, selectors, mode, a.asof, a.suppl)

@@ -264,7 +264,7 @@ def main():
                 if bad:
                     R.add("error", "V14", f"law_map[{i}].{k}", f"法令群にない法令を指しています: {bad}")
                 elif keys and laws.get(side) and not select_articles(laws[side], keys):
-                    R.add("warn", "V14", f"law_map[{i}].{k}", f"当たる条がありません: {keys}")
+                    R.add("warn", "V14", f"law_map[{i}].{k}", f"当たる条文がありません: {keys}")
 
     def side_of(aid):
         return aid.split(":", 1)[0] if isinstance(aid, str) else None
@@ -534,7 +534,7 @@ def main():
             used_laws = {article_law_id(a) for a in referenced[side]}
             for lw in laws[side]:
                 if law_id(lw) not in used_laws:
-                    R.add("info", "V14", f"laws.{side}", f"{law_title(lw)} の条はどの組・規定なしの主張にも使われていません"
+                    R.add("info", "V14", f"laws.{side}", f"{law_title(lw)} の条文はどの組・規定なしの主張にも使われていません"
                           "(検索範囲には入っている)")
 
     # ---- V15 how the candidates were found (flow A: embeddings, every article; flow B: a model, narrowed by law_map)
@@ -543,7 +543,7 @@ def main():
     if cs is None:
         if law_set:
             R.add("warn", "V15", "candidate_search", "対応候補の探し方を candidate_search に書く: "
-                  "{\"flow\": \"embedding\"}(系統A: 埋め込みで全条を比較)か {\"flow\": \"llm\", \"reader\": \"subagent\" | \"self\", "
+                  "{\"flow\": \"embedding\"}(系統A: 埋め込みで全条文を比較)か {\"flow\": \"llm\", \"reader\": \"subagent\" | \"self\", "
                   "\"rescue\": true | false}(系統B: map で絞った束をモデルが判定)")
     elif not isinstance(cs, dict) or cs.get("flow") not in ("embedding", "llm"):
         R.add("error", "V15", "candidate_search", "candidate_search.flow は embedding(系統A)か llm(系統B)")
@@ -564,7 +564,7 @@ def main():
             if not cs.get("rescue"):
                 R.add("info", "V15", "candidate_search", "拾い直し(bundle.py rescue)をしていません。map の外の対応は探していない")
         elif unmapped:
-            R.add("info", "V15", "law_map", f"law_map にない中国の編・章 {len(unmapped)} 個(候補は全条から探したので情報のみ): {shown}")
+            R.add("info", "V15", "law_map", f"law_map にない中国の編・章 {len(unmapped)} 個(候補は全条文から探したので情報のみ): {shown}")
         drafts = [i for i, g in enumerate(lm) if isinstance(g, dict) and "自動で作った下書き" in str(g.get("note") or "")]
         if drafts:
             R.add("info", "V15", "law_map", f"law_map[{drafts[0]}] など {len(drafts)} 組は align.py の下書きのままです。"

@@ -17,7 +17,7 @@
 | `language` | ○ | string | `"ja"` / `"zh-Hans"` |
 | `source` | ○ | object | 出典(下記) |
 | `law` | ○ | object | 法令のメタデータ(下記) |
-| `articles` | ○ | array | 本則の条(下記) |
+| `articles` | ○ | array | 本則の条文(下記) |
 | `supplementary` | ○ | array | 附則/附则。無ければ `[]` |
 
 ## source

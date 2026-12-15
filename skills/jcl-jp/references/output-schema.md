@@ -18,10 +18,10 @@ description: fetch_articles.py の出力形式と、e-Gov のデータ項目・�
 | `language` | `"ja"` |
 | `source` | 取得元（下表） |
 | `law` | 法令メタデータ（下表） |
-| `articles[]` | 本則の条（下記） |
+| `articles[]` | 本則の条文（下記） |
 | `supplementary[]` | 附則。既定は空。`--suppl original` / `all` で入る |
 | `query` | 追加。実行時の指定。法令名が複数ヒットした場合は `other_candidates` |
-| `warnings[]` | 追加。見つからない条、過去版・廃止などの注意 |
+| `warnings[]` | 追加。見つからない条文、過去版・廃止などの注意 |
 
 ## source
 
@@ -67,7 +67,7 @@ description: fetch_articles.py の出力形式と、e-Gov のデータ項目・�
 |---|---|
 | `num` | 条番号。枝番はハイフン（第十四条の二 → `14-2`、第十五条の二の二 → `15-2-2`）。まとめ削除は `30:31`（第三十条及び第三十一条　削除） |
 | `label` | 原文の条名（`第二条の二`） |
-| `caption` | 原文の見出し（`（定義）`）。見出しのない条は `null`（節名が見出しを兼ねる条がある。例: 環境基本法16条） |
+| `caption` | 原文の見出し（`（定義）`）。見出しのない条文は `null`（節名が見出しを兼ねる条文がある。例: 環境基本法16条） |
 | `path[]` | 所属する編章節款目。`{level, num, title}`、`title` は原文（`第一章　総則`） |
 | `deleted` | 削除条なら `true` |
 | `paragraphs[]` | 項。`{num, label, text, items[], caption, anchor, sentences[]}` |

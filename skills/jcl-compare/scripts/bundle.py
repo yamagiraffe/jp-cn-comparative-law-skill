@@ -93,17 +93,17 @@ MAIN_PER_BUNDLE = 400     # tier 2: what one hand-off and its reply add to the m
 
 INSTRUCTIONS = """# 条文対応の判定({bundle})
 
-あなたは日本と中国の法令の条文の対応を判定します。下の「日本の条」それぞれについて、「中国の候補」の中から
-**同じ機能を担う条**(誰に、何を求め、どんな効果があるかが近い条)を最大 {top} つ選び、よく当たる順に並べてください。
+あなたは日本と中国の法令の条文の対応を判定します。下の「日本の条文」それぞれについて、「中国の候補」の中から
+**同じ機能を担う条文**(誰に、何を求め、どんな効果があるかが近い条文)を最大 {top} つ選び、よく当たる順に並べてください。
 
 - 条番号・見出し・字が同じというだけで選ばない。条文の働きで判断する。
-- 一部だけ重なる条も候補にしてよい(confidence を下げる)。
-- 候補の中に同じ機能の条がなければ candidates を空にし、no_counterpart を true にする。
+- 一部だけ重なる条文も候補にしてよい(confidence を下げる)。
+- 候補の中に同じ機能の条文がなければ candidates を空にし、no_counterpart を true にする。
 - 条文に書かれていないことを推測しない。why は条文から言えることを日本語30字以内で。
 - confidence は 0〜1(条文だけで明らかなら 0.8 以上)。
 
 結果は次の形の JSON **だけ**を、ファイル `{answer}` に書いてください(説明文は不要)。
-日本の条はすべて入れ、id は下に書かれたものをそのまま使ってください。
+日本の条文はすべて入れ、id は下に書かれたものをそのまま使ってください。
 
 ```json
 {{"bundle": "{bundle}", "answers": [
@@ -112,7 +112,7 @@ INSTRUCTIONS = """# 条文対応の判定({bundle})
 ]}}
 ```
 
-## 日本の条({n_jp} 条)
+## 日本の条文({n_jp} 条)
 
 {jp_block}
 
@@ -123,16 +123,16 @@ INSTRUCTIONS = """# 条文対応の判定({bundle})
 
 RESCUE_INSTRUCTIONS = """# 条文対応の拾い直し({bundle})
 
-下の「日本の条」は、章で絞った候補の中によい対応が見つからなかった条です(確信度が低いか、候補なし)。
-「中国の条(冒頭だけ)」は、その絞り込みから外れていた章の条で、各条の冒頭 {excerpt} 字だけを載せています。
-日本の条それぞれについて、**同じ機能を担いそうな条**を最大 {top} つ選んでください。なければ candidates を空にします。
+下の「日本の条文」は、章で絞った候補の中によい対応が見つからなかった条文です(確信度が低いか、候補なし)。
+「中国の条文(冒頭だけ)」は、その絞り込みから外れていた章の条文で、各条文の冒頭 {excerpt} 字だけを載せています。
+日本の条文それぞれについて、**同じ機能を担いそうな条文**を最大 {top} つ選んでください。なければ candidates を空にします。
 
-- 冒頭だけで判断するので、選んだ条は後で全文を読んで確かめる前提です。迷うものは confidence を 0.5 未満にする。
+- 冒頭だけで判断するので、選んだ条文は後で全文を読んで確かめる前提です。迷うものは confidence を 0.5 未満にする。
 - 条番号・字が同じというだけで選ばない。条文の働き(誰に、何を求め、どんな効果があるか)で判断する。
 - why は条文から言えることを日本語30字以内で。
 
 結果は次の形の JSON **だけ**を、ファイル `{answer}` に書いてください(説明文は不要)。
-日本の条はすべて入れ、id は下に書かれたものをそのまま使ってください。
+日本の条文はすべて入れ、id は下に書かれたものをそのまま使ってください。
 
 ```json
 {{"bundle": "{bundle}", "answers": [
@@ -141,11 +141,11 @@ RESCUE_INSTRUCTIONS = """# 条文対応の拾い直し({bundle})
 ]}}
 ```
 
-## 日本の条({n_jp} 条)
+## 日本の条文({n_jp} 条)
 
 {jp_block}
 
-## 中国の条(冒頭だけ、{n_cn} 条)
+## 中国の条文(冒頭だけ、{n_cn} 条)
 
 {cn_block}
 """
@@ -224,7 +224,7 @@ def cmd_outline(args):
             total = sum(g["tokens"] for g in gs)
             L += [f"# {name}: {law_title(law)}({sum(g['count'] for g in gs)} 条、本文 約{total:,} トークン)"
                   + (f" 法令ID {law_id(law)}" if multi else ""), "",
-                  "| 編・章・節 | 条 | 番号(map 用) | 条数 | 約トークン | 見出し・冒頭 |", "|---|---|---|---|---|---|"]
+                  "| 編・章・節 | 条の範囲 | 番号(map 用) | 条数 | 約トークン | 見出し・冒頭 |", "|---|---|---|---|---|---|"]
             for g in gs:
                 items = "、".join(g["items"][:40]) + (" …" if len(g["items"]) > 40 else "")
                 L.append(f"| {g['chapter']} | {g['first']}〜{g['last']} | {g['first_num']}-{g['last_num']} | {g['count']} | "
@@ -238,12 +238,12 @@ def cmd_outline(args):
     af = args.articles_file or (str(Path(args.output).with_name("outline_articles.md")) if multi and args.output else None)
     if af:
         owner = {a["id"]: lw for _, lw in sides["CN"] for a in lw.get("articles") or []}
-        A = ["# 中国の各条の冒頭(章の名前だけでは map を決めにくい章を見るため)", "",
+        A = ["# 中国の各条文の冒頭(章の名前だけでは map を決めにくい章を見るため)", "",
              "必要な章だけ読む。条文の全文は lawtool.py show で読む。"]
         for _, law in sides["CN"]:
             A += ["", f"## {law_title(law)}", compact_block(articles([law]), owner, 40)]
         Path(af).write_text("\n".join(A) + "\n", encoding="utf-8")
-        print(f"[info] 中国の各条の冒頭: {af}(約{est_tokens(chr(10).join(A)):,} トークン。章名で判断できない章だけ読む)",
+        print(f"[info] 中国の各条文の冒頭: {af}(約{est_tokens(chr(10).join(A)):,} トークン。章名で判断できない章だけ読む)",
               file=sys.stderr)
 
 
@@ -430,7 +430,7 @@ def cmd_make(args):
         print(f"[warn] トークンが多すぎます: {w}", file=sys.stderr)
     if unmapped:
         n = sum(u["articles"] for u in unmapped)
-        print(f"[warn] map のどの組にも入っていない中国の編・章が {len(unmapped)} 個({n} 条)あります。これらの条は束の候補に出ません。"
+        print(f"[warn] map のどの組にも入っていない中国の編・章が {len(unmapped)} 個({n} 条)あります。これらの条文は束の候補に出ません。"
               "ユーザーに示し、組に加えるか、外す理由を {\"jp\": [], \"cn\": [...], \"note\": \"…\"} で map に書くこと:", file=sys.stderr)
         for u in unmapped[:30]:
             print(f"  {u['chapter']}({u['display']}、{u['first']}〜{u['last']}、{u['articles']} 条)", file=sys.stderr)
@@ -439,7 +439,7 @@ def cmd_make(args):
     if excluded:
         print(f"[info] 理由つきで外した中国の編・章: {len(excluded)} 個", file=sys.stderr)
     print(f"[info] 拾い直し(bundle.py rescue)の上限: サブエージェント 約{rescue_t2:,} / エージェント自身 約{rescue_t3:,} トークン"
-          "(日本の全条の確信度が低かった場合。実際は確信度 0.5 未満の条だけなので、ふつうはずっと少ない)。"
+          "(日本の全条文の確信度が低かった場合。実際は確信度 0.5 未満の条文だけなので、ふつうはずっと少ない)。"
           "束の推定と一緒にユーザーに示して了承を得る", file=sys.stderr)
 
 
@@ -447,16 +447,16 @@ def write_llm_md(out, path):
     """Markdown view of a flow-B candidates file (also after rescue)."""
     uid = out.get("unit")
     L = [f"# 対応候補: {out['jp']['title']} × {out['cn']['title']}(モデルの判定)", "",
-         "モデルが条文を読んで選んだ候補。必ず両条文を読んで確定すること。中国側の「選ばれなかった条」は、"
+         "モデルが条文を読んで選んだ候補。必ず両条文を読んで確定すること。中国側の「選ばれなかった条文」は、"
          "日本側に対応がない可能性がある(ただし束の候補プールに入っていた範囲でだけ)。"
-         + ("「拾い直し」の印の候補は、map の外の条の冒頭だけで選んだもの。" if out.get("rescue") else ""), "",
-         "## 日本の各条 → 中国の候補", ""]
+         + ("「拾い直し」の印の候補は、map の外の条文の冒頭だけで選んだもの。" if out.get("rescue") else ""), "",
+         "## 日本の各条文 → 中国の候補", ""]
     for r in out["jp_to_cn"]:
         mark = " (対応なし)" if r["no_clear_counterpart"] else ""
         L.append(f"- **{r['label']}** {r['caption'] or ''}{mark}: " +
                  "; ".join(f"{c['label']}({c['score']:.1f}{'、拾い直し' if c.get('rescued') else ''}: {c['why'] or ''})"
                            for c in r["candidates"]))
-    L += ["", "## 中国側でどの日本の条にも選ばれなかった条", ""]
+    L += ["", "## 中国側でどの日本の条文にも選ばれなかった条文", ""]
     L.append("(単位ごとの結果なので判定しない。ほかの単位の日本の法令が選ぶかもしれない)" if uid else
              "、".join(r["label"] for r in out["cn_to_jp"] if r["no_clear_counterpart"]) or "なし")
     Path(path).write_text("\n".join(L) + "\n", encoding="utf-8")
@@ -494,10 +494,10 @@ def collect_answers(d, man, bundles) -> dict:
         for a in ans["answers"]:
             jid = a.get("jp") if isinstance(a, dict) else None
             if jid not in b["jp"]:
-                problems.append(f"{b['answer']}: この束にない日本の条 {jid}")
+                problems.append(f"{b['answer']}: この束にない日本の条文 {jid}")
                 continue
             if jid in got:
-                problems.append(f"{b['answer']}: 日本の条 {jid} の答えが2つあります")
+                problems.append(f"{b['answer']}: 日本の条文 {jid} の答えが2つあります")
                 continue
             cands, seen = [], set()
             raw = a.get("candidates") or []
@@ -521,7 +521,7 @@ def collect_answers(d, man, bundles) -> dict:
             got[jid] = {"no_counterpart": not cands, "candidates": cands}
         for jid in b["jp"]:
             if jid not in got:
-                problems.append(f"{b['answer']}: 日本の条 {jid} の答えがありません")
+                problems.append(f"{b['answer']}: 日本の条文 {jid} の答えがありません")
         rows.update(got)
     if problems:
         print("\n".join(f"[error] {x}" for x in problems), file=sys.stderr)
@@ -627,7 +627,7 @@ def cmd_rescue(args):
     pools = {j: set(b["cn_pool"]) for b in man["bundles"] for j in b["jp"]}
     cand = load_json(args.candidates)
     if cand.get("mode") != "llm":
-        sys.exit("拾い直しは系統B(bundle.py merge の候補ファイル)用です。埋め込みの系統Aは全条を比べているので要りません")
+        sys.exit("拾い直しは系統B(bundle.py merge の候補ファイル)用です。埋め込みの系統Aは全条文を比べているので要りません")
     weak = []
     for r in cand.get("jp_to_cn") or []:
         top = max((c.get("score") or 0 for c in r.get("candidates") or []), default=None)
@@ -663,7 +663,7 @@ def cmd_rescue(args):
     t2, t3 = est["tier2_subagents"], est["tier3_self"]
     print(json.dumps({"weak_jp_articles": len(weak), "bundles": len(bundles), "estimate": est,
                       "upper_bound_tier3": bound, "manifest": str(out / "manifest.json")}, ensure_ascii=False, indent=1))
-    print(f"[info] 確信度 {args.threshold} 未満か候補なしの日本の条 {len(weak)} 条のうち {len(covered)} 条 → 拾い直しの束 {len(bundles)} 個"
+    print(f"[info] 確信度 {args.threshold} 未満か候補なしの日本の条文 {len(weak)} 条のうち {len(covered)} 条 → 拾い直しの束 {len(bundles)} 個"
           + (f"(残り {len(whole_pool)} 条は候補プールが中国側全体だったので対象外)" if whole_pool else "") + "。推定トークン:\n"
           f"  サブエージェント: 入力 約{t2['input_tokens']:,} / エージェント自身: 入力 約{t3['input_tokens']:,}"
           f"(make で示した上限 約{bound:,})", file=sys.stderr)
@@ -674,7 +674,7 @@ def cmd_rescue(args):
     elif t3["input_tokens"] > bound * 1.05:  # answer paths differ in length between the two runs
         print("[warn] 了承を得た上限を超えています。推定をユーザーに示し、了承を得てから読むこと", file=sys.stderr)
     if not bundles:
-        print("[info] 拾い直す条はありません(候補プールが中国側全体だった条は対象外)", file=sys.stderr)
+        print("[info] 拾い直す条文はありません(候補プールが中国側全体だった条文は対象外)", file=sys.stderr)
 
 
 def merge_rescue(d, man, args, jlaws, claws, jidx, cidx):
@@ -728,7 +728,7 @@ def merge_rescue(d, man, args, jlaws, claws, jidx, cidx):
                       "jp_articles": len(man.get("weak_jp") or []), "bundles": len(man["bundles"]),
                       "added_candidates": added}
     if first:
-        cand["method"] = (cand.get("method") or "") + "。確信度の低い条は map の外の中国の条(冒頭だけ)から拾い直した(rescued: true)"
+        cand["method"] = (cand.get("method") or "") + "。確信度の低い条文は map の外の中国の条文(冒頭だけ)から拾い直した(rescued: true)"
     dump_json(cand, base if args.output == "-" else args.output)
     if args.md:
         write_llm_md(cand, args.md)
