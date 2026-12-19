@@ -30,13 +30,11 @@
 <ul>
   <li>A computer (macOS 13+, Windows 10/11, Linux) and an internet connection that can reach <code>laws.e-gov.go.jp</code>, <code>flk.npc.gov.cn</code> and <code>flkoss.obs-bj2.cucloud.cn</code>.</li>
   <li>A paid AI plan: Claude (Pro, Max, Team or Enterprise), or ChatGPT (Plus or higher) for Codex.</li>
-  <li>Python 3.10 or later. About 3 GB of free disk space if you use the embedding model.</li>
+  <li>Python 3.10 or later (if missing, the agent tells you how to install it in step 2). About 3 GB of free disk space if you use the embedding model.</li>
 </ul>
 
-<h2>1. Install Python (skip if you have it)</h2>
-<p>In Terminal (PowerShell on Windows) run <code>python3 --version</code> (<code>py --version</code> on Windows). If it shows 3.10 or later, go on. Otherwise install 3.12 or 3.13 from <code>python.org</code>. <b>macOS:</b> afterwards double-click “Install Certificates.command” in Applications → Python 3.x. <b>Windows:</b> tick “Add python.exe to PATH” on the installer’s first screen.</p>
 
-<h2>2. Install and start Claude Code</h2>
+<h2>1. Install and start Claude Code</h2>
 <div class="grid">
 <div>macOS / Linux (Terminal)<span class="cmd">curl -fsSL https://claude.ai/install.sh | bash</span></div>
 <div>Windows (PowerShell)<span class="cmd">irm https://claude.ai/install.ps1 | iex</span></div>
@@ -45,17 +43,17 @@
 <span class="cmd">mkdir jcl-work
 cd jcl-work
 claude</span>
-<p class="note">Codex: install with <code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code> (Windows: <code>powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"</code>) and run <code>codex</code> in the same folder. In step 3 the agent explains the network setting Codex needs to fetch statutes.</p>
+<p class="note">Codex: install with <code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code> (Windows: <code>powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"</code>) and run <code>codex</code> in the same folder. In step 2 the agent explains the network setting Codex needs to fetch statutes.</p>
 
-<h2>3. Ask the agent to install the zip</h2>
+<h2>2. Ask the agent to install the zip</h2>
 <p>Leave the zip in your Downloads folder (no need to unpack; if it was unpacked automatically, say “the jcl-plugin folder in Downloads”) and type:</p>
 <span class="ask">Install jcl-trial-0.11.0.zip from my Downloads folder</span>
-<p>The agent unpacks it to <code>jcl-plugin</code> in your home folder and registers the skills (<b>do not delete that folder</b>). When it asks for permission to run a command, read it and allow it. Then quit with <code>/exit</code> and start <code>claude</code> again (Codex: <code>/quit</code>, then <code>codex</code>). Next time: open the terminal, <code>cd jcl-work</code>, then <code>claude</code>.</p>
+<p>The agent unpacks it to <code>jcl-plugin</code> in your home folder and registers the skills (<b>do not delete that folder</b>). When it asks for permission to run a command, read it and allow it. If it asks you to install Python yourself: on <b>macOS</b>, afterwards double-click “Install Certificates.command” in Applications → Python 3.x; on <b>Windows</b>, tick “Add python.exe to PATH” on the installer’s first screen. Then quit with <code>/exit</code> and start <code>claude</code> again (Codex: <code>/quit</code>, then <code>codex</code>). Next time: open the terminal, <code>cd jcl-work</code>, then <code>claude</code>.</p>
 
-<h2>4. Embedding model (optional, recommended)</h2>
+<h2>3. Embedding model (optional, recommended)</h2>
 <p>Finding candidate counterpart articles with a local <b>embedding model</b> is fast and almost free. At the end of the installation the agent asks whether to set it up. The default is the general multilingual model <code>multilingual-e5-large</code> (<b>about 2.2 GB</b>, downloaded once; this can take tens of minutes). <b>You can compare without it.</b> The model then reads the articles to pick candidates, which uses many more tokens, so the agent <b>shows an estimated token count and asks before it starts</b>. You can set it up later by asking “Set up embeddings for jcl”.</p>
 
-<h2>5. Try it</h2>
+<h2>4. Try it</h2>
 <span class="ask">Is China’s 环境保护法 still in force?</span>
 <span class="ask">Compare the general provisions of Japan’s Basic Environment Act and China’s Ecological Environment Code</span>
 <p>A comparison takes a few minutes to tens of minutes. The report (a Markdown file) is saved in <code>jcl-work</code>. The agent answers and writes the report in the language you ask in.</p>
@@ -64,7 +62,7 @@ claude</span>
 <ul>
   <li>Reports are AI output. Articles are quoted verbatim, uncertain points are marked “Needs review” and translations “Reference translation (unofficial)”, but always check conclusions against the source text.</li>
   <li>If the official databases cannot be reached, the skills stop instead of falling back to web search. Check your network restrictions.</li>
-  <li><code>CERTIFICATE_VERIFY_FAILED</code> (macOS): run “Install Certificates.command” (step 1). <code>python3</code> or <code>claude</code> not found: reopen the terminal. Anything else: paste the error to the agent and ask.</li>
+  <li><code>CERTIFICATE_VERIFY_FAILED</code> (macOS): run “Install Certificates.command” (step 2). <code>python3</code> or <code>claude</code> not found: reopen the terminal. Anything else: paste the error to the agent and ask.</li>
 </ul>
 
 <div class="contact">Feedback and bug reports to: ________________________________ (please include a screenshot and what you asked)</div>
