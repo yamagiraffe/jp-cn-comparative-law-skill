@@ -47,11 +47,8 @@ flowchart LR
 
 ### claude.ai(网页版 / 桌面版)
 
-> [!TIP]
-> 没用过编程智能体?[新手入门](#新手入门)一步步说明如何在自己的电脑上安装 Claude Code 等智能体并装上这些技能。网页版也能用,但在本机可以运行用于查找对应条文的嵌入模型(embedding),速度更快,token(词元)消耗也少得多。
-
 > [!NOTE]
-> **网页版有时无法使用嵌入模型查找对应条文。** 此时 AI 会在不预先筛选的情况下阅读全部候选条文,**token 消耗可能很大**。无法使用嵌入模型时,开始前会给出预计消耗并征求确认,请据此判断是否可以接受。如需长期使用,建议安装可在本机运行嵌入模型的 Claude Code 等智能体。
+> 网页版通常无法用嵌入模型(embedding)查找对应条文候选,这时由 AI 阅读条文来挑选,token 消耗较多(开始前会出示预估并征求确认)。如需长期使用,建议在自己的电脑上安装可运行嵌入模型的 Claude Code 等智能体。没用过编程智能体的话,请看[新手入门](#新手入门)。
 
 1. 从 [Releases](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/releases) 下载 `jp-cn-comparative-law.plugin`。
 2. 在 claude.ai 左侧栏打开 Plugins(插件),点右上角 Add(添加)→ Upload plugin(上传插件),选择刚下载的文件并上传。

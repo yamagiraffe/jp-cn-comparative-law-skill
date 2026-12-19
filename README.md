@@ -47,11 +47,8 @@ flowchart LR
 
 ### claude.ai (web / desktop)
 
-> [!TIP]
-> New to coding agents? [Getting started from scratch](#getting-started-from-scratch) explains how to install Claude Code or a similar agent on your computer and add these skills. The web version works too, but running the embedding model locally to find corresponding articles is faster and uses far fewer tokens.
-
 > [!NOTE]
-> **The embedding model may not be available in the web version.** In that case, the agent reads all candidate articles without first narrowing the list, so **token usage can be high**. The agent shows an estimate before starting when embeddings are unavailable, so you can decide whether to proceed. For regular use, we recommend Claude Code or another agent that can run the embedding model locally.
+> The web version often can't use the embedding model to find candidate articles. A model then reads the articles to pick candidates, which uses many tokens (the agent shows an estimate and asks first). For regular use, an agent on your own computer, such as Claude Code, can run the embedding model. New to coding agents? See [Getting started from scratch](#getting-started-from-scratch).
 
 1. Download `jp-cn-comparative-law.plugin` from [Releases](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/releases).
 2. In claude.ai, open **Plugins** in the sidebar → **Add** (top right) → **Upload plugin**, choose the file and upload.
