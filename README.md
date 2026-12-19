@@ -12,7 +12,7 @@ AI agent skills for retrieving current Japanese and Chinese statutes from offici
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#requirements)
-[![Version](https://img.shields.io/badge/version-0.10.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.11.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#quick-start)
 
 [What it does](#what-it-does) · [Quick start](#quick-start) · [Getting started from scratch](#getting-started-from-scratch) · [Sample output](#sample-output) · [Skills](#skills) · [Advanced usage](#advanced-usage) · [For developers](#for-developers) · [License](#license)
@@ -169,7 +169,7 @@ Each report lists each law's version, effective date, retrieval time, and source
 
 `jcl-cite-check` and `jcl-cite-list` can also be run as slash commands (Claude Code: `/jcl:jcl-cite-check draft.docx`, `/jcl:jcl-cite-list handout.docx appendix`; Codex: `$jcl-cite-check`). They read `.md`, `.txt`, `.docx` and `.pptx`; convert PDFs to text first.
 
-Up to v0.10.0, `jcl-fetch-jp` and `jcl-fetch-cn` were named `jcl-jp` and `jcl-cn`.
+Up to v0.10.0, `jcl-fetch-jp` and `jcl-fetch-cn` were named `jcl-jp` and `jcl-cn`.Updating the plugin replaces them; if you installed with `npx skills add`, remove the old ones.
 
 `jcl-fetch-jp` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License).
 

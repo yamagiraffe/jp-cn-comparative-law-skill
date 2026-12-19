@@ -12,7 +12,7 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#必要なもの)
-[![Version](https://img.shields.io/badge/version-0.10.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.11.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#クイックスタート)
 
 [このスキルでできること](#このスキルでできること) · [クイックスタート](#クイックスタート) · [はじめての方へ](#はじめての方へ) · [出力例](#出力例) · [スキル一覧](#スキル一覧) · [詳しい使い方](#詳しい使い方) · [開発者向け](#開発者向け) · [ライセンス](#ライセンス)
@@ -169,7 +169,7 @@ OS ごとの注意点、Codex の場合、困ったときの対処は [docs/gett
 
 `jcl-cite-check` と `jcl-cite-list` はスラッシュコマンドでも呼び出せます(Claude Code では `/jcl:jcl-cite-check 原稿.docx`、`/jcl:jcl-cite-list レジュメ.docx 参照条文`。Codex では `$jcl-cite-check`)。読める文書は `.md`・`.txt`・`.docx`・`.pptx` で、PDF はテキストに変換してから読みます。
 
-v0.10.0 までは `jcl-fetch-jp` を `jcl-jp`、`jcl-fetch-cn` を `jcl-cn` と呼んでいました。
+v0.10.0 までは `jcl-fetch-jp` を `jcl-jp`、`jcl-fetch-cn` を `jcl-cn` と呼んでいました。プラグインとして入れた場合は更新すると新しい名前に置き換わります。`npx skills add` で入れた場合は旧名が残るので、削除してください。
 
 `jcl-fetch-jp` は [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)をフォークしたものです。
 

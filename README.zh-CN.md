@@ -12,7 +12,7 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#环境要求)
-[![Version](https://img.shields.io/badge/version-0.10.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.11.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#快速开始)
 
 [功能](#功能) · [快速开始](#快速开始) · [新手入门](#新手入门) · [输出示例](#输出示例) · [技能一览](#技能一览) · [进阶用法](#进阶用法) · [开发者指南](#开发者指南) · [开源协议](#开源协议)
@@ -169,7 +169,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 `jcl-cite-check` 和 `jcl-cite-list` 也可以用斜杠命令调用(Claude Code: `/jcl:jcl-cite-check 稿件.docx`、`/jcl:jcl-cite-list 提纲.docx 参考条文`;Codex: `$jcl-cite-check`)。可读取 `.md`、`.txt`、`.docx`、`.pptx`,PDF 需先转换为文本。
 
-v0.10.0 及以前,`jcl-fetch-jp`、`jcl-fetch-cn` 分别名为 `jcl-jp`、`jcl-cn`。
+v0.10.0 及以前,`jcl-fetch-jp`、`jcl-fetch-cn` 分别名为 `jcl-jp`、`jcl-cn`。以插件安装的,更新后会替换为新名称;用 `npx skills add` 安装的,旧名称的技能会保留,请手动删除。
 
 `jcl-fetch-jp` 是 [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT 协议)的派生项目(fork)。
 
