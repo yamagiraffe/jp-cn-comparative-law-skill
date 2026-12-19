@@ -107,10 +107,9 @@ If your agent sandboxes commands, allow network access to the domains listed und
 
 ## Getting started from scratch
 
-New to the terminal? Follow these four steps to get started. On your computer, a local embedding model finds corresponding articles faster and with far fewer tokens than the web version.
+New to the terminal? Three steps get you started. On your own computer, a local embedding model finds corresponding articles faster and with far fewer tokens than the web version. Python and the rest of the setup can be left to the agent once it is installed.
 
-1. **Install Python 3.10 or later** from [python.org](https://www.python.org/downloads/). Windows: tick "Add python.exe to PATH" in the installer. macOS: when it finishes, double-click "Install Certificates.command" in Applications → Python 3.x.
-2. **Install Claude Code** (requires a paid Claude plan). Open Terminal (macOS or Linux) or PowerShell (Windows), paste the appropriate command, and press Enter:
+1. **Install Claude Code** (requires a paid Claude plan). Open Terminal (macOS or Linux) or PowerShell (Windows), paste the command for your system and press Enter. On Windows, also install [Git for Windows](https://git-scm.com/downloads/win).
 
    ```sh
    # macOS, Linux
@@ -122,7 +121,7 @@ New to the terminal? Follow these four steps to get started. On your computer, a
    irm https://claude.ai/install.ps1 | iex
    ```
 
-3. **Create a working folder and start Claude Code.** Reports are saved in this folder. The first time you run it, sign in to your Claude account in the browser.
+2. **Create a working folder and start Claude Code.** Reports are saved in this folder. The first time, sign in to your Claude account in the browser.
 
    ```sh
    mkdir jcl-work
@@ -130,14 +129,14 @@ New to the terminal? Follow these four steps to get started. On your computer, a
    claude
    ```
 
-4. **Add the skills.** Type these in Claude Code, then quit with `/exit` and start `claude` again:
+3. **Add the skills.** Type these in Claude Code, then quit with `/exit` and start `claude` again:
 
    ```
    /plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill
    /plugin install jcl@jcl
    ```
 
-Now ask, for example, "Set up jcl to use embeddings," followed by "Compare the general provisions of Japan's Basic Environment Act and China's Ecological Environment Code." If something goes wrong, paste the error message into the agent.
+Then ask "Set up jcl for me. Check whether Python is installed and tell me how to install it if it isn't. Also set up the embedding model." Once that's done, ask, for example, "Compare the general provisions of Japan's Basic Environment Act and China's Ecological Environment Code." If something goes wrong, paste the error message into the agent.
 
 Detailed steps for each OS, Codex, and troubleshooting: [docs/getting-started.md](docs/getting-started.md).
 

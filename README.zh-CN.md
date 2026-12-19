@@ -107,10 +107,9 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 ## 新手入门
 
-即使从未用过终端,也只需四步。在自己的电脑上可以用本地嵌入模型查找对应条文的候选,比网页版更快,消耗的 token 也少得多。
+即使从未用过终端,也只需三步。在自己的电脑上可以用本地嵌入模型查找对应条文的候选,比网页版更快,消耗的 token 也少得多。Python 等准备工作,装好智能体后交给它即可。
 
-1. **安装 Python 3.10 以上。** 从 [python.org](https://www.python.org/downloads/) 下载安装程序并运行。Windows 请在安装程序第一屏勾选"Add python.exe to PATH";macOS 在"应用程序"文件夹中找到"Python 3.x",双击里面的"Install Certificates.command"完成证书安装。
-2. **安装 Claude Code**(需要 Claude 付费套餐)。打开终端(macOS、Linux)或 PowerShell(Windows),粘贴以下命令并按回车:
+1. **安装 Claude Code**(需要 Claude 付费套餐)。打开终端(macOS、Linux)或 PowerShell(Windows),粘贴对应的命令并按回车。Windows 还请安装 [Git for Windows](https://git-scm.com/downloads/win)。
 
    ```sh
    # macOS, Linux
@@ -122,7 +121,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
    irm https://claude.ai/install.ps1 | iex
    ```
 
-3. **创建工作文件夹并启动 Claude Code。** 报告会保存在这个文件夹里。首次启动时在浏览器中登录 Claude 账号。
+2. **创建工作文件夹并启动 Claude Code。** 报告会保存在这个文件夹里。首次启动时在浏览器中登录 Claude 账号。
 
    ```sh
    mkdir jcl-work
@@ -130,14 +129,14 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
    claude
    ```
 
-4. **添加技能。** 在 Claude Code 中输入以下两行,然后用 `/exit` 退出并重新启动 `claude`:
+3. **添加技能。** 在 Claude Code 中输入以下两行,然后用 `/exit` 退出并重新启动 `claude`:
 
    ```
    /plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill
    /plugin install jcl@jcl
    ```
 
-之后只需提出请求,例如"让 jcl 可以使用嵌入模型""比较日本《环境基本法》和中国《生态环境法典》的总则"。遇到困难时,直接把错误信息粘贴给智能体,请它帮忙排查。
+之后先请它"帮我把 jcl 准备好。先检查有没有装 Python,没有的话告诉我怎么装。嵌入模型也一起准备好。",准备好后再提出"比较日本《环境基本法》和中国《生态环境法典》的总则"这样的请求。遇到困难时,直接把错误信息粘贴给智能体,请它帮忙排查。
 
 各操作系统的注意事项、使用 Codex 的方法和常见问题见 [docs/getting-started.zh-CN.md](docs/getting-started.zh-CN.md)。
 

@@ -8,7 +8,7 @@ To find corresponding articles, the skills use an **embedding model**, an AI mod
 
 The skills also work in claude.ai on the web ([Quick start](../README.md#claudeai-web--desktop)). But claude.ai sets up its code environment afresh for each conversation, so the embedding model usually isn't available there. The agent then has a model read the articles and pick candidates, which uses many more tokens (your AI service's usage). It shows an estimate and asks before it starts, so you can try the web version first and set up your own computer if you keep using the skills.
 
-On your computer you install a **coding agent**: an AI such as Claude Code or Codex that works by running commands on your machine. You add the skills and the embedding model to it once, and from then on you ask in plain language, as in a chat.
+On your computer you install a **coding agent**: an AI such as Claude Code or Codex that works by running commands on your machine. Once the agent is installed, you can ask it in plain language to set up Python and the embedding model for you.
 
 | | claude.ai on the web | Coding agent on your computer |
 |---|---|---|
@@ -25,32 +25,19 @@ Candidates from embeddings are less precise than those a model picks by reading 
 - A paid AI account, one of:
   - Claude Code: a Claude Pro, Max, Team or Enterprise plan, or an Anthropic Console account (the free plan does not include Claude Code)
   - Codex: a ChatGPT Plus, Pro, Business, Edu or Enterprise plan
-- Python 3.10 or later (installed in step 3)
+
+The skills also need Python 3.10 or later. You'll ask the agent to set that up in step 4.
 
 ## 2. Open a terminal
 
-A terminal is a window where you control the computer by typing commands. From here on, you copy a command from this guide, paste it into the terminal and press Enter.
+A terminal is a window where you control the computer by typing commands. You only type the commands in steps 3 and 4 there; after that, you ask the agent in plain language.
 
 - macOS: in Finder, open Applications → Utilities → Terminal (or search for "Terminal" with Spotlight)
 - Windows: search for "PowerShell" in the Start menu and open Windows PowerShell
 
-When a command finishes, the line starts with `%`, `$`, `>` or similar, and you can type the next one.
+Paste a command and press Enter. When it finishes, the line starts with `%`, `$`, `>` or similar, and you can type the next one.
 
-## 3. Install Python
-
-The skills' scripts run on Python. First check whether it is installed:
-
-```sh
-python3 --version      # macOS, Linux
-py --version           # Windows
-```
-
-If it prints 3.10 or later (e.g. `Python 3.12.7`), go to the next step. If you see an error, or 3.9 or lower, download and run an installer from [python.org](https://www.python.org/downloads/). Use 3.12 or 3.13; the embedding library may not support a just-released version yet.
-
-- macOS: if `python3 --version` offers to install developer tools, cancel it (the Python it installs is 3.9, too old). After the python.org installer finishes, double-click "Install Certificates.command" in Applications → Python 3.x. Without it, fetching laws fails with a certificate error. Reopen the terminal and check `python3 --version` again.
-- Windows: on the installer's first screen, tick "Add python.exe to PATH" before clicking "Install Now". Reopen PowerShell and check `py --version`. On Windows, read `python3` in this guide as `py`. If the agent stops because it cannot find `python3`, tell it "this is Windows, use py instead of python3".
-
-## 4. Install a coding agent and sign in
+## 3. Install a coding agent and sign in
 
 Install either Claude Code or Codex. If unsure, pick the one that matches the AI service you already pay for. Full comparisons have so far been tested only with Claude.
 
@@ -108,30 +95,17 @@ If you'd rather not use a terminal, Claude Code is also available in the Claude 
    codex
    ```
 
-3. Choose "Sign in with ChatGPT" and sign in through your browser. Then quit Codex with `/quit`.
+3. Choose "Sign in with ChatGPT" and sign in through your browser.
 
-4. Codex blocks network access by default, so change its settings file `config.toml` to let it fetch laws. Open the file with this command (it is created if missing):
+4. Codex blocks network access by default, so ask it to change its settings so it can fetch laws:
 
-   ```sh
-   # macOS (opens in TextEdit)
-   mkdir -p ~/.codex && touch ~/.codex/config.toml && open -e ~/.codex/config.toml
-   ```
+   > Add network_access = true under [sandbox_workspace_write] in ~/.codex/config.toml
 
-   ```powershell
-   # Windows (opens in Notepad; answer Yes if asked to create the file)
-   New-Item -ItemType Directory -Force "$env:USERPROFILE\.codex" | Out-Null; notepad "$env:USERPROFILE\.codex\config.toml"
-   ```
-
-   Add these two lines and save. If a `[sandbox_workspace_write]` line is already there, add only `network_access = true` below it. If TextEdit shows formatting controls, first choose Format → Make Plain Text.
-
-   ```toml
-   [sandbox_workspace_write]
-   network_access = true
-   ```
+   The file is outside the working folder, so Codex asks for permission. Check the request and allow it, then quit with `/quit`.
 
 Installation methods may change. If something doesn't work, see the [official Codex repository](https://github.com/openai/codex).
 
-## 5. Install the skills
+## 4. Install the skills and ask the agent to finish setup
 
 In Claude Code, start `claude` and type these two lines one at a time. If asked where to install, choose the user scope (all your projects). Then quit with `/exit` and start `claude` again.
 
@@ -149,27 +123,56 @@ codex plugin add jcl@jcl
 
 For other agents, see [Quick start](../README.md#quick-start).
 
-## 6. Prepare the embedding model (optional, recommended)
+Once the agent has restarted, ask it to do the rest:
 
-The skills work without this step, but with it, finding candidate articles is fast and almost free.
+> Set up jcl for me. Check whether Python is installed and tell me how to install it if it isn't. Also set up the embedding model.
 
-The easiest way is to ask the agent:
+The agent checks whether Python is installed and recent enough, and walks you through installing it if needed. For the embedding model, it explains what is needed (a library and a model download) and how much time and disk space that will take, then asks before going ahead. The download can take tens of minutes on a slow connection, so ask when you have time. Comparisons work without embeddings, so you can also answer "skip embeddings for now".
 
-> Set up jcl so it can use embeddings
+When the agent asks permission to run a command, read it and allow it. Codex will ask to run outside its sandbox, because the setup writes outside the working folder.
 
-The agent checks what is available, explains what is missing (a library to install and a model to download) and how much time and disk space that will take, then asks before going ahead. When it asks permission to run a command, read it and allow it. Codex will ask to run outside its sandbox, because the install and download write outside the working folder.
+If the agent asks you to run the Python installer yourself:
 
-To do it yourself, run these in a terminal, outside the agent:
+- macOS: after the python.org installer finishes, double-click "Install Certificates.command" in Applications → Python 3.x. Without it, fetching laws fails with a certificate error. If macOS offers to install developer tools along the way, you can cancel; the Python it installs is 3.9, too old.
+- Windows: on the installer's first screen, tick "Add python.exe to PATH" before clicking "Install Now".
 
-1. Install the embedding library, fastembed:
+After installing Python, quit the agent (`/exit`, or `/quit` in Codex), reopen the terminal, start the agent again and ask it to "continue the setup".
+
+Without embeddings, a model reads the articles and picks candidates: a lightweight sub-agent where sub-agents are available (as in Claude Code), otherwise the agent itself. The candidates tend to be more accurate, but this uses many tokens, so the agent shows an estimated token count and asks before starting. Where sub-agents are available, it shows estimates for both a sub-agent and reading the articles itself, and lets you choose. You can ask "set up jcl so it can use embeddings" at any time later.
+
+## 5. Try it out
+
+Begin with a light question:
+
+> Is China's Environmental Protection Law still in force?
+
+If it answers, for example, that the law was repealed when the Ecological Environment Code took effect, fetching Chinese law works. Then ask for a comparison:
+
+> Compare the general provisions of Japan's Basic Environment Act and China's Ecological Environment Code
+
+The agent fetches the laws, finds corresponding articles, checks quotes against the source text and writes a report. It asks permission to run commands several times along the way; read each request and allow it. Depending on the size of the laws, this takes a few minutes to tens of minutes. The report (a Markdown file) is saved in your working folder. Ask in Japanese or Chinese and the report is written in that language.
+
+## Troubleshooting
+
+When stuck, ask the agent first (e.g. "I installed jcl. What should I do next?"). Pasting an error message and asking about it also works. Common problems:
+
+- `claude` or `codex` not found: reopen the terminal. For Claude Code, `claude doctor` checks the installation.
+- The agent can't find `python3`: make sure you reopened the terminal after installing Python before starting the agent. On Windows, tell the agent "this is Windows, use py instead of python3". If that doesn't help, Python was probably installed without "Add python.exe to PATH"; reinstall it.
+- Fetching fails with `CERTIFICATE_VERIFY_FAILED` (macOS): "Install Certificates.command" hasn't been run (step 4).
+- Other fetch failures: the network may be restricted. Check that the domains in step 1 are reachable. When an official database can't be reached, the skills stop instead of falling back to web search.
+
+<details>
+<summary>Setting up the embedding model yourself</summary>
+
+Run these in a terminal, outside the agent (on Windows, use `py` instead of `python3`).
+
+1. Install the embedding library, fastembed. If you get an `externally-managed-environment` error (for example with Homebrew's Python on macOS), paste the error to the agent and let it do the setup.
 
    ```sh
-   python3 -m pip install fastembed     # Windows: py -m pip install fastembed
+   python3 -m pip install fastembed
    ```
 
-   If you get an `externally-managed-environment` error (for example with Homebrew's Python on macOS), paste the error to the agent and let it do the setup.
-
-2. Choose where the model is kept (recommended). Otherwise fastembed saves it in a temporary folder, where it may be deleted, for example on restart, and downloaded again.
+2. Choose where the model is kept. Otherwise fastembed saves it in a temporary folder, where it may be deleted, for example on restart, and downloaded again.
 
    ```sh
    # macOS (zsh). Reopen the terminal afterwards
@@ -182,33 +185,12 @@ To do it yourself, run these in a terminal, outside the agent:
    setx FASTEMBED_CACHE_PATH "$env:USERPROFILE\.cache\fastembed"
    ```
 
-3. Download the model. It is about 0.2 to 2.2 GB depending on the model and can take tens of minutes, so do it when you have time and a fast connection.
+3. Download the model (about 2.2 GB).
 
    ```sh
    python3 -c "from fastembed import TextEmbedding; TextEmbedding('intfloat/multilingual-e5-large')"
-   # On Windows, replace the leading python3 with py
    ```
 
-   This was the default model when this guide was written. Ask the agent "check whether jcl can use embeddings": `ready: true` means you're set. If it says `ready: false`, download the model it names, following its explanation, or let the agent do it.
+This was the default model when this guide was written. Ask the agent "check whether jcl can use embeddings": `ready: true` means you're set. If it says `ready: false`, download the model it names, following its explanation.
 
-If you skip this step, or embeddings can't be used, comparisons still work. A model reads the articles and picks candidates: a lightweight sub-agent where sub-agents are available (as in Claude Code), otherwise the agent itself. The candidates tend to be more accurate, but this uses many tokens, so the agent shows an estimated token count and asks before starting. Where sub-agents are available, it shows estimates for both a sub-agent and reading the articles itself, and lets you choose. See [How matching articles are found](../README.md#how-matching-articles-are-found).
-
-## 7. Try it out
-
-Start the agent and begin with a light question:
-
-> Is China's Environmental Protection Law still in force?
-
-If it answers, for example, that the law was repealed when the Ecological Environment Code took effect, fetching Chinese law works. Then ask for a comparison:
-
-> Compare the general provisions of Japan's Basic Environment Act and China's Ecological Environment Code
-
-The agent fetches the laws, finds corresponding articles, checks quotes against the source text and writes a report. It asks permission to run commands several times along the way; read each request and allow it. Depending on the size of the laws, this takes a few minutes to tens of minutes. The report (a Markdown file) is saved in your working folder. Ask in Japanese or Chinese and the report is written in that language.
-
-## Troubleshooting
-
-- `python3` (`py`) not found: make sure you reopened the terminal after installing Python. On Windows, check that you ticked "Add python.exe to PATH"; if not, reinstall.
-- `claude` or `codex` not found: reopen the terminal. For Claude Code, `claude doctor` checks the installation.
-- Fetching fails with `CERTIFICATE_VERIFY_FAILED` (macOS): run "Install Certificates.command" (step 3).
-- Other fetch failures: the network may be restricted. Check that the domains in step 1 are reachable. When an official database can't be reached, the skills stop instead of falling back to web search.
-- Not sure what to do next: ask the agent (e.g. "I installed jcl. What should I do next?"). Pasting an error message and asking about it also works.
+</details>
