@@ -87,7 +87,7 @@ gemini extensions install https://github.com/yamagiraffe/jp-cn-comparative-law-s
 
 ### Cursor, GitHub Copilot and other agents
 
-Any agent that supports [Agent Skills](https://agentskills.io) (`SKILL.md`) can install the three skills with the [skills CLI](https://github.com/vercel-labs/skills):
+Any agent that supports [Agent Skills](https://agentskills.io) (`SKILL.md`) can install the five skills with the [skills CLI](https://github.com/vercel-labs/skills):
 
 ```sh
 npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g          # choose agents interactively
@@ -164,6 +164,10 @@ Each report lists each law's version, effective date, retrieval time, and source
 | [`jcl-jp`](skills/jcl-jp/) | Search, fetch and extract Japanese statutes | [e-Gov Law API v2](https://laws.e-gov.go.jp/apitop/) |
 | [`jcl-cn`](skills/jcl-cn/) | Search, fetch and extract Chinese statutes | [National Database of Laws and Regulations](https://flk.npc.gov.cn/) |
 | [`jcl-compare`](skills/jcl-compare/) | Normalize, align, verify, report | Output of the two above |
+| [`jcl-cite-check`](skills/jcl-cite-check/) | Check the statute citations in a document (report, handout, paper, slides) against the official text | The document + text fetched with `jcl-jp` / `jcl-cn` |
+| [`jcl-cite-list`](skills/jcl-cite-list/) | Make a formatted list, table or appendix (with the text) of the provisions a document cites | Same |
+
+`jcl-cite-check` and `jcl-cite-list` can also be run as slash commands (Claude Code: `/jcl:jcl-cite-check draft.docx`, `/jcl:jcl-cite-list handout.docx appendix`; Codex: `$jcl-cite-check`). They read `.md`, `.txt`, `.docx` and `.pptx`; convert PDFs to text first.
 
 `jcl-jp` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License).
 

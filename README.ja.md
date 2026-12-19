@@ -87,7 +87,7 @@ gemini extensions install https://github.com/yamagiraffe/jp-cn-comparative-law-s
 
 ### Cursor・GitHub Copilot・その他のエージェント
 
-[Agent Skills](https://agentskills.io)(SKILL.md)に対応したエージェントなら、[skills CLI](https://github.com/vercel-labs/skills) で3つのスキルを入れられます。
+[Agent Skills](https://agentskills.io)(SKILL.md)に対応したエージェントなら、[skills CLI](https://github.com/vercel-labs/skills) で5つのスキルを入れられます。
 
 ```sh
 npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g          # 入れる先のエージェントを対話で選ぶ
@@ -164,6 +164,10 @@ OS ごとの注意点、Codex の場合、困ったときの対処は [docs/gett
 | [`jcl-jp`](skills/jcl-jp/) | 日本の法令の検索・取得・条文抽出 | [e-Gov法令API v2](https://laws.e-gov.go.jp/apitop/) |
 | [`jcl-cn`](skills/jcl-cn/) | 中国の法令の検索・取得・条文抽出 | [国家法律法规数据库](https://flk.npc.gov.cn/) |
 | [`jcl-compare`](skills/jcl-compare/) | 正規化・条文対応付け・差異検証・報告 | 上の2つの出力 |
+| [`jcl-cite-check`](skills/jcl-cite-check/) | 文書(報告書・レジュメ・論文・スライド)で引用した条文を原文と照合 | 文書 + `jcl-jp` / `jcl-cn` で取得した原文 |
+| [`jcl-cite-list`](skills/jcl-cite-list/) | 文書で引用した条文の一覧・表・参照条文(本文つき)を作る | 同上 |
+
+`jcl-cite-check` と `jcl-cite-list` はスラッシュコマンドでも呼び出せます(Claude Code では `/jcl:jcl-cite-check 原稿.docx`、`/jcl:jcl-cite-list レジュメ.docx 参照条文`。Codex では `$jcl-cite-check`)。読める文書は `.md`・`.txt`・`.docx`・`.pptx` で、PDF はテキストに変換してから読みます。
 
 `jcl-jp` は [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)をフォークしたものです。
 

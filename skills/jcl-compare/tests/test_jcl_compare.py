@@ -1055,7 +1055,7 @@ class Packaging(unittest.TestCase):
     def test_skills_follow_agent_skills_spec(self):
         import re
         dirs = sorted(p.parent for p in (REPO / "skills").glob("*/SKILL.md"))
-        self.assertEqual([d.name for d in dirs], ["jcl-cn", "jcl-compare", "jcl-jp"])
+        self.assertEqual([d.name for d in dirs], ["jcl-cite-check", "jcl-cite-list", "jcl-cn", "jcl-compare", "jcl-jp"])
         for d in dirs:
             fm = (d / "SKILL.md").read_text(encoding="utf-8").split("---", 2)[1]
             name = re.search(r"^name:\s*(\S+)", fm, re.M).group(1)
@@ -1079,7 +1079,7 @@ class Packaging(unittest.TestCase):
             with zipfile.ZipFile(dest) as z:
                 names = z.namelist()
                 self.assertTrue(all(n.startswith("jcl-plugin/") for n in names))
-                for d in ("jcl-jp", "jcl-cn", "jcl-compare"):
+                for d in ("jcl-jp", "jcl-cn", "jcl-compare", "jcl-cite-check", "jcl-cite-list"):
                     self.assertIn(f"jcl-plugin/skills/{d}/SKILL.md", names)
                 self.assertFalse([n for n in names if "/tests/" in n or "__pycache__" in n or n.endswith(".emb.json")])
                 market = json.loads(z.read("jcl-plugin/.claude-plugin/marketplace.json"))

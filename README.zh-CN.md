@@ -87,7 +87,7 @@ gemini extensions install https://github.com/yamagiraffe/jp-cn-comparative-law-s
 
 ### Cursor、GitHub Copilot 及其他智能体
 
-支持 [Agent Skills](https://agentskills.io)(SKILL.md)的智能体,都可以用 [skills CLI](https://github.com/vercel-labs/skills) 安装这三个技能:
+支持 [Agent Skills](https://agentskills.io)(SKILL.md)的智能体,都可以用 [skills CLI](https://github.com/vercel-labs/skills) 安装这五个技能:
 
 ```sh
 npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g          # 交互式选择要安装到的智能体
@@ -164,6 +164,10 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 | [`jcl-jp`](skills/jcl-jp/) | 检索、获取、提取日本法律条文 | [e-Gov 法令 API v2](https://laws.e-gov.go.jp/apitop/) |
 | [`jcl-cn`](skills/jcl-cn/) | 检索、获取、提取中国法律条文 | [国家法律法规数据库](https://flk.npc.gov.cn/) |
 | [`jcl-compare`](skills/jcl-compare/) | 规范化、条文对应、差异核验、报告 | 以上两个技能的输出 |
+| [`jcl-cite-check`](skills/jcl-cite-check/) | 将文档(报告、提纲、论文、幻灯片)中引用的法条与原文核对 | 文档 + 用 `jcl-jp` / `jcl-cn` 获取的原文 |
+| [`jcl-cite-list`](skills/jcl-cite-list/) | 生成文档所引法条的一览、表格或附条文全文的参考条文 | 同上 |
+
+`jcl-cite-check` 和 `jcl-cite-list` 也可以用斜杠命令调用(Claude Code: `/jcl:jcl-cite-check 稿件.docx`、`/jcl:jcl-cite-list 提纲.docx 参考条文`;Codex: `$jcl-cite-check`)。可读取 `.md`、`.txt`、`.docx`、`.pptx`,PDF 需先转换为文本。
 
 `jcl-jp` 是 [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT 协议)的派生项目(fork)。
 
