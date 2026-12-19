@@ -161,15 +161,17 @@ OS ごとの注意点、Codex の場合、困ったときの対処は [docs/gett
 
 | スキル | 役割 | データ源 |
 |---|---|---|
-| [`jcl-jp`](skills/jcl-jp/) | 日本の法令の検索・取得・条文抽出 | [e-Gov法令API v2](https://laws.e-gov.go.jp/apitop/) |
-| [`jcl-cn`](skills/jcl-cn/) | 中国の法令の検索・取得・条文抽出 | [国家法律法规数据库](https://flk.npc.gov.cn/) |
+| [`jcl-fetch-jp`](skills/jcl-fetch-jp/) | 日本の法令の検索・取得・条文抽出 | [e-Gov法令API v2](https://laws.e-gov.go.jp/apitop/) |
+| [`jcl-fetch-cn`](skills/jcl-fetch-cn/) | 中国の法令の検索・取得・条文抽出 | [国家法律法规数据库](https://flk.npc.gov.cn/) |
 | [`jcl-compare`](skills/jcl-compare/) | 正規化・条文対応付け・差異検証・報告 | 上の2つの出力 |
-| [`jcl-cite-check`](skills/jcl-cite-check/) | 文書(報告書・レジュメ・論文・スライド)で引用した条文を原文と照合 | 文書 + `jcl-jp` / `jcl-cn` で取得した原文 |
+| [`jcl-cite-check`](skills/jcl-cite-check/) | 文書(報告書・レジュメ・論文・スライド)で引用した条文を原文と照合 | 文書 + `jcl-fetch-jp` / `jcl-fetch-cn` で取得した原文 |
 | [`jcl-cite-list`](skills/jcl-cite-list/) | 文書で引用した条文の一覧・表・参照条文(本文つき)を作る | 同上 |
 
 `jcl-cite-check` と `jcl-cite-list` はスラッシュコマンドでも呼び出せます(Claude Code では `/jcl:jcl-cite-check 原稿.docx`、`/jcl:jcl-cite-list レジュメ.docx 参照条文`。Codex では `$jcl-cite-check`)。読める文書は `.md`・`.txt`・`.docx`・`.pptx` で、PDF はテキストに変換してから読みます。
 
-`jcl-jp` は [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)をフォークしたものです。
+v0.10.0 までは `jcl-fetch-jp` を `jcl-jp`、`jcl-fetch-cn` を `jcl-cn` と呼んでいました。
+
+`jcl-fetch-jp` は [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)をフォークしたものです。
 
 ## 詳しい使い方
 
@@ -235,7 +237,7 @@ OS ごとの注意点、Codex の場合、困ったときの対処は [docs/gett
 
 作者: [@yamagiraffe](https://github.com/yamagiraffe)。このリポジトリ全体は [GNU General Public License v3.0](LICENSE) です。
 
-`skills/jcl-jp/` は [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)をフォークしたもので、元の著作権表示とMITライセンス文を同ディレクトリの `LICENSE` に残しています(MITのコードはGPLv3のプロジェクトに含められます)。詳しくは [`NOTICE.md`](NOTICE.md) を参照してください。
+`skills/jcl-fetch-jp/` は [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT License)をフォークしたもので、元の著作権表示とMITライセンス文を同ディレクトリの `LICENSE` に残しています(MITのコードはGPLv3のプロジェクトに含められます)。詳しくは [`NOTICE.md`](NOTICE.md) を参照してください。
 
 > [!NOTE]
 > このツールの出力は法的アドバイスではありません。条文の訳は参考訳(非公式)です。重要な判断には、必ず原文と専門家の確認をとってください。

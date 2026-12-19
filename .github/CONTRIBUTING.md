@@ -8,8 +8,8 @@ Both fetchers emit the shared `jcl-law/0.1` format (one law = one JSON file), wh
 
 ```
 skills/
-  jcl-jp/          SKILL.md, scripts/, LICENSE (MIT notice of the upstream fork)
-  jcl-cn/          SKILL.md, scripts/
+  jcl-fetch-jp/          SKILL.md, scripts/, LICENSE (MIT notice of the upstream fork)
+  jcl-fetch-cn/          SKILL.md, scripts/
   jcl-compare/     SKILL.md, scripts/, references/ (schemas, workflow, methodology, evaluation), examples/, tests/
 tests/
   fixtures/env-law/{jp,cn}/   pre-fetched test data (environmental law)
@@ -61,9 +61,9 @@ The zip holds one folder, `jcl-plugin/`, with installation instructions for the 
 
 ```sh
 python3 -m unittest skills/jcl-compare/tests/test_jcl_compare.py
-(cd skills/jcl-cn && python3 tests/test_parse.py)
-(cd skills/jcl-jp && python3 -m unittest discover -s tests -p 'test_*.py')
-(cd skills/jcl-jp && bash tests/test-law-text.sh && bash tests/test-source-url.sh)
+(cd skills/jcl-fetch-cn && python3 tests/test_parse.py)
+(cd skills/jcl-fetch-jp && python3 -m unittest discover -s tests -p 'test_*.py')
+(cd skills/jcl-fetch-jp && bash tests/test-law-text.sh && bash tests/test-source-url.sh)
 ```
 
 All tests run offline. Embedding tests use synthetic vectors, so no model download or fastembed is needed.

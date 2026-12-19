@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""jcl-jp: e-Gov 法令API v2 から条文を取得し、日中比較用の共通スキーマ（jcl-law/0.1）で返す。
+"""jcl-fetch-jp: e-Gov 法令API v2 から条文を取得し、日中比較用の共通スキーマ（jcl-law/0.1）で返す。
 
 依存: Python 3.9+ 標準ライブラリのみ。
 API: https://laws.e-gov.go.jp/api/2 （認証不要）
@@ -34,7 +34,7 @@ import urllib.request
 API_BASE = "https://laws.e-gov.go.jp/api/2"
 WEB_BASE = "https://laws.e-gov.go.jp/law"
 SCHEMA = "jcl-law/0.1"
-USER_AGENT = "jcl-jp/2.0 (+jcl-law)"
+USER_AGENT = "jcl-fetch-jp/2.0 (+jcl-law)"
 STOP_MSG = ("STOP: 公式の取得元 e-Gov 法令API から取得できなかった。Web検索や他サイト・記憶で代替せず、"
             "作業を止めてユーザーに警告すること(ネットワーク許可に laws.e-gov.go.jp が必要な可能性)。")
 

@@ -8,7 +8,7 @@
 
 DOC: .md / .txt / .docx (body, footnotes, endnotes) / .pptx (slides, notes). Convert other
 formats (PDF, .doc, .key) to text first. LAW.json: jcl-law/0.1 files from the fetch skills
-(jcl-jp fetch_articles.py, jcl-cn flk.py).
+(jcl-fetch-jp fetch_articles.py, jcl-fetch-cn flk.py).
 
 What "extract" recognizes (JP and CN, kanji or Arabic numerals, full- or half-width):
   環境基本法第14条第1項第2号 / 環境基本法（平成五年法律第九十一号）第三条 / 労基法36条1項

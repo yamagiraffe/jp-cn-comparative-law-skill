@@ -4,19 +4,19 @@
 
 | 含まれる場所 | 由来 | ライセンス |
 |---|---|---|
-| `skills/jcl-jp/` | [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) | MIT(`skills/jcl-jp/LICENSE`) |
+| `skills/jcl-fetch-jp/` | [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) | MIT(`skills/jcl-fetch-jp/LICENSE`) |
 | `skills/jcl-compare/references/workflow.md`(検証手順の考え方) | [Flosters/legal-research](https://github.com/Flosters/legal-research) の AI Cross-Examination Protocol | MIT(`skills/jcl-compare/LICENSE-legal-research`) |
 
 ## 参考にしたプロジェクト(コードの流用なし)
 
-中国法令取得機能(`skills/jcl-cn/`)は、以下の公開リポジトリを国家法律法规数据库のAPI仕様を調べる参考にしました。コードは流用せず、公式サイトの挙動を実機で検証したうえで Python で実装しています。
+中国法令取得機能(`skills/jcl-fetch-cn/`)は、以下の公開リポジトリを国家法律法规数据库のAPI仕様を調べる参考にしました。コードは流用せず、公式サイトの挙動を実機で検証したうえで Python で実装しています。
 
 | プロジェクト | 参考にしたもの | ライセンス・扱い |
 |---|---|---|
 | [zaxx2006/dsh-legal](https://github.com/zaxx2006/dsh-legal) | `src/laws.js`。APIの使い方・仕様の参考 | リポジトリにライセンス表記を確認できなかったため、コードは流用していません。仕様の参考のみです |
 | [Li2zon3/law-crawler-unified](https://github.com/Li2zon3/law-crawler-unified) | API利用方法の参考 | MITと記録されています。コードの流用はありません |
 
-これらは参考プロジェクトであり、`skills/jcl-cn/` はそのフォークではありません。上記の帰属は参考元の記録であり、コードの著作権表示やライセンス文を含めたという意味ではありません。
+これらは参考プロジェクトであり、`skills/jcl-fetch-cn/` はそのフォークではありません。上記の帰属は参考元の記録であり、コードの著作権表示やライセンス文を含めたという意味ではありません。
 
 他のプロジェクトから手順やコードを取り込んだ場合は、この表に追記し、元のライセンス文を該当ディレクトリに置いてください。
 
