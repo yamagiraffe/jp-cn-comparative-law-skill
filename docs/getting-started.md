@@ -16,7 +16,7 @@ On your computer you install a **coding agent**: an AI such as Claude Code or Co
 | Finding candidate articles | Mostly a model reading the articles (many tokens) | Embedding model (almost free) |
 | Fetched laws and reports | Stay in the conversation | Saved in a folder on your computer |
 
-Embedding candidates are rougher than those a model picks by reading ([How matching articles are found](../README.md#how-matching-articles-are-found)). Either way, the agent reads the articles before it decides which ones correspond.
+Candidates from embeddings are less precise than those a model picks by reading the articles ([How matching articles are found](../README.md#how-matching-articles-are-found)). Either way, the agent reads the articles before it decides which ones correspond.
 
 ## 1. What you need
 
@@ -84,7 +84,7 @@ Install either Claude Code or Codex. If unsure, pick the one that matches the AI
 
 4. The first time, a browser opens; sign in with your Claude account. If asked whether to trust this folder, answer yes. Type `/exit` to quit.
 
-If you'd rather not use a terminal, Claude Code is also in the Claude desktop app ([official setup guide](https://code.claude.com/docs/en/setup)). This guide assumes the terminal version.
+If you'd rather not use a terminal, Claude Code is also available in the Claude desktop app ([official setup guide](https://code.claude.com/docs/en/setup)). This guide assumes the terminal version.
 
 ### Codex
 
@@ -108,7 +108,7 @@ If you'd rather not use a terminal, Claude Code is also in the Claude desktop ap
    codex
    ```
 
-3. Choose "Sign in with ChatGPT" and sign in in the browser. Then quit Codex with `/quit`.
+3. Choose "Sign in with ChatGPT" and sign in through your browser. Then quit Codex with `/quit`.
 
 4. Codex blocks network access by default, so change its settings file `config.toml` to let it fetch laws. Open the file with this command (it is created if missing):
 
@@ -133,7 +133,7 @@ Installation methods may change. If something doesn't work, see the [official Co
 
 ## 5. Install the skills
 
-In Claude Code, start `claude` and type these two lines one at a time. If asked where to install, choose user (all your projects). Then quit with `/exit` and start `claude` again.
+In Claude Code, start `claude` and type these two lines one at a time. If asked where to install, choose the user scope (all your projects). Then quit with `/exit` and start `claude` again.
 
 ```
 /plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill
@@ -157,7 +157,7 @@ The easiest way is to ask the agent:
 
 > Set up jcl so it can use embeddings
 
-The agent checks what is available, explains what is missing (a library to install and a model to download) and how much time and disk space that takes, and asks before going ahead. When it asks permission to run a command, read it and allow it. Codex will ask to run outside its sandbox, because the install and download write outside the working folder.
+The agent checks what is available, explains what is missing (a library to install and a model to download) and how much time and disk space that will take, then asks before going ahead. When it asks permission to run a command, read it and allow it. Codex will ask to run outside its sandbox, because the install and download write outside the working folder.
 
 To do it yourself, run these in a terminal, outside the agent:
 
@@ -210,5 +210,5 @@ The agent fetches the laws, finds corresponding articles, checks quotes against 
 - `python3` (`py`) not found: make sure you reopened the terminal after installing Python. On Windows, check that you ticked "Add python.exe to PATH"; if not, reinstall.
 - `claude` or `codex` not found: reopen the terminal. For Claude Code, `claude doctor` checks the installation.
 - Fetching fails with `CERTIFICATE_VERIFY_FAILED` (macOS): run "Install Certificates.command" (step 3).
-- Fetching fails otherwise: the network may be restricted. Check that the domains in step 1 are reachable. When an official database can't be reached, the skills stop instead of falling back to web search.
+- Other fetch failures: the network may be restricted. Check that the domains in step 1 are reachable. When an official database can't be reached, the skills stop instead of falling back to web search.
 - Not sure what to do next: ask the agent (e.g. "I installed jcl. What should I do next?"). Pasting an error message and asking about it also works.
