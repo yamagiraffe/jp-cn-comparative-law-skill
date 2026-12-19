@@ -12,7 +12,7 @@ AI agent skills for retrieving current Japanese and Chinese statutes from offici
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#requirements)
-[![Version](https://img.shields.io/badge/version-0.10.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.11.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#quick-start)
 
 [What it does](#what-it-does) · [Quick start](#quick-start) · [Getting started from scratch](#getting-started-from-scratch) · [Sample output](#sample-output) · [Skills](#skills) · [Advanced usage](#advanced-usage) · [For developers](#for-developers) · [License](#license)
@@ -87,7 +87,7 @@ gemini extensions install https://github.com/yamagiraffe/jp-cn-comparative-law-s
 
 ### Cursor, GitHub Copilot and other agents
 
-Any agent that supports [Agent Skills](https://agentskills.io) (`SKILL.md`) can install the three skills with the [skills CLI](https://github.com/vercel-labs/skills):
+Any agent that supports [Agent Skills](https://agentskills.io) (`SKILL.md`) can install the five skills with the [skills CLI](https://github.com/vercel-labs/skills):
 
 ```sh
 npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g          # choose agents interactively
@@ -161,11 +161,17 @@ Each report lists each law's version, effective date, retrieval time, and source
 
 | Skill | Role | Source |
 |---|---|---|
-| [`jcl-jp`](skills/jcl-jp/) | Search, fetch and extract Japanese statutes | [e-Gov Law API v2](https://laws.e-gov.go.jp/apitop/) |
-| [`jcl-cn`](skills/jcl-cn/) | Search, fetch and extract Chinese statutes | [National Database of Laws and Regulations](https://flk.npc.gov.cn/) |
+| [`jcl-fetch-jp`](skills/jcl-fetch-jp/) | Search, fetch and extract Japanese statutes | [e-Gov Law API v2](https://laws.e-gov.go.jp/apitop/) |
+| [`jcl-fetch-cn`](skills/jcl-fetch-cn/) | Search, fetch and extract Chinese statutes | [National Database of Laws and Regulations](https://flk.npc.gov.cn/) |
 | [`jcl-compare`](skills/jcl-compare/) | Normalize, align, verify, report | Output of the two above |
+| [`jcl-cite-check`](skills/jcl-cite-check/) | Check the statute citations in a document (report, handout, paper, slides) against the official text | The document + text fetched with `jcl-fetch-jp` / `jcl-fetch-cn` |
+| [`jcl-cite-list`](skills/jcl-cite-list/) | Make a formatted list, table or appendix (with the text) of the provisions a document cites | Same |
 
-`jcl-jp` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License).
+`jcl-cite-check` and `jcl-cite-list` can also be run as slash commands (Claude Code: `/jcl:jcl-cite-check draft.docx`, `/jcl:jcl-cite-list handout.docx appendix`; Codex: `$jcl-cite-check`). They read `.md`, `.txt`, `.docx` and `.pptx`; convert PDFs to text first.
+
+Up to v0.10.0, `jcl-fetch-jp` and `jcl-fetch-cn` were named `jcl-jp` and `jcl-cn`.Updating the plugin replaces them; if you installed with `npx skills add`, remove the old ones.
+
+`jcl-fetch-jp` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License).
 
 ## Advanced usage
 
@@ -231,7 +237,7 @@ See [CONTRIBUTING.md](.github/CONTRIBUTING.md) for the repository layout, tests,
 
 Created by [@yamagiraffe](https://github.com/yamagiraffe). This repository is licensed under the [GNU General Public License v3.0](LICENSE).
 
-`skills/jcl-jp/` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License); the original copyright notice and MIT license text are kept in that directory's `LICENSE` (MIT code may be included in a GPLv3 project). See [`NOTICE.md`](NOTICE.md) for details.
+`skills/jcl-fetch-jp/` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License); the original copyright notice and MIT license text are kept in that directory's `LICENSE` (MIT code may be included in a GPLv3 project). See [`NOTICE.md`](NOTICE.md) for details.
 
 > [!NOTE]
 > This tool does not provide legal advice. Translations of statutes are unofficial. Confirm important conclusions against the original text and consult a qualified professional.

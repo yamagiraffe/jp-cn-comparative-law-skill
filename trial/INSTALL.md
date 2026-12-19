@@ -1,6 +1,6 @@
 # jcl {version} の導入手順(エージェント向け)
 
-このフォルダは、日中法令比較スキル集 **Hikaku**(プラグイン名 `jcl`、スキル `jcl-jp`・`jcl-cn`・`jcl-compare`)の試用パッケージです。利用者が「このzipを入れて」「jcl を入れて」のように頼んだら、エージェントは次の手順で導入してください。利用者の多くはターミナルやGitに慣れていない法学研究者です。説明は利用者の言語で、短く、専門用語を避けて書いてください。
+このフォルダは、日中法令比較スキル集 **Hikaku**(プラグイン名 `jcl`、スキル `jcl-fetch-jp`・`jcl-fetch-cn`・`jcl-compare`・`jcl-cite-check`・`jcl-cite-list`)の試用パッケージです。利用者が「このzipを入れて」「jcl を入れて」のように頼んだら、エージェントは次の手順で導入してください。利用者の多くはターミナルやGitに慣れていない法学研究者です。説明は利用者の言語で、短く、専門用語を避けて書いてください。
 
 > English summary for agents: unpack this folder to `~/jcl-plugin` (replace an older copy), check Python 3.10+, then register it as a local plugin marketplace and install plugin `jcl@jcl` (Claude Code: `claude plugin marketplace add ~/jcl-plugin` and `claude plugin install jcl@jcl --scope user`; Codex: `codex plugin marketplace add ~/jcl-plugin` and `codex plugin add jcl@jcl`, plus `network_access = true`). Ask the user to restart the agent. Do not download the embedding model without asking: run `embed.py --check`, explain the size, and let the user choose. Reply in the user's language.
 
@@ -39,12 +39,14 @@ codex plugin add jcl@jcl
 ```
 
 - 法令を取得するには外部通信の許可が要る。`~/.codex/config.toml` の `[sandbox_workspace_write]` に `network_access = true` がなければ、利用者に何を変えるか説明し、了承を得てから加える(すでに `[sandbox_workspace_write]` があれば、その下に1行だけ加える)。
-- ローカルのフォルダを marketplace として受け付けなかった場合は、`~/jcl-plugin/skills/` の `jcl-jp`・`jcl-cn`・`jcl-compare` の3フォルダを、Codex のユーザー用スキルフォルダにコピーする(この経路はまだ確かめていない)。
+- ローカルのフォルダを marketplace として受け付けなかった場合は、`~/jcl-plugin/skills/` の `jcl-fetch-jp`・`jcl-fetch-cn`・`jcl-compare`・`jcl-cite-check`・`jcl-cite-list` の5フォルダを、Codex のユーザー用スキルフォルダにコピーする(この経路はまだ確かめていない)。
 - 終わったら Codex を再起動するよう伝える。
 
 ### その他のエージェント(Cursor、Gemini CLI など)
 
-Node.js があれば `npx skills add ~/jcl-plugin --skill '*' -g` で3つのスキルを入れられる。なければ、そのエージェントのスキルフォルダに `skills/` の3フォルダをコピーする。
+Node.js があれば `npx skills add ~/jcl-plugin --skill '*' -g` で5つのスキルを入れられる。なければ、そのエージェントのスキルフォルダに `skills/` の5フォルダをコピーする。
+
+0.10.0 以前を `npx skills` やフォルダのコピーで入れていた場合は、旧名のスキル `jcl-jp`・`jcl-cn` がスキルフォルダに残る(0.11.0 で `jcl-fetch-jp`・`jcl-fetch-cn` に改名)。同じ役割のスキルが2つ並ぶとエージェントが迷うので、残っていたら利用者に断ってから削除する(`npx skills remove`、またはそのフォルダを消す)。プラグインとして入れた場合は、入れ直せば置き換わる。
 
 ## 4. 埋め込みモデルについて聞く(勝手にダウンロードしない)
 

@@ -23,15 +23,15 @@ The output also has an "omission_check" object to start the comparison JSON's
 field of that name: candidates with decision "pending". Tell the user the
 candidates (with the reason and the citing articles), add only those the user
 accepts (selected_by "suggested"), and set each decision to added / declined /
-out_of_scope. Search the official law lists too (jcl-jp: search-laws.sh /
-search-keyword.sh; jcl-cn: flk.py search) for laws on the same subject that are
+out_of_scope. Search the official law lists too (jcl-fetch-jp: search-laws.sh /
+search-keyword.sh; jcl-fetch-cn: flk.py search) for laws on the same subject that are
 not cited; record what you searched in omission_check.method.
 
 "hits" reads saved full-text searches of the official databases (run by the
 fetch skills; this script stays offline) and sorts the laws that contain the
 term into "in the set" and "outside the set":
-  JP: bash ../jcl-jp/scripts/search-keyword.sh --law-type Act TERM 500 > hits/jp-TERM.txt
-  CN: python3 ../jcl-cn/scripts/flk.py search TERM --scope text --laws-only --limit 100 > hits/cn-TERM.json
+  JP: bash ../jcl-fetch-jp/scripts/search-keyword.sh --law-type Act TERM 500 > hits/jp-TERM.txt
+  CN: python3 ../jcl-fetch-cn/scripts/flk.py search TERM --scope text --laws-only --limit 100 > hits/cn-TERM.json
 It is used twice:
   - "no provision" claims (absences): with --comparison, each absence whose
     search_terms include TERM gets absences[].db_search, and verify.py warns when

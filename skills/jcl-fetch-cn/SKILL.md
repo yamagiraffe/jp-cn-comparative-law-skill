@@ -1,6 +1,6 @@
 ---
-name: jcl-cn
-description: 中国の法令(憲法・法律・行政法規・監察法規・地方性法規・司法解釈)を公式の国家法律法规数据库(flk.npc.gov.cn)から最新版で取得し、条文を構造化JSON(jcl-law/0.1)で返す。中国法の条文確認、現行性・廃止の確認、日本法令との比較の前処理に使う。
+name: jcl-fetch-cn
+description: 中国の法令(憲法・法律・行政法規・監察法規・地方性法規・司法解釈)を公式の国家法律法规数据库(flk.npc.gov.cn)から最新版(または指定の版)で取得し、条文を共通JSON(jcl-law/0.1)で返す。中国の条文の確認・引用、現行性・廃止と後継法の確認、jcl-compare・jcl-cite-check・jcl-cite-list の前処理に使う。日中の法令を比べるのは jcl-compare、文書の中の条文引用を照合するのは jcl-cite-check。Use when fetching Chinese laws or articles from the official national database.
 ---
 
 # 中国法令の取得(国家法律法规数据库)

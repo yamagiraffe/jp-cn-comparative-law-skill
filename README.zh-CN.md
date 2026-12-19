@@ -12,7 +12,7 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#环境要求)
-[![Version](https://img.shields.io/badge/version-0.10.0-green.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-0.11.0-green.svg)](.claude-plugin/plugin.json)
 [![Agent Skills](https://img.shields.io/badge/Agent-Skills-D97757)](#快速开始)
 
 [功能](#功能) · [快速开始](#快速开始) · [新手入门](#新手入门) · [输出示例](#输出示例) · [技能一览](#技能一览) · [进阶用法](#进阶用法) · [开发者指南](#开发者指南) · [开源协议](#开源协议)
@@ -87,7 +87,7 @@ gemini extensions install https://github.com/yamagiraffe/jp-cn-comparative-law-s
 
 ### Cursor、GitHub Copilot 及其他智能体
 
-支持 [Agent Skills](https://agentskills.io)(SKILL.md)的智能体,都可以用 [skills CLI](https://github.com/vercel-labs/skills) 安装这三个技能:
+支持 [Agent Skills](https://agentskills.io)(SKILL.md)的智能体,都可以用 [skills CLI](https://github.com/vercel-labs/skills) 安装这五个技能:
 
 ```sh
 npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g          # 交互式选择要安装到的智能体
@@ -161,11 +161,17 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 | 技能 | 作用 | 数据来源 |
 |---|---|---|
-| [`jcl-jp`](skills/jcl-jp/) | 检索、获取、提取日本法律条文 | [e-Gov 法令 API v2](https://laws.e-gov.go.jp/apitop/) |
-| [`jcl-cn`](skills/jcl-cn/) | 检索、获取、提取中国法律条文 | [国家法律法规数据库](https://flk.npc.gov.cn/) |
+| [`jcl-fetch-jp`](skills/jcl-fetch-jp/) | 检索、获取、提取日本法律条文 | [e-Gov 法令 API v2](https://laws.e-gov.go.jp/apitop/) |
+| [`jcl-fetch-cn`](skills/jcl-fetch-cn/) | 检索、获取、提取中国法律条文 | [国家法律法规数据库](https://flk.npc.gov.cn/) |
 | [`jcl-compare`](skills/jcl-compare/) | 规范化、条文对应、差异核验、报告 | 以上两个技能的输出 |
+| [`jcl-cite-check`](skills/jcl-cite-check/) | 将文档(报告、提纲、论文、幻灯片)中引用的法条与原文核对 | 文档 + 用 `jcl-fetch-jp` / `jcl-fetch-cn` 获取的原文 |
+| [`jcl-cite-list`](skills/jcl-cite-list/) | 生成文档所引法条的一览、表格或附条文全文的参考条文 | 同上 |
 
-`jcl-jp` 是 [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT 协议)的派生项目(fork)。
+`jcl-cite-check` 和 `jcl-cite-list` 也可以用斜杠命令调用(Claude Code: `/jcl:jcl-cite-check 稿件.docx`、`/jcl:jcl-cite-list 提纲.docx 参考条文`;Codex: `$jcl-cite-check`)。可读取 `.md`、`.txt`、`.docx`、`.pptx`,PDF 需先转换为文本。
+
+v0.10.0 及以前,`jcl-fetch-jp`、`jcl-fetch-cn` 分别名为 `jcl-jp`、`jcl-cn`。以插件安装的,更新后会替换为新名称;用 `npx skills add` 安装的,旧名称的技能会保留,请手动删除。
+
+`jcl-fetch-jp` 是 [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT 协议)的派生项目(fork)。
 
 ## 进阶用法
 
@@ -231,7 +237,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 作者:[@yamagiraffe](https://github.com/yamagiraffe)。本仓库整体采用 [GNU General Public License v3.0](LICENSE)(GPLv3)。
 
-`skills/jcl-jp/` 派生自 [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT 协议),原版权声明和 MIT 协议文本保留在该目录的 `LICENSE` 中(MIT 代码可以包含在 GPLv3 项目中)。详见 [`NOTICE.md`](NOTICE.md)。
+`skills/jcl-fetch-jp/` 派生自 [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill)(MIT 协议),原版权声明和 MIT 协议文本保留在该目录的 `LICENSE` 中(MIT 代码可以包含在 GPLv3 项目中)。详见 [`NOTICE.md`](NOTICE.md)。
 
 > [!NOTE]
 > 本工具的输出不构成法律建议。条文译文为非官方参考译文。重要判断请务必核对原文并咨询专业人士。
