@@ -140,6 +140,30 @@ class Extract(unittest.TestCase):
         cs = cite.extract_blocks(blocks, None, {})
         self.assertEqual([c["text"] for c in cs], ["環境基本法第16条"])
 
+    def test_realistic_names_and_lists(self):
+        cases = {
+            "個人情報保護法第27条": [("個人情報保護法", {"num": "27"})],
+            "某某管理办法第十条": [("某某管理办法", {"num": "10"})],
+            "行政機関の保有する情報の公開に関する法律第5条第1号":
+                [("行政機関の保有する情報の公開に関する法律", {"num": "5", "item": "1"})],
+            "民法及び刑法第3条": [("刑法", {"num": "3"})],
+            "たとえば民法第709条": [("民法", {"num": "709"})],
+            "建築基準法第2条と同法施行令第3条": [("建築基準法", {"num": "2"}), ("建築基準法施行令", {"num": "3"})],
+            "关于民法典第1165条的理解": [("民法典", {"num": "1165"})],
+            "对外贸易法第3条": [("对外贸易法", {"num": "3"})],
+            "《劳动合同法》第三十九条第（一）项、第（二）项":
+                [("劳动合同法", {"num": "39", "item": "1"}), ("劳动合同法", {"num": "39", "item": "2"})],
+            "民法第3条第1項から第3項まで": [("民法", {"num": "3", "paragraph": p}) for p in ("1", "2", "3")],
+            "労基法32条〜35条": [("労基法", {"num": "32", "num_to": "35"})],
+            "「民法第709条は「故意又は過失」と定める」と述べた。": [],
+            "刑事訴訟法第197条第1項但書": [("刑事訴訟法", {"num": "197", "paragraph": "1", "part": "但書"})],
+        }
+        for text, want in cases.items():
+            cs = cite.extract_blocks([{"loc": {"part": "text", "line": 1}, "text": text}], None, {})
+            self.assertEqual([(c["law"].get("name"), c["article"]) for c in cs], want, text)
+        self.assertEqual(cite.law_key("環境保護法"), cite.law_key("中华人民共和国环境保护法"))
+        self.assertEqual(cite.guess_side("中華人民共和国民法典", []), "CN")
+
     def test_supplementary_provisions(self):
         blocks = [{"loc": {"part": "text", "line": 1}, "text": "環境基本法附則第2条と環境基本法第2条。"}]
         cs = cite.extract_blocks(blocks, None, {})

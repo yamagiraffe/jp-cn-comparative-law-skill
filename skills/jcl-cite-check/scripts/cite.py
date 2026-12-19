@@ -51,14 +51,24 @@ A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 
 
 def _docx_paras(xml: bytes):
+    """Each w:p once; a text box's paragraphs (nested w:p) are yielded on their own, not inside the outer one."""
     root = ET.fromstring(xml)
+
+    def walk(el, parts):
+        for ch in el:
+            if ch.tag == W + "p":
+                continue
+            if ch.tag == W + "t" and ch.text:
+                parts.append(ch.text)
+            elif ch.tag == W + "tab":
+                parts.append("\t")
+            elif ch.tag in (W + "br", W + "cr"):
+                parts.append("\n")
+            walk(ch, parts)
+
     for p in root.iter(W + "p"):
         parts = []
-        for el in p.iter():
-            if el.tag == W + "t" and el.text:
-                parts.append(el.text)
-            elif el.tag == W + "tab":
-                parts.append("\t")
+        walk(p, parts)
         yield "".join(parts)
 
 
@@ -78,6 +88,51 @@ def _pptx_paras(xml: bytes):
         yield "".join(el.text or "" for el in p.iter(A + "t"))
 
 
+REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+RID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+P_NS = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+
+
+def _rels(z: zipfile.ZipFile, part: str) -> dict:
+    """part's relationships: rId -> zip path of the target."""
+    d, f = part.rsplit("/", 1)
+    name = f"{d}/_rels/{f}.rels"
+    if name not in z.namelist():
+        return {}
+    out = {}
+    for r in ET.fromstring(z.read(name)).iter(REL + "Relationship"):
+        t = r.get("Target") or ""
+        parts = (t.lstrip("/") if t.startswith("/") else f"{d}/{t}").split("/")
+        norm = []
+        for x in parts:
+            if x == "..":
+                norm and norm.pop()
+            elif x not in ("", "."):
+                norm.append(x)
+        out[r.get("Id")] = ("/".join(norm), r.get("Type") or "")
+    return out
+
+
+def _pptx_slides(z: zipfile.ZipFile) -> list[tuple[str, str | None]]:
+    """Slides in display order (presentation.xml sldIdLst) with their notes part."""
+    names = set(z.namelist())
+    order = []
+    if "ppt/presentation.xml" in names:
+        rels = _rels(z, "ppt/presentation.xml")
+        for s in ET.fromstring(z.read("ppt/presentation.xml")).iter(P_NS + "sldId"):
+            t = rels.get(s.get(RID))
+            if t and t[0] in names:
+                order.append(t[0])
+    if not order:
+        order = sorted((n for n in names if re.match(r"ppt/slides/slide\d+\.xml$", n)),
+                       key=lambda n: int(re.search(r"(\d+)\.xml$", n).group(1)))
+    out = []
+    for sl in order:
+        notes = [t for t, typ in _rels(z, sl).values() if typ.endswith("/notesSlide") and t in names]
+        out.append((sl, notes[0] if notes else None))
+    return out
+
+
 def read_blocks(path: Path) -> tuple[str, list[dict]]:
     """Document -> (format, blocks). A block is one paragraph with its location."""
     suf = path.suffix.lower()
@@ -95,16 +150,12 @@ def read_blocks(path: Path) -> tuple[str, list[dict]]:
         return "docx", [b for b in blocks if b["text"].strip()]
     if suf == ".pptx":
         with zipfile.ZipFile(path) as z:
-            def num(n):
-                return int(re.search(r"(\d+)\.xml$", n).group(1))
-            slides = sorted((n for n in z.namelist() if re.match(r"ppt/slides/slide\d+\.xml$", n)), key=num)
-            for n in slides:
-                for i, t in enumerate(_pptx_paras(z.read(n)), 1):
-                    blocks.append({"loc": {"part": "slide", "slide": num(n), "para": i}, "text": t})
-            notes = sorted((n for n in z.namelist() if re.match(r"ppt/notesSlides/notesSlide\d+\.xml$", n)), key=num)
-            for n in notes:
-                for i, t in enumerate(_pptx_paras(z.read(n)), 1):
-                    blocks.append({"loc": {"part": "notes", "slide": num(n), "para": i}, "text": t})
+            for no, (slide, notes) in enumerate(_pptx_slides(z), 1):
+                for i, t in enumerate(_pptx_paras(z.read(slide)), 1):
+                    blocks.append({"loc": {"part": "slide", "slide": no, "para": i}, "text": t})
+                if notes:
+                    for i, t in enumerate(_pptx_paras(z.read(notes)), 1):
+                        blocks.append({"loc": {"part": "notes", "slide": no, "para": i}, "text": t})
         return "pptx", [b for b in blocks if b["text"].strip()]
     if suf in (".pdf", ".doc", ".key", ".odt", ".rtf", ".pages"):
         sys.exit(f"{path.name}: convert to .txt / .md / .docx / .pptx first (e.g. pdftotext), then run extract on it")
@@ -138,27 +189,36 @@ SP = r"[ \u3000]*"
 ART = rf"(?P<dai>第{SP})?(?P<art>{NUM}){SP}条(?P<branch>(?:{SP}[の之]{SP}{NUM})*)(?![件約理])"
 PARA = rf"(?:{SP}(?:第{SP})?(?P<para>{NUM}){SP}(?P<punit>[項款]))?"
 ITEM = rf"(?:{SP}(?:第{SP})?[（(]?(?P<item>{NUM})[)）]?{SP}(?P<iunit>[号項项]))?"
+MORE_ITEM = re.compile(rf"^{SP}(?:及び|並びに|又は|若しくは|、|・|，|,|和|及|与|或者|以及){SP}第{SP}[（(]?(?P<item>{NUM})[)）]?{SP}(?P<iunit>[号项])")
+PARA_RANGE = re.compile(rf"^{SP}(?:から|ないし|乃至|〜|～|~|至){SP}第{SP}(?P<para>{NUM}){SP}[項款](?:{SP}(?:まで|止))?")
 MORE_PARA = re.compile(rf"^{SP}(?:及び|並びに|又は|若しくは|、|・|，|,|和|及|与|或者|以及){SP}第{SP}(?P<para>{NUM}){SP}(?P<punit>[項款])"
                        rf"(?:{SP}第{SP}[（(]?(?P<item>{NUM})[)）]?{SP}(?P<iunit>[号项]))?")
-TAIL = r"(?P<tail>(?:前段|後段|本文|ただし書き?|柱書き?|但书|前半段|后半段))?"
+TAIL = r"(?P<tail>(?:前段|後段|本文|ただし書き?|但し?書き?|柱書き?|但书|前半段|后半段))?"
 CITE = re.compile(rf"(?:(?P<same>同条|该条|本条)|{ART})" + PARA + ITEM + TAIL)
-RANGE_SEP = re.compile(rf"^{SP}(?:から|ないし|〜|～|~|至|－|-|–|—){SP}$")
+RANGE_SEP = re.compile(rf"^{SP}(?:から|ないし|乃至|〜|～|~|至|－|-|–|—){SP}$")
 RANGE_END = re.compile(rf"^{SP}(?:まで|止)")
-SAME_LAW = re.compile(r"(?<![一-鿿々])(?:同法|本法|该法|同法典|该法典|本法典)$|(?:この法律|同法律)$")
-NOT_LAW = re.compile(r"(?:^法|方法|手法|用法|文法|寸法|作法|技法|療法|疗法|製法|论法|論法|説法|说法|看法|办法|做法|違法|违法|合法|不法|適法|立法|司法|執法|执法|守法|護法|护法)$")
+SAME_LAW = re.compile(r"(?:(?<![一-鿿々])(?:同|本|该|該|当該)|この)(?P<kind>法律|法典|法|条例|規則|规则|施行令|令|条約|规定|办法)"
+                      r"(?P<deriv>施行令|施行規則)?$")
+NOT_LAW = re.compile(r"^(?:法|方法|手法|用法|文法|寸法|作法|技法|療法|疗法|製法|论法|論法|説法|说法|看法|办法|做法|"
+                     r"違法|违法|合法|不法|適法|立法|司法|執法|执法|守法|護法|护法|命令|法令|政令|省令|指令|号令|"
+                     r"[同本该該]法|この法律)$")
 SAME_ART = re.compile(rf"(?:同条|本条|该条){SP}$")
-LAW_SUFFIX = (r"(?:法律|法典|憲法|宪法|法|政令|省令|府令|規則|規程|条例|規約|条約|公约|協定|协定|"
+LAW_SUFFIX = (r"(?:法律|法典|憲法|宪法|施行令|施行規則|法|政令|省令|府令|令|規則|規程|条例|規約|条約|公约|協定|协定|"
               r"规定|规则|办法|细则|决定|解释|通则)")
-NAME_CHARS = r"[^\s、，,。．.；;：:\"'“”‘’「」『』《》〈〉（）()\[\]【】<>|*_#]"
+NAME_CHARS = r"[^0-9０-９\s、，,。．.；;：:\"'“”‘’「」『』《》〈〉（）()\[\]【】<>|*_#]"
 BRACKET_NAME = re.compile(rf"[《「『“〈]([^《》「」『』“”〈〉]{{2,60}})[》」』”〉]{SP}$")
 PLAIN_NAME = re.compile(rf"({NAME_CHARS}{{1,60}}?{LAW_SUFFIX}){SP}$")
 LAW_NUMBER = re.compile(r"[（(]((?:明治|大正|昭和|平成|令和)[^（）()]{1,20}?号)[^（）()]*[)）]" + SP + "$")
 PAREN_TAIL = re.compile(r"[（(][^（）()]{1,40}[)）]" + SP + "$")
+_OPEN = {"「": "」", "『": "』", "“": "”"}
 QUOTE_SPANS = re.compile(r"「[^「」]*」|『[^『』]*』|“[^“”]*”|\"[^\"\n]*\"")
 ALIAS_JP = re.compile(rf"([《「『]?{NAME_CHARS}{{2,60}}?{LAW_SUFFIX}[》」』]?)[（(][^（）()]*?以下{SP}[「『《“]([^」』》”]{{1,30}})[」』》”]{SP}(?:という|と略す|と呼ぶ)")
 ALIAS_CN = re.compile(rf"([《“]?{NAME_CHARS}{{2,60}}?{LAW_SUFFIX}[》”]?)[（(][^（）()]*?以下(?:简称|称){SP}[《“「]([^》”」]{{1,30}})[》”」]")
-JP_LEAD = re.compile(r"^(?:.*(?:について|に関して|において|によつて|によって|に基づき|に規定する|に定める|には|では|とは|又は|若しくは|及び|並びに|と|や|は|が|を|に|も|の(?=[一-鿿]{2})))?(?=[一-鿿゠-ヿ旧新])")
-CN_LEAD = re.compile(r"^(?:根据|依照|依据|按照|违反|适用|参见|参照|另见|详见|见|即|和|与|以及|及|或者|或|并|及其)+")
+# sentence words before a JP law name; never cut inside titles (に関する, の, 及び, における … are title words)
+JP_CUT = re.compile(r"(?:について|に関して|において|によつて|によって|に基づき|に基づく|に規定する|に定める|には|では|とは|"
+                    r"又は|若しくは|は|が|を|も|や|と)(?=[一-鿿゠-ヿ])")
+JP_JOIN = re.compile(r"(?:及び|並びに|・)(?=[一-鿿゠-ヿ])")
+CN_LEAD = re.compile(r"^(?:根据|依照|依据|按照|违反|适用|参见|参照|另见|详见|关于|对于|对(?!外)|由|在|按|见|即|和|与|以及|及其|及|或者|或|并)+")
 CN_FULL = "中华人民共和国"
 
 
@@ -167,15 +227,16 @@ def to_int(s: str) -> int | None:
 
 
 def law_key(name: str) -> str:
-    """Key to compare law names: NFKC, no spaces, no 中华人民共和国/日本国 prefix, no brackets."""
+    """Key to compare law names: NFKC, no spaces, no 中华人民共和国 prefix, no brackets,
+    simplified and Japanese character forms unified (环境保护法 = 環境保護法)."""
     s = unicodedata.normalize("NFKC", name or "")
     s = re.sub(r"\s+", "", s).strip("《》「」『』“”〈〉")
     s = re.sub(r"^(?:中华人民共和国|中華人民共和国)", "", s)
-    return s
+    return to_common(s)
 
 
 def guess_side(name: str, cites: list[dict]) -> str | None:
-    if name.startswith(CN_FULL) or to_common(name) != name and not re.search(r"[ぁ-ゟ゠-ヿ]", name):
+    if name.startswith((CN_FULL, "中華人民共和国")) or to_common(name) != name and not re.search(r"[ぁ-ゟ゠-ヿ]", name):
         return "CN"
     if re.search(r"[ぁ-ゟ゠-ヿ]", name):
         return "JP"
@@ -191,16 +252,20 @@ def guess_side(name: str, cites: list[dict]) -> str | None:
 
 def trim_name(raw: str) -> str:
     """Cut the words of the sentence that precede the law name."""
-    if re.search(r"[ぁ-ゟ]", raw) or not re.search(r"[\u4e00-\u9fff]", raw[:1] or "x"):
-        m = None
-        for m in JP_LEAD.finditer(raw):
-            pass
-        t = raw[m.end():] if m and m.end() < len(raw) else raw
-    else:
-        t = raw
+    t = raw
+    if re.search(r"[ぁ-ゟ]", t):
+        cuts = [m.end() for m in JP_CUT.finditer(t)]
+        if cuts:
+            t = t[cuts[-1]:]
+        # 民法及び刑法 -> 刑法, but 廃棄物の処理及び清掃に関する法律 stays whole
+        for m in reversed(list(JP_JOIN.finditer(t))):
+            if re.search(LAW_SUFFIX + "$", t[:m.start()]):
+                t = t[m.end():]
+                break
+        t = re.sub(r"^[ぁ-ゟ]+", "", t)   # たとえば民法, いわゆる独禁法
     t = CN_LEAD.sub("", t)
     # a CN name with 中华人民共和国 inside: start there (…依照中华人民共和国…法)
-    i = t.find(CN_FULL)
+    i = max(t.find(CN_FULL), t.find("中華人民共和国"))
     if i > 0:
         t = t[i:]
     return t if len(t) >= 2 else raw
@@ -217,8 +282,12 @@ def find_law_name(before: str) -> tuple[str | None, str | None, str]:
         m = PAREN_TAIL.search(before)   # （2018年修正） etc.
         if m and re.search(LAW_SUFFIX + r"$", before[:m.start()].rstrip()):
             before = before[:m.start()]
-    if SAME_LAW.search(before.rstrip()):
-        return None, number, "same"
+    m = SAME_LAW.search(before.rstrip())
+    if m:
+        return m.group("deriv"), number, "same"
+    m = PAREN_TAIL.search(before)   # 《民法典》(2020年修正)
+    if m and before[:m.start()].rstrip().endswith("》"):
+        before = before[:m.start()]
     m = BRACKET_NAME.search(before)
     if m:
         return m.group(1).strip(), number, "bracket:" + str(len(before) - m.start())
@@ -260,6 +329,20 @@ def cite_num(m: re.Match, last_art: str | None = None) -> dict | None:
     return out
 
 
+def quote_spans(text: str) -> list[tuple[int, int]]:
+    """Outermost 「…」『…』“…” spans, nesting-aware (a citation inside any of them is quoted text)."""
+    spans, stack = [], []
+    for i, ch in enumerate(text):
+        if ch in _OPEN:
+            stack.append((ch, i))
+        elif stack and ch == _OPEN[stack[-1][0]]:
+            _, j = stack.pop()
+            if not stack:
+                spans.append((j, i + 1))
+    spans += [(q.start(), q.end()) for q in re.finditer(r'"[^"\n]*"', text)]
+    return spans
+
+
 def quote_after(text: str, start: int, stop: int) -> tuple[str, int] | None:
     """First 「…」 / “…” after the citation, before the next citation and the end of the sentence."""
     seg = text[start:stop]
@@ -299,7 +382,7 @@ def extract_blocks(blocks: list[dict], default_law: str | None, aliases: dict) -
             aliases.setdefault(m.group(2), m.group(1).strip("《》「」『』“”"))
         for m in ALIAS_CN.finditer(text):
             aliases.setdefault(m.group(2), m.group(1).strip("《》「」『』“”"))
-        spans = [(q.start(), q.end()) for q in QUOTE_SPANS.finditer(text)]
+        spans = quote_spans(text)
         para_law = None
         prev_end = 0
         prev_cite = None
@@ -312,7 +395,8 @@ def extract_blocks(blocks: list[dict], default_law: str | None, aliases: dict) -
                 continue
             before = text[prev_end:m.start()]
             # range end: 第3条から第5条まで
-            if prev_cite is not None and RANGE_SEP.match(before) and m.group("dai") is not None and not m.group("same"):
+            if prev_cite is not None and RANGE_SEP.match(before) and not m.group("same") \
+                    and (m.group("dai") is not None or not prev_cite.get("_dai")):
                 prev_cite["article"]["num_to"] = n["num"]
                 prev_cite["text"] = text[prev_cite["_start"]:m.end()]
                 tail = RANGE_END.match(text[m.end():])
@@ -334,7 +418,14 @@ def extract_blocks(blocks: list[dict], default_law: str | None, aliases: dict) -
                 else:
                     start = prev_end + before.rfind(name) if name in before else m.start()
             elif how == "same":
-                law = dict(last_law, **{"from": "same"}) if last_law else {"name": None, "from": "unknown"}
+                if last_law:
+                    law = dict(last_law, **{"from": "same"})
+                    if name:   # 同法施行令
+                        law = {"name": last_law["name"] + name, "from": "same"}
+                elif default_law and not name:
+                    law = {"name": default_law, "from": "default"}
+                else:
+                    law = {"name": None, "from": "unknown"}
                 sm = SAME_LAW.search(before.rstrip())
                 start = prev_end + sm.start() if sm else m.start()
             elif m.group("same"):
@@ -367,24 +458,40 @@ def extract_blocks(blocks: list[dict], default_law: str | None, aliases: dict) -
                     art[f] = n[f]
             c = {"loc": b["loc"], "text": text[start:end], "law": law, "article": art,
                  "punit": n.get("punit"), "iunit": n.get("iunit"),
-                 "context": text[max(0, start - 20):min(len(text), end + 40)], "_start": start, "_end": end}
+                 "context": text[max(0, start - 20):min(len(text), end + 40)], "_start": start, "_end": end,
+                 "_dai": m.group("dai") is not None or bool(m.group("same"))}
             if quote:
                 c["quote"] = quote
             cites.append(c)
             prev_cite = c
             prev_end = end
-            # 第16条第1項及び第2項 / 第五条第一款、第二款: more paragraphs of the same article
+            # 第1項から第3項まで: one citation per paragraph
+            mr = PARA_RANGE.match(text[prev_end:]) if art.get("paragraph") and not art.get("item") else None
+            if mr and (to_int(mr.group("para")) or 0) > int(art["paragraph"]):
+                for k2 in range(int(art["paragraph"]) + 1, min(to_int(mr.group("para")), int(art["paragraph"]) + 50) + 1):
+                    cites.append(dict(c, article=dict(art, paragraph=str(k2)), law=dict(law)))
+                c["text"] = text[start:prev_end + mr.end()]
+                for x in cites[-(to_int(mr.group("para")) - int(art["paragraph"])):]:
+                    x["text"] = c["text"]
+                prev_end += mr.end()
+            # 第16条第1項及び第2項 / 第五条第一款、第二款 / 第14条第1号、第2号: more paragraphs or items
             while True:
                 mp = MORE_PARA.match(text[prev_end:])
-                if not mp or not art.get("paragraph"):
+                mi = None if mp else MORE_ITEM.match(text[prev_end:])
+                if mp and art.get("paragraph"):
+                    extra = {"num": art["num"], "paragraph": str(to_int(mp.group("para")))}
+                    if mp.group("item"):
+                        extra["item"] = str(to_int(mp.group("item")))
+                elif mi and art.get("item"):
+                    mp = mi
+                    extra = {k3: v for k3, v in art.items() if k3 in ("num", "paragraph", "supplementary")}
+                    extra["item"] = str(to_int(mi.group("item")))
+                else:
                     break
-                extra = {"num": art["num"], "paragraph": str(to_int(mp.group("para")))}
-                if mp.group("item"):
-                    extra["item"] = str(to_int(mp.group("item")))
                 s0 = prev_end + mp.group(0).find("第")
                 prev_end += mp.end()
                 cites.append({"loc": b["loc"], "text": text[s0:prev_end], "law": dict(law), "article": extra,
-                              "punit": mp.group("punit"), "iunit": mp.group("iunit"),
+                              "punit": mp.groupdict().get("punit") or c.get("punit"), "iunit": mp.group("iunit"),
                               "context": text[max(0, s0 - 20):min(len(text), prev_end + 40)],
                               "_start": s0, "_end": prev_end})
             if law.get("name"):
@@ -395,6 +502,7 @@ def extract_blocks(blocks: list[dict], default_law: str | None, aliases: dict) -
         c["id"] = f"C{i:03d}"
         c.pop("_start", None)
         c.pop("_end", None)
+        c.pop("_dai", None)
         if c.get("punit") is None:
             c.pop("punit")
         if c.get("iunit") is None:
@@ -470,7 +578,10 @@ class Laws:
             keys = [L.get("title"), L.get("law_number"), *(L.get("abbrev") or [])]
             for k in keys:
                 if k:
-                    self.by_key.setdefault(law_key(k), law)
+                    prev = self.by_key.setdefault(law_key(k), law)
+                    if prev is not law and k == L.get("title"):
+                        print(f"warning: two files for {k}; using the first ({(prev.get('law') or {}).get('version_effective_date')})",
+                              file=sys.stderr)
         for short, full in aliases.items():
             law = self.by_key.get(law_key(full))
             if law:
@@ -530,7 +641,7 @@ def _plain(s: str) -> str:
 def quote_status(quote: str, source: str, side: str) -> str:
     """exact / variant (same apart from simplified vs Japanese forms) / translation / mismatch."""
     src = _plain(source)
-    pieces = [p for p in re.split(r"(?:…+|⋯+|\.{3,}|（略）|\(略\)|〔略〕|中略|略)", quote) if _plain(p)]
+    pieces = [p for p in re.split(r"(?:…+|⋯+|\.{3,}|[（(〔]略[)）〕]|[（(〔]中略[)）〕]|中略)", quote) if _plain(p)]
     if not pieces:
         return "mismatch"
 
@@ -855,8 +966,10 @@ def cmd_list(args):
                 arts.append(c["article"])
         if args.order == "law":
             arts.sort(key=cite_sort)
-        whole = {a["num"] for a in arts if not (a.get("paragraph") or a.get("item") or a.get("num_to") or a.get("part"))}
-        return [a for a in arts if a["num"] not in whole or not (a.get("paragraph") or a.get("item") or a.get("part"))]
+        def k(a):
+            return (a["num"], bool(a.get("supplementary")))
+        whole = {k(a) for a in arts if not (a.get("paragraph") or a.get("item") or a.get("num_to") or a.get("part"))}
+        return [a for a in arts if k(a) not in whole or not (a.get("paragraph") or a.get("item") or a.get("part"))]
 
     cur_side = None
     if args.style == "table":
@@ -897,6 +1010,9 @@ def cmd_list(args):
                 url=S.get("web_url") or S.get("detail_url") or S.get("endpoint") or ""), ""]
             done = set()
             for a in arts:
+                if a.get("supplementary"):
+                    out += [cite_label(a, side, args.numerals, args.lang) + " " + T["suppl_not_printed"], ""]
+                    continue
                 rng = in_range(g["law"], a["num"], a["num_to"]) if a.get("num_to") else \
                     [x for x in [find_article(g["law"], a["num"])] if x]
                 if not rng:
@@ -976,6 +1092,7 @@ LABELS = {
         "appendix_version": "(この版の施行日 {date}、{status}。{db} から {retrieved} 取得。{url})",
         "appendix_no_file": "(条文を取得していないため本文なし)",
         "not_found": "(この版に見つかりません)",
+        "suppl_not_printed": "(附則の条文は載せていません)",
         "deleted": "削除",
         "msg": {
             "law_inferred_context": "法令名は同じ段落の直前の引用から推定",
@@ -1021,6 +1138,7 @@ LABELS = {
         "appendix_version": "(version in force from {date}, {status}; retrieved {retrieved} from {db}: {url})",
         "appendix_no_file": "(text not fetched)",
         "not_found": "(not found in this version)",
+        "suppl_not_printed": "(supplementary provisions are not printed)",
         "deleted": "deleted",
         "msg": {
             "law_inferred_context": "law taken from the previous citation in the paragraph",
@@ -1066,6 +1184,7 @@ LABELS = {
         "appendix_version": "（本版施行日期 {date}，{status}。{retrieved} 获取自{db}。{url}）",
         "appendix_no_file": "（未获取条文）",
         "not_found": "（本版中不存在）",
+        "suppl_not_printed": "（未收录附则条文）",
         "deleted": "删除",
         "msg": {
             "law_inferred_context": "法律名称根据同段前一处引用推定",
