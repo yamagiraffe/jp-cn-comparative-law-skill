@@ -47,11 +47,8 @@ flowchart LR
 
 ### Claude Web版・デスクトップ版
 
-> [!TIP]
-> コーディングエージェントを使ったことがない方は、[はじめての方へ](#はじめての方へ)で、手元のパソコンに Claude Code などを入れてこのスキルを使うまでを順に説明しています。Web版でも使えますが、対応条文探しに使う埋め込みモデルを手元で動かせるので、速く、トークンの消費も少なく済みます。
-
 > [!NOTE]
-> **Web版では、対応条文探しに埋め込みモデルを使えないことがあります。** その場合、絞り込みなしでAIが候補となる条文を全て読んで候補を探すため、**トークンの消費量が大きくなる可能性**があります。埋め込みが使えない場合には、実行前に見積もりを示して確認するので、許容できるか判断してください。継続して使う場合は、埋め込みモデルを手元で動かせる Claude Code などの導入がおすすめです。
+> Web版では、対応条文の候補探しに埋め込みモデルを使えないことが多く、その場合はAIが条文を読んで候補を選ぶためトークンを多く使います(始める前に推定量を示して確認します)。続けて使うなら、埋め込みモデルを手元で動かせる Claude Code などがおすすめです。コーディングエージェントが初めての方は[はじめての方へ](#はじめての方へ)を見てください。
 
 1. [Releases](https://github.com/yamagiraffe/jp-cn-comparative-law-skill/releases) から `jp-cn-comparative-law.plugin` をダウンロードする。
 2. claude.ai の左の一覧から「プラグイン」を開き、右上の「追加」→「プラグインをアップロード」で、そのファイルを選んで「アップロード」を押す。
@@ -110,10 +107,9 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 ## はじめての方へ
 
-ターミナルを使ったことがなくても、4ステップで始められます。手元のパソコンなら対応条文の候補探しに埋め込みモデルを使えるので、Web版より速く、トークンもずっと少なく済みます。
+ターミナルを使ったことがなくても、3ステップで始められます。手元のパソコンなら対応条文の候補探しに埋め込みモデルを使えるので、Web版より速く、トークンもずっと少なく済みます。Python などの準備は、エージェントを入れたあとで頼めます。
 
-1. **Python 3.10 以上を入れる。** [python.org](https://www.python.org/downloads/) からインストーラーを取得して実行します。Windows ではインストーラーの最初の画面で「Add python.exe to PATH」にチェックを入れ、macOS では終わったら「アプリケーション」→「Python 3.x」の「Install Certificates.command」をダブルクリックします。
-2. **Claude Code を入れる**(Claude の有料プランが必要)。ターミナル(macOS)か PowerShell(Windows)を開き、次を貼り付けて Enter を押します。
+1. **Claude Code を入れる**(Claude の有料プランが必要)。ターミナル(macOS)か PowerShell(Windows)を開き、次を貼り付けて Enter を押します。Windows では [Git for Windows](https://git-scm.com/downloads/win) も入れてください。
 
    ```sh
    # macOS, Linux
@@ -125,7 +121,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
    irm https://claude.ai/install.ps1 | iex
    ```
 
-3. **作業フォルダを作って Claude Code を起動する。** 報告はこのフォルダに保存されます。初回はブラウザで Claude アカウントにログインします。
+2. **作業フォルダを作って Claude Code を起動する。** 報告はこのフォルダに保存されます。初回はブラウザで Claude アカウントにログインします。
 
    ```sh
    mkdir jcl-work
@@ -133,14 +129,14 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
    claude
    ```
 
-4. **スキルを追加する。** Claude Code で次の2行を入力し、`/exit` で終了してから `claude` を起動し直します。
+3. **スキルを追加する。** Claude Code で次の2行を入力し、`/exit` で終了してから `claude` を起動し直します。
 
    ```
    /plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill
    /plugin install jcl@jcl
    ```
 
-あとは「jcl で埋め込みを使えるようにして」「日本の環境基本法と中国の生态环境法典の総則を比べて」のように頼むだけです。うまくいかないときは、エラーメッセージをそのままエージェントに貼り付けて聞いてください。
+あとは、まず「jcl を使えるように準備して。Python が入っているか確かめて、なければ入れ方を教えて。埋め込みモデルも使えるようにして」と頼み、準備ができたら「日本の環境基本法と中国の生态环境法典の総則を比べて」のように頼みます。うまくいかないときは、エラーメッセージをそのままエージェントに貼り付けて聞いてください。
 
 OS ごとの注意点、Codex の場合、困ったときの対処は [docs/getting-started.ja.md](docs/getting-started.ja.md) にまとめています。
 

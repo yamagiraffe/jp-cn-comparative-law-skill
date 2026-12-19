@@ -30,13 +30,11 @@
 <ul>
   <li>电脑(macOS 13 及以上、Windows 10/11、Linux)和网络连接,能够访问 <code>laws.e-gov.go.jp</code>、<code>flk.npc.gov.cn</code>、<code>flkoss.obs-bj2.cucloud.cn</code>(如学校网络有限制,请先确认)。</li>
   <li>付费 AI 服务:Claude(Pro、Max、Team 或 Enterprise),或使用 Codex 时的 ChatGPT(Plus 及以上)。</li>
-  <li>Python 3.10 及以上。使用 embedding 模型时需约 3GB 可用空间。</li>
+  <li>Python 3.10 及以上(没有的话,第 2 步中智能体会告诉你如何安装)。使用嵌入模型时需约 3GB 可用空间。</li>
 </ul>
 
-<h2>1. 安装 Python(已安装可跳过)</h2>
-<p>在终端(Windows 为 PowerShell)运行 <code>python3 --version</code>(Windows 为 <code>py --version</code>),显示 3.10 及以上即可。否则从 <code>python.org</code> 安装 3.12 或 3.13。<b>macOS:</b>安装后双击“应用程序”→“Python 3.x”中的“Install Certificates.command”。<b>Windows:</b>在安装程序首页勾选“Add python.exe to PATH”。</p>
 
-<h2>2. 安装并启动 Claude Code</h2>
+<h2>1. 安装并启动 Claude Code</h2>
 <div class="grid">
 <div>macOS / Linux(终端)<span class="cmd">curl -fsSL https://claude.ai/install.sh | bash</span></div>
 <div>Windows(PowerShell)<span class="cmd">irm https://claude.ai/install.ps1 | iex</span></div>
@@ -45,17 +43,17 @@
 <span class="cmd">mkdir jcl-work
 cd jcl-work
 claude</span>
-<p class="note">使用 Codex 时:用 <code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code>(Windows 为 <code>powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"</code>)安装,在同一文件夹运行 <code>codex</code>。获取法律所需的网络设置,智能体会在第 3 步说明。</p>
+<p class="note">使用 Codex 时:用 <code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code>(Windows 为 <code>powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"</code>)安装,在同一文件夹运行 <code>codex</code>。获取法律所需的网络设置,智能体会在第 2 步说明。</p>
 
-<h2>3. 让智能体安装 zip</h2>
+<h2>2. 让智能体安装 zip</h2>
 <p>zip 放在“下载”文件夹即可,无需解压(如已被自动解压,请说“下载文件夹里的 jcl-plugin 文件夹”)。在 Claude Code 的输入框中输入:</p>
 <span class="ask">安装下载文件夹里的 jcl-trial-0.11.0.zip</span>
-<p>智能体会把它解压到主文件夹下的 <code>jcl-plugin</code> 并注册技能(<b>请勿删除该文件夹</b>)。询问是否允许执行命令时,请确认内容后允许。完成后用 <code>/exit</code> 退出,再运行 <code>claude</code> 重新启动(Codex 为 <code>/quit</code> 后运行 <code>codex</code>)。以后每次:打开终端,<code>cd jcl-work</code>,然后 <code>claude</code>。</p>
+<p>智能体会把它解压到主文件夹下的 <code>jcl-plugin</code> 并注册技能(<b>请勿删除该文件夹</b>)。询问是否允许执行命令时,请确认内容后允许。如果智能体请你自己安装 Python:<b>macOS</b> 安装后双击“应用程序”→“Python 3.x”中的“Install Certificates.command”;<b>Windows</b> 在安装程序首页勾选“Add python.exe to PATH”。完成后用 <code>/exit</code> 退出,再运行 <code>claude</code> 重新启动(Codex 为 <code>/quit</code> 后运行 <code>codex</code>)。以后每次:打开终端,<code>cd jcl-work</code>,然后 <code>claude</code>。</p>
 
-<h2>4. Embedding 模型(可选,推荐)</h2>
-<p>用本地的 <b>embedding 模型</b>查找对应条文的候选,速度快,几乎不产生费用。安装结束时智能体会询问是否准备。默认是通用多语言模型 <code>multilingual-e5-large</code>(<b>约 2.2GB</b>,只需下载一次,视网络可能需要几十分钟)。<b>不准备也能比较。</b>这时由模型阅读条文来挑选候选,会消耗较多 token(AI 服务用量),因此智能体<b>会在开始前给出预估 token 数并征得您的同意</b>。以后也可以说“为 jcl 准备 embedding”。</p>
+<h2>3. 嵌入模型(可选,推荐)</h2>
+<p>用本地的 <b>嵌入模型</b>查找对应条文的候选,速度快,几乎不产生费用。安装结束时智能体会询问是否准备。默认是通用多语言模型 <code>multilingual-e5-large</code>(<b>约 2.2GB</b>,只需下载一次,视网络可能需要几十分钟)。<b>不准备也能比较。</b>这时由模型阅读条文来挑选候选,会消耗较多 token(AI 服务用量),因此智能体<b>会在开始前给出预估 token 数并征得您的同意</b>。以后也可以说“为 jcl 准备 embedding”。</p>
 
-<h2>5. 试用</h2>
+<h2>4. 试用</h2>
 <div class="grid"><span class="ask">中国的环境保护法还有效吗?</span><span class="ask">比较日本《环境基本法》和中国《生态环境法典》的总则</span></div>
 <p>一次比较需要几分钟到几十分钟。报告(Markdown 文件)保存在 <code>jcl-work</code> 中。用中文提问,智能体就用中文回答并撰写报告。</p>
 
@@ -63,7 +61,7 @@ claude</span>
 <ul>
   <li>报告是 AI 的输出。条文按原文引用,把握不足之处标注“需确认”,译文标注“参考译文(非官方)”,但结论请务必对照原文确认。</li>
   <li>无法访问官方数据库时,技能会停止,不会改用网络搜索。请检查网络限制。</li>
-  <li><code>CERTIFICATE_VERIFY_FAILED</code>(macOS):运行第 1 步的“Install Certificates.command”。找不到 <code>python3</code> 或 <code>claude</code>:重新打开终端。其他问题:把错误信息直接粘贴给智能体询问。</li>
+  <li><code>CERTIFICATE_VERIFY_FAILED</code>(macOS):运行第 2 步提到的“Install Certificates.command”。找不到 <code>python3</code> 或 <code>claude</code>:重新打开终端。其他问题:把错误信息直接粘贴给智能体询问。</li>
 </ul>
 
 <div class="contact">意见与问题反馈:________________________________(请附上截图和您输入的请求)</div>
