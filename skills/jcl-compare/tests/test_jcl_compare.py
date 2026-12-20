@@ -1092,6 +1092,63 @@ class Packaging(unittest.TestCase):
             self.assertIn(f"jcl-trial-{version}.zip", h.read_text(encoding="utf-8"), h.name)
 
 
+class InstallDocs(unittest.TestCase):
+    """利用者向け手順書の導入コマンドが正本 docs/install-commands.json と一致すること(公式との照合は週1の Action)。"""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(REPO / "docs"))
+        import check_install
+        cls.ci = check_install
+        cls.spec = check_install.load_spec()
+
+    def test_docs_match_spec(self):
+        self.assertEqual(self.ci.check_docs(self.spec), [])
+
+    def test_spec_is_consistent(self):
+        ids = [c["id"] for c in self.spec["commands"]] + [f["id"] for f in self.spec["facts"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        for c in self.spec["commands"]:
+            self.assertIn(c["official"]["source"], self.spec["sources"], c["id"])
+            self.assertTrue(c["docs"], c["id"])
+        for f in self.spec["facts"]:
+            self.assertIn(f["source"], self.spec["sources"], f["id"])
+        for rel in self.spec["docs"]:
+            self.assertTrue((REPO / rel).exists(), rel)
+
+    def test_detects_unregistered_command(self):
+        spec = copy.deepcopy(self.spec)
+        c = next(c for c in spec["commands"] if c["id"] == "claude-install-unix")
+        c["text"] = c["text"].replace("| bash", "| sh")  # 正本だけ変えると、手順書との不一致として出る
+        problems = self.ci.check_docs(spec)
+        self.assertTrue(any("がない" in p for p in problems), problems)
+        self.assertTrue(any("正本にない" in p for p in problems), problems)
+
+    def test_official_check_with_fake_pages(self):
+        pages = {url: "" for url in self.spec["sources"].values()}
+        for c in self.spec["commands"]:
+            exp = c["official"].get("expect", c["text"])
+            pages[self.spec["sources"][c["official"]["source"]]] += "\n" + "\n".join(exp if isinstance(exp, list) else [exp])
+        for f in self.spec["facts"]:
+            pages[self.spec["sources"][f["source"]]] += "\n" + "\n".join(f["expect"] if isinstance(f["expect"], list) else [f["expect"]])
+        drift, unreachable = self.ci.check_official(self.spec, fetcher=lambda u: (200, pages[u]))
+        self.assertEqual((drift, unreachable), ([], []))
+        plans = self.spec["sources"]["claude-setup"]
+        pages[plans] = pages[plans].replace("Pro, Max, Ultra", "Pro, Max")
+        drift, _ = self.ci.check_official(self.spec, fetcher=lambda u: (200, pages[u]))
+        self.assertTrue(any("claude-plans" in d for d in drift), drift)
+        drift, unreachable = self.ci.check_official(self.spec, fetcher=lambda u: (503, ""))
+        self.assertEqual(drift, [])
+        self.assertEqual(len(unreachable), len(self.spec["sources"]))
+
+    def test_link_skip(self):
+        skip = ["github.com/yamagiraffe/jp-cn-comparative-law-skill", "huggingface.co"]
+        self.assertTrue(self.ci._skipped("https://github.com/yamagiraffe/jp-cn-comparative-law-skill/issues", skip))
+        self.assertFalse(self.ci._skipped("https://github.com/yamagiraffe/jp-cn-comparative-law-skill-x", skip))
+        self.assertTrue(self.ci._skipped("https://cdn-lfs.huggingface.co/x", skip))
+        self.assertFalse(self.ci._skipped("https://github.com/openai/codex", skip))
+
+
 
 @unittest.skipUnless(JP_TAIKI.exists() and CN_CODE.exists(), "fixtures missing")
 class Narrowing(unittest.TestCase):

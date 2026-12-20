@@ -88,6 +88,7 @@ Humans decide two things: what to build (an approved plan) and whether it ships 
 - **Done** = all five test commands above pass. A Stop/SubagentStop hook (`.claude/hooks/stop-tests.sh`) runs them whenever `skills/` has uncommitted changes and sends you back on failure; after 3 consecutive failures it lets you stop — report the failure instead of weakening tests.
 - **Branches**: work on `agent/<plan-name>`, commit per task, never push, merge, release or publish without being asked.
 - **Review**: before reporting a task done, have a separate agent review the diff and fix or explain each finding.
+- **Install docs**: install commands shown to users (README「はじめての方へ」/quick start, `docs/getting-started.*`, `trial/handout.*`, `trial/INSTALL.md`) are registered in `docs/install-commands.json`; the `InstallDocs` tests keep the docs and that file identical. `.github/workflows/install-watch.yml` runs `docs/check_install.py` weekly against the official pages (commands and facts such as required plans) and link targets, and opens an Issue on drift. When changing an install step, edit the JSON and every listed doc together.
 - **Recurring**: `/loop /next-task` advances an approved plan one task per iteration; `/loop 12h /api-watch` checks that the live e-Gov and flk APIs still fetch and parse (the flk API is undocumented).
 
 ## Conventions
