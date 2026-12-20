@@ -1,34 +1,26 @@
 {
   "$comment": "利用者向け手順書に載せる導入コマンドの正本。手順書のコマンドを変えるときはここも直す(test_jcl_compare.py の InstallDocs が手順書との一致を確かめる)。official は公式の出典で、docs/check_install.py が週1回(.github/workflows/install-watch.yml)そこに expect の文字列が残っているかを確かめ、ずれたら Issue を立てる。facts は手順書が前提にしている公式の記述(プラン・動作環境など)。",
-  "docs": [
-    "README.md",
-    "README.ja.md",
-    "README.zh-CN.md",
-    "docs/getting-started.md",
-    "docs/getting-started.ja.md",
-    "docs/getting-started.zh-CN.md",
-    "trial/handout.en.html",
-    "trial/handout.ja.html",
-    "trial/handout.zh-CN.html",
-    "trial/INSTALL.md"
-  ],
+  "docs": ["README.md", "README.ja.md", "README.zh-CN.md", "docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md", "trial/handout.en.html", "trial/handout.ja.html", "trial/handout.zh-CN.html", "trial/INSTALL.md"],
   "watch_patterns": [
     "install\\.(sh|ps1|cmd)\\b",
     "plugin marketplace add [\\w~./\"$-]",
     "plugin install [\\w~./-]",
     "codex plugin add [\\w~./-]",
     "extensions install [\\w~./-]",
-    "npx skills add [\\w~./-]"
+    "npx skills add [\\w~./-]",
+    "plugin marketplace (update|remove) [\\w~./-]",
+    "plugin update [\\w~./-]"
   ],
   "sources": {
     "claude-setup": "https://code.claude.com/docs/en/setup.md",
-    "claude-plugins": "https://code.claude.com/docs/en/discover-plugins.md",
+    "claude-plugins": "https://code.claude.com/docs/en/plugins/install.md",
     "codex-readme": "https://raw.githubusercontent.com/openai/codex/main/README.md",
     "codex-plugin-cli": "https://raw.githubusercontent.com/openai/codex/main/codex-rs/cli/src/plugin_cmd.rs",
     "codex-marketplace-cli": "https://raw.githubusercontent.com/openai/codex/main/codex-rs/cli/src/marketplace_cmd.rs",
     "codex-config-schema": "https://raw.githubusercontent.com/openai/codex/main/codex-rs/core/config.schema.json",
     "gemini-extensions": "https://raw.githubusercontent.com/google-gemini/gemini-cli/main/docs/extensions/index.md",
-    "skills-cli": "https://raw.githubusercontent.com/vercel-labs/skills/main/README.md"
+    "skills-cli": "https://raw.githubusercontent.com/vercel-labs/skills/main/README.md",
+    "claude-plugin-cli": "https://code.claude.com/docs/en/plugins/cli-reference.md"
   },
   "commands": [
     {
@@ -58,25 +50,25 @@
     {
       "id": "claude-marketplace-add",
       "text": "/plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill",
-      "official": {"source": "claude-plugins", "expect": "/plugin marketplace add"},
+      "official": {"source": "claude-plugins", "expect": "/plugin marketplace add anthropics/claude-plugins-official"},
       "docs": ["README.md", "README.ja.md", "README.zh-CN.md", "docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md"]
     },
     {
       "id": "claude-plugin-install",
       "text": "/plugin install jcl@jcl",
-      "official": {"source": "claude-plugins", "expect": "/plugin install"},
+      "official": {"source": "claude-plugins", "expect": "/plugin install <plugin>@<marketplace>"},
       "docs": ["README.md", "README.ja.md", "README.zh-CN.md", "docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md", "trial/INSTALL.md"]
     },
     {
       "id": "codex-marketplace-add",
       "text": "codex plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill",
-      "official": {"source": "codex-marketplace-cli", "expect": "codex plugin marketplace add"},
+      "official": {"source": "codex-marketplace-cli", "expect": "codex plugin marketplace add owner/repo"},
       "docs": ["README.md", "README.ja.md", "README.zh-CN.md", "docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md"]
     },
     {
       "id": "codex-plugin-add",
       "text": "codex plugin add jcl@jcl",
-      "official": {"source": "codex-plugin-cli", "expect": "codex plugin add"},
+      "official": {"source": "codex-plugin-cli", "expect": "codex plugin add sample@debug"},
       "docs": ["README.md", "README.ja.md", "README.zh-CN.md", "docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md", "trial/INSTALL.md"]
     },
     {
@@ -88,25 +80,34 @@
     {
       "id": "npx-skills-add",
       "text": "npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g",
-      "official": {"source": "skills-cli", "expect": ["npx skills add", "--skill", "-g"]},
+      "official": {"source": "skills-cli", "expect": ["npx skills add vercel-labs/agent-skills --skill", "pass `-g` for user-wide installs"]},
+      "docs": ["README.md", "README.ja.md", "README.zh-CN.md"]
+    },
+    {
+      "id": "npx-skills-add-agent",
+      "text": "npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor",
+      "official": {"source": "skills-cli", "expect": ["--skill web-design-guidelines -a claude-code"]},
       "docs": ["README.md", "README.ja.md", "README.zh-CN.md"]
     },
     {
       "id": "trial-claude-marketplace-add",
       "text": "claude plugin marketplace add ~/jcl-plugin",
-      "official": {"source": "claude-plugins", "expect": "claude plugin marketplace add"},
+      "official": {"source": "claude-plugins", "expect": "claude plugin marketplace add anthropics/claude-plugins-official"},
       "docs": ["trial/INSTALL.md"]
     },
     {
       "id": "trial-claude-plugin-install",
       "text": "claude plugin install jcl@jcl --scope user",
-      "official": {"source": "claude-plugins", "expect": ["claude plugin install", "--scope"]},
+      "official": {
+        "source": "claude-plugin-cli",
+        "expect": ["claude plugin install <plugin> [options]", "Installation scope: `user`, `project`, or `local`"]
+      },
       "docs": ["trial/INSTALL.md"]
     },
     {
       "id": "trial-claude-slash-marketplace-add",
       "text": "/plugin marketplace add ~/jcl-plugin",
-      "official": {"source": "claude-plugins", "expect": "/plugin marketplace add"},
+      "official": {"source": "claude-plugins", "expect": "/plugin marketplace add ./my-marketplace"},
       "docs": ["trial/INSTALL.md"]
     },
     {
@@ -118,7 +119,25 @@
     {
       "id": "trial-npx-skills-add",
       "text": "npx skills add ~/jcl-plugin --skill '*' -g",
-      "official": {"source": "skills-cli", "expect": ["npx skills add", "local paths"]},
+      "official": {"source": "skills-cli", "expect": ["Install skills from git repos, URLs, or local paths", "pass `-g` for user-wide installs"]},
+      "docs": ["trial/INSTALL.md"]
+    },
+    {
+      "id": "trial-claude-marketplace-update",
+      "text": "claude plugin marketplace update jcl",
+      "official": {"source": "claude-plugin-cli", "expect": "plugin marketplace update"},
+      "docs": ["trial/INSTALL.md"]
+    },
+    {
+      "id": "trial-claude-plugin-update",
+      "text": "claude plugin update jcl@jcl",
+      "official": {"source": "claude-plugin-cli", "expect": "claude plugin update <plugin> [options]"},
+      "docs": ["trial/INSTALL.md"]
+    },
+    {
+      "id": "trial-claude-marketplace-remove",
+      "text": "claude plugin marketplace remove jcl",
+      "official": {"source": "claude-plugin-cli", "expect": "claude plugin marketplace remove your-marketplace"},
       "docs": ["trial/INSTALL.md"]
     }
   ],

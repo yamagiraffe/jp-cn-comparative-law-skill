@@ -1140,6 +1140,22 @@ class InstallDocs(unittest.TestCase):
         drift, unreachable = self.ci.check_official(self.spec, fetcher=lambda u: (503, ""))
         self.assertEqual(drift, [])
         self.assertEqual(len(unreachable), len(self.spec["sources"]))
+        drift, unreachable = self.ci.check_official(self.spec, fetcher=lambda u: (404, ""))
+        self.assertEqual(len(drift), len(self.spec["sources"]))  # 出典の移転はずれとして知らせる
+        self.assertEqual(unreachable, [])
+
+    def test_extended_command_is_not_covered(self):
+        base = "curl -fsSL https://claude.ai/install.sh | bash"
+        self.assertEqual(self.ci._occurrences(base + " -s stable", base), [])
+        self.assertEqual(self.ci._occurrences(f"`{base}`(Windows", base), [(1, 1 + len(base))])
+        self.assertEqual(self.ci._occurrences(base + "   # macOS", base), [(0, len(base))])
+
+    def test_command_outside_its_docs(self):
+        spec = copy.deepcopy(self.spec)
+        c = next(c for c in spec["commands"] if c["id"] == "gemini-extension-install")
+        c["docs"] = ["README.md"]
+        problems = self.ci.check_docs(spec)
+        self.assertTrue(any("README.ja.md" in p and "docs に" in p for p in problems), problems)
 
     def test_link_skip(self):
         skip = ["github.com/yamagiraffe/jp-cn-comparative-law-skill", "huggingface.co"]
