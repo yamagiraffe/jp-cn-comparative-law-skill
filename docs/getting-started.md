@@ -23,7 +23,7 @@ Candidates from embeddings are less precise than those a model picks by reading 
 - A computer: macOS 13 or later, Windows 10 (1809 or later) or 11, or Linux (Ubuntu 20.04 or later, etc.), with at least 4 GB of RAM. For embeddings, keep about 3 GB of disk free (models range from about 0.2 to 2.2 GB, and the default model may change).
 - An internet connection. Laws come from the e-Gov Law API (`laws.e-gov.go.jp`) and the National Database of Laws and Regulations (`flk.npc.gov.cn`, `flkoss.obs-bj2.cucloud.cn`), and the embedding model is downloaded once from Hugging Face (`huggingface.co` and related hosts). If your university or company network restricts these sites, ask your administrator.
 - A paid AI account, one of:
-  - Claude Code: a Claude Pro, Max, Team or Enterprise plan, or an Anthropic Console account (the free plan does not include Claude Code)
+  - Claude Code: a Claude Pro, Max, Ultra, Team or Enterprise plan, or an Anthropic Console account (the free plan does not include Claude Code)
   - Codex: a ChatGPT Plus, Pro, Business, Edu or Enterprise plan
 
 The skills also need Python 3.10 or later. You'll ask the agent to set that up in step 4.

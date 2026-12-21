@@ -1,0 +1,192 @@
+{
+  "$comment": "利用者向け手順書に載せる導入コマンドの正本。手順書のコマンドを変えるときはここも直す(test_jcl_compare.py の InstallDocs が手順書との一致を確かめる)。official は公式の出典で、docs/check_install.py が週1回(.github/workflows/install-watch.yml)そこに expect の文字列が残っているかを確かめ、ずれたら Issue を立てる。facts は手順書が前提にしている公式の記述(プラン・動作環境など)。",
+  "docs": ["README.md", "README.ja.md", "README.zh-CN.md", "docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md", "trial/handout.en.html", "trial/handout.ja.html", "trial/handout.zh-CN.html", "trial/INSTALL.md"],
+  "watch_patterns": [
+    "install\\.(sh|ps1|cmd)\\b",
+    "plugin marketplace add [\\w~./\"$-]",
+    "plugin install [\\w~./-]",
+    "codex plugin add [\\w~./-]",
+    "extensions install [\\w~./-]",
+    "npx skills add [\\w~./-]",
+    "plugin marketplace (update|remove) [\\w~./-]",
+    "plugin update [\\w~./-]"
+  ],
+  "sources": {
+    "claude-setup": "https://code.claude.com/docs/en/setup.md",
+    "claude-plugins": "https://code.claude.com/docs/en/plugins/install.md",
+    "codex-readme": "https://raw.githubusercontent.com/openai/codex/main/README.md",
+    "codex-plugin-cli": "https://raw.githubusercontent.com/openai/codex/main/codex-rs/cli/src/plugin_cmd.rs",
+    "codex-marketplace-cli": "https://raw.githubusercontent.com/openai/codex/main/codex-rs/cli/src/marketplace_cmd.rs",
+    "codex-config-schema": "https://raw.githubusercontent.com/openai/codex/main/codex-rs/core/config.schema.json",
+    "gemini-extensions": "https://raw.githubusercontent.com/google-gemini/gemini-cli/main/docs/extensions/index.md",
+    "skills-cli": "https://raw.githubusercontent.com/vercel-labs/skills/main/README.md",
+    "claude-plugin-cli": "https://code.claude.com/docs/en/plugins/cli-reference.md"
+  },
+  "commands": [
+    {
+      "id": "claude-install-unix",
+      "text": "curl -fsSL https://claude.ai/install.sh | bash",
+      "official": {"source": "claude-setup"},
+      "docs": ["README.md", "README.ja.md", "README.zh-CN.md", "docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md", "trial/handout.en.html", "trial/handout.ja.html", "trial/handout.zh-CN.html"]
+    },
+    {
+      "id": "claude-install-windows",
+      "text": "irm https://claude.ai/install.ps1 | iex",
+      "official": {"source": "claude-setup"},
+      "docs": ["README.md", "README.ja.md", "README.zh-CN.md", "docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md", "trial/handout.en.html", "trial/handout.ja.html", "trial/handout.zh-CN.html"]
+    },
+    {
+      "id": "codex-install-unix",
+      "text": "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+      "official": {"source": "codex-readme"},
+      "docs": ["docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md", "trial/handout.en.html", "trial/handout.ja.html", "trial/handout.zh-CN.html"]
+    },
+    {
+      "id": "codex-install-windows",
+      "text": "powershell -ExecutionPolicy ByPass -c \"irm https://chatgpt.com/codex/install.ps1 | iex\"",
+      "official": {"source": "codex-readme"},
+      "docs": ["docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md", "trial/handout.en.html", "trial/handout.ja.html", "trial/handout.zh-CN.html"]
+    },
+    {
+      "id": "claude-marketplace-add",
+      "text": "/plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill",
+      "official": {"source": "claude-plugins", "expect": "/plugin marketplace add anthropics/claude-plugins-official"},
+      "docs": ["README.md", "README.ja.md", "README.zh-CN.md", "docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md"]
+    },
+    {
+      "id": "claude-plugin-install",
+      "text": "/plugin install jcl@jcl",
+      "official": {"source": "claude-plugins", "expect": "/plugin install <plugin>@<marketplace>"},
+      "docs": ["README.md", "README.ja.md", "README.zh-CN.md", "docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md", "trial/INSTALL.md"]
+    },
+    {
+      "id": "codex-marketplace-add",
+      "text": "codex plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill",
+      "official": {"source": "codex-marketplace-cli", "expect": "codex plugin marketplace add owner/repo"},
+      "docs": ["README.md", "README.ja.md", "README.zh-CN.md", "docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md"]
+    },
+    {
+      "id": "codex-plugin-add",
+      "text": "codex plugin add jcl@jcl",
+      "official": {"source": "codex-plugin-cli", "expect": "codex plugin add sample@debug"},
+      "docs": ["README.md", "README.ja.md", "README.zh-CN.md", "docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md", "trial/INSTALL.md"]
+    },
+    {
+      "id": "gemini-extension-install",
+      "text": "gemini extensions install https://github.com/yamagiraffe/jp-cn-comparative-law-skill",
+      "official": {"source": "gemini-extensions", "expect": "gemini extensions install"},
+      "docs": ["README.md", "README.ja.md", "README.zh-CN.md"]
+    },
+    {
+      "id": "npx-skills-add",
+      "text": "npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g",
+      "official": {"source": "skills-cli", "expect": ["npx skills add vercel-labs/agent-skills --skill", "pass `-g` for user-wide installs"]},
+      "docs": ["README.md", "README.ja.md", "README.zh-CN.md"]
+    },
+    {
+      "id": "npx-skills-add-agent",
+      "text": "npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor",
+      "official": {"source": "skills-cli", "expect": ["--skill web-design-guidelines -a claude-code"]},
+      "docs": ["README.md", "README.ja.md", "README.zh-CN.md"]
+    },
+    {
+      "id": "trial-claude-marketplace-add",
+      "text": "claude plugin marketplace add ~/jcl-plugin",
+      "official": {"source": "claude-plugins", "expect": "claude plugin marketplace add anthropics/claude-plugins-official"},
+      "docs": ["trial/INSTALL.md"]
+    },
+    {
+      "id": "trial-claude-plugin-install",
+      "text": "claude plugin install jcl@jcl --scope user",
+      "official": {
+        "source": "claude-plugin-cli",
+        "expect": ["claude plugin install <plugin> [options]", "Installation scope: `user`, `project`, or `local`"]
+      },
+      "docs": ["trial/INSTALL.md"]
+    },
+    {
+      "id": "trial-claude-slash-marketplace-add",
+      "text": "/plugin marketplace add ~/jcl-plugin",
+      "official": {"source": "claude-plugins", "expect": "/plugin marketplace add ./my-marketplace"},
+      "docs": ["trial/INSTALL.md"]
+    },
+    {
+      "id": "trial-codex-marketplace-add",
+      "text": "codex plugin marketplace add ~/jcl-plugin",
+      "official": {"source": "codex-marketplace-cli", "expect": "codex plugin marketplace add ./path/to/marketplace"},
+      "docs": ["trial/INSTALL.md"]
+    },
+    {
+      "id": "trial-npx-skills-add",
+      "text": "npx skills add ~/jcl-plugin --skill '*' -g",
+      "official": {"source": "skills-cli", "expect": ["Install skills from git repos, URLs, or local paths", "pass `-g` for user-wide installs"]},
+      "docs": ["trial/INSTALL.md"]
+    },
+    {
+      "id": "trial-claude-marketplace-update",
+      "text": "claude plugin marketplace update jcl",
+      "official": {"source": "claude-plugin-cli", "expect": "plugin marketplace update"},
+      "docs": ["trial/INSTALL.md"]
+    },
+    {
+      "id": "trial-claude-plugin-update",
+      "text": "claude plugin update jcl@jcl",
+      "official": {"source": "claude-plugin-cli", "expect": "claude plugin update <plugin> [options]"},
+      "docs": ["trial/INSTALL.md"]
+    },
+    {
+      "id": "trial-claude-marketplace-remove",
+      "text": "claude plugin marketplace remove jcl",
+      "official": {"source": "claude-plugin-cli", "expect": "claude plugin marketplace remove your-marketplace"},
+      "docs": ["trial/INSTALL.md"]
+    }
+  ],
+  "facts": [
+    {
+      "id": "claude-plans",
+      "source": "claude-setup",
+      "expect": "Claude Code requires a Pro, Max, Ultra, Team, Enterprise, or Console account",
+      "used_in": "Claude Code に要るプラン(docs/getting-started.*「必要なもの」、trial/handout.*)"
+    },
+    {
+      "id": "claude-system-requirements",
+      "source": "claude-setup",
+      "expect": ["macOS 13.0+", "Windows 10 1809+", "Ubuntu 20.04+", "4 GB+ RAM"],
+      "used_in": "動作環境(docs/getting-started.*「必要なもの」)"
+    },
+    {
+      "id": "claude-git-for-windows-optional",
+      "source": "claude-setup",
+      "expect": "Installing [Git for Windows](https://git-scm.com/downloads/win) is optional",
+      "used_in": "Windows で Git for Windows を入れる理由の説明(README・docs/getting-started.*・trial/handout.*。Claude Code には任意だが、スキルの bash コマンドのために勧めている)"
+    },
+    {
+      "id": "codex-plans",
+      "source": "codex-readme",
+      "expect": "Plus, Pro, Business, Edu, or Enterprise plan",
+      "used_in": "Codex に要るプラン(docs/getting-started.*、trial/handout.*)"
+    },
+    {
+      "id": "codex-sign-in",
+      "source": "codex-readme",
+      "expect": "Sign in with ChatGPT",
+      "used_in": "Codex のサインイン手順(docs/getting-started.*)"
+    },
+    {
+      "id": "codex-network-access",
+      "source": "codex-config-schema",
+      "expect": ["\"sandbox_workspace_write\"", "\"network_access\""],
+      "used_in": "Codex のネットワーク設定 [sandbox_workspace_write] network_access = true(docs/getting-started.*、trial/INSTALL.md)"
+    }
+  ],
+  "$link_skip": "リンク切れを調べないもの。この非公開リポジトリ自体(公開までは外から 404)、バッジ、法令APIと埋め込みモデルの取得先(手順書ではホスト名として挙げているだけ)。",
+  "link_skip": [
+    "github.com/yamagiraffe/jp-cn-comparative-law-skill",
+    "img.shields.io",
+    "laws.e-gov.go.jp",
+    "flk.npc.gov.cn",
+    "flkoss.obs-bj2.cucloud.cn",
+    "huggingface.co",
+    "localhost"
+  ]
+}

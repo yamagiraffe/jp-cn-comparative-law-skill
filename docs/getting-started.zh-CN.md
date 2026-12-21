@@ -23,7 +23,7 @@
 - 电脑:macOS 13 及以上,Windows 10(1809 及以上)或 11,Linux(Ubuntu 20.04 及以上等),内存 4GB 以上。使用嵌入模型时请预留约 3GB 磁盘空间(模型视所选约 0.2~2.2GB,默认模型今后可能更换)。
 - 网络连接:法规从 e-Gov 法令 API(`laws.e-gov.go.jp`)和国家法律法规数据库(`flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn`)获取,嵌入模型仅首次从 Hugging Face(`huggingface.co` 等)下载。如果所在大学或单位的网络限制访问这些网站,请咨询管理员。
 - 付费 AI 服务账号(任选其一)
-  - Claude Code:Claude 的 Pro、Max、Team、Enterprise 套餐,或 Anthropic Console 账号(免费套餐不能使用 Claude Code)
+  - Claude Code:Claude 的 Pro、Max、Ultra、Team、Enterprise 套餐,或 Anthropic Console 账号(免费套餐不能使用 Claude Code)
   - Codex:ChatGPT 的 Plus、Pro、Business、Edu、Enterprise 套餐
 
 技能运行还需要 Python 3.10 及以上,这一项在第 4 步请智能体来准备。

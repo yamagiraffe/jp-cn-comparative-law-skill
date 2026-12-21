@@ -23,7 +23,7 @@ Web版の Claude でもスキルは使えます([クイックスタート](../RE
 - パソコン: macOS 13 以降、Windows 10(1809 以降)または 11、Linux(Ubuntu 20.04 以降など)。メモリ 4GB 以上。埋め込みを使うなら空き容量を 3GB ほど(モデルは選ぶものによって約 0.2〜2.2GB で、既定のモデルは今後変わることがあります)。
 - インターネット接続: 法令は e-Gov法令API(`laws.e-gov.go.jp`)と国家法律法规数据库(`flk.npc.gov.cn`、`flkoss.obs-bj2.cucloud.cn`)から、埋め込みモデルは初回だけ Hugging Face(`huggingface.co` など)から取得します。大学や会社のネットワークでこれらへの接続が制限されていたら、管理者に確認してください。
 - 有料のAIサービスのアカウント(どちらか一つ)
-  - Claude Code: Claude の Pro・Max・Team・Enterprise プラン、または Anthropic Console のアカウント(無料プランでは使えません)
+  - Claude Code: Claude の Pro・Max・Ultra・Team・Enterprise プラン、または Anthropic Console のアカウント(無料プランでは使えません)
   - Codex: ChatGPT の Plus・Pro・Business・Edu・Enterprise プラン
 
 スキルを動かすには Python 3.10 以上も要りますが、これは手順4でエージェントに準備を頼みます。
