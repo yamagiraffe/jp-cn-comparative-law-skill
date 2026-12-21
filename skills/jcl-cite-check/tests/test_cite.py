@@ -155,7 +155,16 @@ class Extract(unittest.TestCase):
 
     def test_default_law_with_same_law_derivative(self):
         cs = cite.extract_blocks([{"loc": {"part": "text", "line": 1}, "text": "同法施行令第3条"}], "環境基本法", {})
-        self.assertEqual(cs[0]["law"], {"name": "環境基本法施行令", "from": "default"})
+        self.assertEqual(cs[0]["law"], {"name": "環境基本法施行令", "from": "default", "kind": "施行令"})
+
+    def test_same_derivative_law(self):
+        # 同施行令 / 同施行規則: the 施行令 of the previous law, unless the previous law already is that 施行令
+        for prev, t, want in [("環境基本法", "同施行令", "環境基本法施行令"),
+                              ("環境基本法施行令", "同施行令", "環境基本法施行令"),
+                              ("環境基本法", "同施行規則", "環境基本法施行規則"),
+                              ("環境基本法施行令", "同施行規則", "環境基本法施行規則")]:
+            cs = cite.extract_blocks([{"loc": {"part": "text", "line": 1}, "text": f"{prev}第1条。{t}第3条"}], None, {})
+            self.assertEqual((cs[1]["law"]["name"], cs[1]["law"]["from"]), (want, "same"), t)
 
     def test_skips_citations_inside_quotes(self):
         blocks = [{"loc": {"part": "text", "line": 1},
@@ -288,6 +297,18 @@ class Check(unittest.TestCase):
         (self.d / "law.json").write_text(json.dumps(law, ensure_ascii=False), encoding="utf-8")
         r = run("check", self.d / "n.json", self.d / "law.json", "-o", self.d / "nk.json", "--md", self.d / "nk.md")
         self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_law_type_mismatch(self):
+        # 同令 resolves to the previous law (an Act): the written kind 令 does not fit, so warn
+        self.assertFalse([x for x in self.out["results"] for i in x["issues"] if i["code"] == "law_type_mismatch"])
+        (self.d / "t.md").write_text("環境基本法第1条。同令第3条。", encoding="utf-8")
+        self.assertEqual(run("extract", self.d / "t.md", "-o", self.d / "t.json").returncode, 0)
+        r = run("check", self.d / "t.json", JP, "-o", self.d / "tk.json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        res = json.loads((self.d / "tk.json").read_text(encoding="utf-8"))["results"]
+        self.assertEqual([[i["code"] for i in x["issues"] if i["code"] == "law_type_mismatch"] for x in res],
+                         [[], ["law_type_mismatch"]])
+        self.assertEqual(res[1]["status"], "warning")
 
     def test_markdown_report(self):
         self.assertIn("# 条文引用のチェック結果", self.md)

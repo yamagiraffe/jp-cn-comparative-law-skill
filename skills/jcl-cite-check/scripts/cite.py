@@ -198,7 +198,7 @@ TAIL = r"(?P<tail>(?:前段|後段|本文|ただし書き?|但し?書き?|柱書
 CITE = re.compile(rf"(?:(?P<same>同条|该条|本条)|{ART})" + PARA + ITEM + TAIL)
 RANGE_SEP = re.compile(rf"^{SP}(?:から|ないし|乃至|〜|～|~|至|－|-|–|—){SP}$")
 RANGE_END = re.compile(rf"^{SP}(?:まで|止)")
-SAME_LAW = re.compile(r"(?:(?<![一-鿿々])(?:同|本|该|該|当該)|この)(?P<kind>法律|法典|法|条例|規則|规则|施行令|令|条約|规定|办法)"
+SAME_LAW = re.compile(r"(?:(?<![一-鿿々])(?:同|本|该|該|当該)|この)(?P<kind>法律|法典|法|条例|規則|规则|施行令|施行規則|令|条約|规定|办法)"
                       r"(?P<deriv>施行令|施行規則)?$")
 NOT_LAW = re.compile(r"^(?:法|方法|手法|用法|文法|寸法|作法|技法|療法|疗法|製法|论法|論法|説法|说法|看法|办法|做法|"
                      r"違法|违法|合法|不法|適法|立法|司法|執法|执法|守法|護法|护法|命令|法令|政令|省令|指令|号令|"
@@ -285,7 +285,8 @@ def find_law_name(before: str) -> tuple[str | None, str | None, str]:
             before = before[:m.start()]
     m = SAME_LAW.search(before.rstrip())
     if m:
-        return m.group("deriv"), number, "same"
+        kind = m.group("kind")
+        return m.group("deriv") or (kind if kind in ("施行令", "施行規則") else None), number, "same"
     m = PAREN_TAIL.search(before)   # 《民法典》(2020年修正)
     if m and before[:m.start()].rstrip().endswith("》"):
         before = before[:m.start()]
@@ -298,6 +299,28 @@ def find_law_name(before: str) -> tuple[str | None, str | None, str]:
         if re.search(LAW_SUFFIX + "$", name) and not NOT_LAW.search(name):
             return name, number, "plain"
     return None, number, ""
+
+
+def derived(base: str, kind: str | None) -> str:
+    """同施行令 / 同法施行規則: X法 -> X法施行令, X法施行規則 -> X法施行令; X法施行令 stays (the same 施行令)."""
+    if not kind or base.endswith(kind):
+        return base
+    return re.sub(r"(?:施行令|施行規則)$", "", base) + kind
+
+
+def written_types(written: str, side: str | None) -> set | None:
+    """law_type values the written kind allows (None = not checked: 規則, 条例, 办法 … are ambiguous)."""
+    if side == "JP":
+        for pat, types in ((r"憲法$", {"Constitution"}), (r"(?:施行規則|省令|府令)$", {"MinisterialOrdinance"}),
+                           (r"(?:施行令|政令)$", {"CabinetOrder"}),
+                           (r"令$", {"CabinetOrder", "MinisterialOrdinance", "ImperialOrder"}), (r"法律?$", {"Act"})):
+            if re.search(pat, written):
+                return types
+    if side == "CN" and re.search(r"宪法$", written):
+        return {"宪法"}
+    if side == "CN" and re.search(r"(?:法典|法律|(?<![办方])法)$", written):
+        return {"法律"}
+    return None
 
 
 def cite_num(m: re.Match, last_art: str | None = None) -> dict | None:
@@ -421,14 +444,16 @@ def extract_blocks(blocks: list[dict], default_law: str | None, aliases: dict) -
             elif how == "same":
                 if last_law:
                     law = dict(last_law, **{"from": "same"})
-                    if name:   # 同法施行令
-                        law = {"name": last_law["name"] + name, "from": "same"}
+                    if derived(last_law["name"], name) != last_law["name"]:   # 同法施行令 / 同施行規則
+                        law = {"name": derived(last_law["name"], name), "from": "same"}
                 elif default_law:
-                    law = {"name": default_law + (name or ""), "from": "default"}
+                    law = {"name": derived(default_law, name), "from": "default"}
                 else:
                     law = {"name": None, "from": "unknown"}
                 sm = SAME_LAW.search(before.rstrip())
                 start = prev_end + sm.start() if sm else m.start()
+                if sm:
+                    law["kind"] = sm.group("deriv") or sm.group("kind")   # 同令 -> 令, checked against law_type
             elif m.group("same"):
                 law = dict(last_law, **{"from": "same"}) if last_law else {"name": None, "from": "unknown"}
             elif m.group("dai") is None:
@@ -705,6 +730,10 @@ def check_one(c: dict, laws: Laws) -> dict:
                   for s in (law_ref["law_number"], L["law_number"]))
         if n1 != n2:
             add("error", "law_number_mismatch", written=law_ref["law_number"], source=L["law_number"])
+    allowed = written_types(law_ref.get("kind") or law_ref.get("as_written") or law_ref["name"], side)
+    if allowed and L.get("law_type") and L["law_type"] not in allowed:
+        add("warning", "law_type_mismatch", written=law_ref.get("kind") or law_ref.get("as_written") or law_ref["name"],
+            law_type=L.get("law_type_ja") or L["law_type"])
     units = (c.get("punit"), c.get("iunit"))
     if side == "CN" and "項" in units[:1]:
         add("warning", "unit_jp_in_cn")
@@ -1105,6 +1134,7 @@ LABELS = {
             "law_not_loaded": "この法令の条文を取得していないため照合できない",
             "law_not_current": "法令が現行でない({status})。後継法・現行版を確認",
             "law_number_mismatch": "法令番号が違う(文書: {written} / 原文: {source})",
+            "law_type_mismatch": "文書の「{written}」と照合した法令の種類({law_type})が合わない。法令の取り違えでないか確認",
             "unit_jp_in_cn": "中国法の款を「項」と書いている",
             "unit_cn_in_jp": "日本法の項・号を「款」「项」と書いている",
             "article_missing": "{label}は存在しない(最後の条文は{last})",
@@ -1151,6 +1181,7 @@ LABELS = {
             "law_not_loaded": "law not fetched, so not checked",
             "law_not_current": "law is not current ({status}); check its successor or current version",
             "law_number_mismatch": "law number differs (document: {written} / source: {source})",
+            "law_type_mismatch": "the document says \"{written}\" but the matched law is of type {law_type}; check that the right law was matched",
             "unit_jp_in_cn": "a Chinese 款 is written as 項",
             "unit_cn_in_jp": "a Japanese 項/号 is written as 款/项",
             "article_missing": "{label} does not exist (last article: {last})",
@@ -1197,6 +1228,7 @@ LABELS = {
             "law_not_loaded": "未获取该法律条文，无法核对",
             "law_not_current": "该法律并非现行有效（{status}），请确认后继法或现行版本",
             "law_number_mismatch": "法令编号不一致（文中: {written} / 原文: {source}）",
+            "law_type_mismatch": "文中写作“{written}”，但对照的法令类型为{law_type}，请确认是否对错了法令",
             "unit_jp_in_cn": "中国法的“款”写成了“項”",
             "unit_cn_in_jp": "日本法的“項/号”写成了“款/项”",
             "article_missing": "不存在{label}（最后一条为{last}）",

@@ -67,6 +67,7 @@ description: 報告書・レジュメ・論文・スライドなどの文書で�
    | `law_number_mismatch` | 誤り | 文書の法令番号が原文と違う |
    | `law_unknown` / `law_not_loaded` | 誤り | 法令名が無い / その法令を取得していない |
    | `law_not_current` | 要確認 | 廃止・改正前の版・未施行の法令 |
+   | `law_type_mismatch` | 要確認 | 文書の書き方(「同施行令」「同令」「○○法」など)と、照合した法令の種類(取得した `law_type`)が合わない。法令の取り違えを疑う |
    | `quote_other_paragraph` | 要確認 | 引用文は条文にあるが、指定の項・号には無い |
    | `unit_jp_in_cn` / `unit_cn_in_jp` | 要確認 | 中国法の款を「項」、日本法の項・号を「款」「项」と書いている |
    | `suppl_not_checked` | 要確認 | 附則の条文(照合していない) |
@@ -94,4 +95,4 @@ description: 報告書・レジュメ・論文・スライドなどの文書で�
 | `scripts/cite.py` | `extract`(文書から引用を抜き出す)、`check`(取得した法令と照合)、`list`(引用条文の一覧。jcl-cite-list が使う) |
 | `tests/test_cite.py` | テスト(通信しない。リポジトリの `tests/fixtures/` を使う) |
 
-`cites.json`(`jcl-citations/0.1`)の主な項目: `laws[]`(`name`・`side_guess`・`count`・`articles`)、`citations[]`(`id`・`loc`(行・段落・脚注・スライドの番号)・`text`(文書の表記)・`law`(`name`・`from`: explicit / alias / context / same / default / unknown)・`article`(`num`・`paragraph`・`item`・`num_to`・`supplementary`)・`quote`)。
+`cites.json`(`jcl-citations/0.1`)の主な項目: `laws[]`(`name`・`side_guess`・`count`・`articles`)、`citations[]`(`id`・`loc`(行・段落・脚注・スライドの番号)・`text`(文書の表記)・`law`(`name`・`from`: explicit / alias / context / same / default / unknown、「同令」「同施行令」などは書かれた種類を `kind` に)・`article`(`num`・`paragraph`・`item`・`num_to`・`supplementary`)・`quote`)。
