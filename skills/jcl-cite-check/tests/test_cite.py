@@ -153,6 +153,18 @@ class Extract(unittest.TestCase):
                                    "text": "民法第2条。環境基本法第1条第1項から第60項まで"}], None, {})
         self.assertEqual(cs[0]["text"], "民法第2条")
 
+    def test_no_branch_from_kanji_words(self):
+        for t, num in [("環境基本法第14条の一定の要件", "14"), ("第5条の一般原則", "5"), ("第3条の一方", "3"),
+                       ("環境基本法第十四条の二第一項", "14-2"), ("環境基本法第十四条の二中", "14-2"),
+                       ("《民法典》第十六条之一规定", "16-1"), ("環境基本法第3条の2の3", "3-2-3")]:
+            cs = cite.extract_blocks([{"loc": {"part": "text", "line": 1}, "text": "環境基本法第1条。" + t}], None, {})
+            self.assertEqual(cs[-1]["article"]["num"], num, t)
+
+    def test_same_law_with_law_number(self):
+        cs = cite.extract_blocks([{"loc": {"part": "text", "line": 1},
+                                   "text": "環境基本法第1条。同令（平成5年政令第1号）第3条"}], None, {})
+        self.assertEqual((cs[1]["text"], cs[1]["law"]["kind"]), ("同令（平成5年政令第1号）第3条", "令"))
+
     def test_default_law_with_same_law_derivative(self):
         cs = cite.extract_blocks([{"loc": {"part": "text", "line": 1}, "text": "同法施行令第3条"}], "環境基本法", {})
         self.assertEqual(cs[0]["law"], {"name": "環境基本法施行令", "from": "default", "kind": "施行令"})
@@ -317,6 +329,22 @@ class Check(unittest.TestCase):
         self.assertEqual([[i["code"] for i in x["issues"] if i["code"] == "law_type_mismatch"] for x in res],
                          [[], ["law_type_mismatch"]])
         self.assertEqual(res[1]["status"], "warning")
+
+    def test_law_type_title_and_number_variants(self):
+        # a Potsdam CabinetOrder titled …法 is not a mix-up; 第 left out of a law number is the same number
+        law = json.loads(JP.read_text(encoding="utf-8"))
+        law["law"].update(title="出入国管理及び難民認定法", law_type="CabinetOrder", law_number="昭和二十六年政令第三百十九号")
+        (self.d / "nyukan.json").write_text(json.dumps(law, ensure_ascii=False), encoding="utf-8")
+        (self.d / "v.md").write_text("出入国管理及び難民認定法第1条。同法第2条。環境基本法（平成5年法律91号）第3条。",
+                                     encoding="utf-8")
+        self.assertEqual(run("extract", self.d / "v.md", "-o", self.d / "v.json").returncode, 0)
+        r = run("check", self.d / "v.json", self.d / "nyukan.json", JP, "-o", self.d / "vk.json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        res = json.loads((self.d / "vk.json").read_text(encoding="utf-8"))["results"]
+        codes = [i["code"] for x in res for i in x["issues"]]
+        self.assertEqual(len(res), 3)
+        self.assertNotIn("law_type_mismatch", codes)
+        self.assertNotIn("law_number_mismatch", codes)
 
     def test_markdown_report(self):
         self.assertIn("# 条文引用のチェック結果", self.md)

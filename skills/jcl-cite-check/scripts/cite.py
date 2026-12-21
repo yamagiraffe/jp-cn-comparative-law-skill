@@ -187,7 +187,10 @@ def loc_str(loc: dict, lang: str = "ja") -> str:
 NUM_CH = "0-9０-９〇零一二两三四五六七八九十百千"
 NUM = rf"[{NUM_CH}]+"
 SP = r"[ \u3000]*"
-ART = rf"(?P<dai>第{SP})?(?P<art>{NUM}){SP}条(?P<branch>(?:{SP}[の之]{SP}{NUM}(?![{NUM_CH}部分つ人]))*)(?![件約理])"
+KANJI_NUM = "〇零一二两三四五六七八九十百千"
+BRANCH = (rf"(?:{SP}之{SP}{NUM}(?![{NUM_CH}])|{SP}の{SP}(?:[0-9０-９]+(?![0-9０-９])"
+          rf"|[{KANJI_NUM}]+(?![{KANJI_NUM}部分つ人]|(?![第前後本各及並又若中等柱但項号])[一-鿿])))")
+ART = rf"(?P<dai>第{SP})?(?P<art>{NUM}){SP}条(?P<branch>{BRANCH}*)(?![件約理])"
 PARA = rf"(?:{SP}(?:第{SP})?(?P<para>{NUM}){SP}(?P<punit>[項款]))?"
 ITEM = rf"(?:{SP}(?:第{SP})?[（(]?(?P<item>{NUM})[)）]?{SP}(?P<iunit>[号項项]))?"
 MORE_ITEM = re.compile(rf"^{SP}(?:及び|並びに|又は|若しくは|、|・|，|,|和|及|与|或者|以及){SP}第{SP}[（(]?(?P<item>{NUM})[)）]?{SP}(?P<iunit>[号项])")
@@ -286,7 +289,8 @@ def find_law_name(before: str) -> tuple[str | None, str | None, str]:
     m = SAME_LAW.search(before.rstrip())
     if m:
         kind = m.group("kind")
-        return m.group("deriv") or (kind if kind in ("施行令", "施行規則") else None), number, "same"
+        return (m.group("deriv") or (kind if kind in ("施行令", "施行規則") else None), number,
+                f"same:{m.start()}:{m.group('deriv') or kind}")
     m = PAREN_TAIL.search(before)   # 《民法典》(2020年修正)
     if m and before[:m.start()].rstrip().endswith("》"):
         before = before[:m.start()]
@@ -443,7 +447,7 @@ def extract_blocks(blocks: list[dict], default_law: str | None, aliases: dict) -
                     start = prev_end + int(how.split(":")[1])
                 else:
                     start = prev_end + before.rfind(name) if name in before else m.start()
-            elif how == "same":
+            elif how.startswith("same"):
                 if last_law:
                     law = dict(last_law, **{"from": "same"})
                     if derived(last_law["name"], name) != last_law["name"]:   # 同法施行令 / 同施行規則
@@ -452,10 +456,9 @@ def extract_blocks(blocks: list[dict], default_law: str | None, aliases: dict) -
                     law = {"name": derived(default_law, name), "from": "default"}
                 else:
                     law = {"name": None, "from": "unknown"}
-                sm = SAME_LAW.search(before.rstrip())
-                start = prev_end + sm.start() if sm else m.start()
-                if sm:
-                    law["kind"] = sm.group("deriv") or sm.group("kind")   # 同令 -> 令, checked against law_type
+                _, pos, kind = how.split(":")
+                start = prev_end + int(pos)
+                law["kind"] = kind   # 同令 -> 令, checked against law_type
             elif m.group("same"):
                 law = dict(last_law, **{"from": "same"}) if last_law else {"name": None, "from": "unknown"}
             elif m.group("dai") is None:
@@ -728,7 +731,7 @@ def check_one(c: dict, laws: Laws) -> dict:
             norm_text(law_ref["law_number"]) != norm_text(L["law_number"]):
         n1, n2 = (re.sub(r"\s+", "", unicodedata.normalize("NFKC", "".join(
             str(to_int(x)) if re.fullmatch(NUM, x) else x
-            for x in re.findall(NUM + f"|[^{NUM_CH}]+", s.replace("元年", "1年")))))
+            for x in re.findall(NUM + f"|[^{NUM_CH}]+", s.replace("元年", "1年").replace("第", "")))))
                   for s in (law_ref["law_number"], L["law_number"]))
         if n1 != n2:
             add("error", "law_number_mismatch", written=law_ref["law_number"], source=L["law_number"])
@@ -736,7 +739,8 @@ def check_one(c: dict, laws: Laws) -> dict:
     written = law_ref.get("kind") or law_ref.get("as_written") or \
         (law_ref["name"] if law_ref.get("from") not in ("context", "default") else None)
     allowed = written_types(written, side) if written else None
-    if allowed and L.get("law_type") and L["law_type"] not in allowed:
+    if allowed and L.get("law_type") and L["law_type"] not in allowed \
+            and written_types(L.get("title") or "", side) != allowed:
         add("warning", "law_type_mismatch", written=written, law_type=L.get("law_type_ja") or L["law_type"])
     units = (c.get("punit"), c.get("iunit"))
     if side == "CN" and "項" in units[:1]:
