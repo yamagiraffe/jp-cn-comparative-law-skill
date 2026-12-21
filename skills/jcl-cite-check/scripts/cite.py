@@ -184,9 +184,14 @@ def loc_str(loc: dict, lang: str = "ja") -> str:
 
 # ============================================================ citation patterns
 
-NUM = r"[0-9０-９〇零一二两三四五六七八九十百千]+"
+NUM_CH = "0-9０-９〇零一二两三四五六七八九十百千"
+NUM = rf"[{NUM_CH}]+"
 SP = r"[ \u3000]*"
-ART = rf"(?P<dai>第{SP})?(?P<art>{NUM}){SP}条(?P<branch>(?:{SP}[の之]{SP}{NUM})*)(?![件約理])"
+KANJI_NUM = "〇零一二两三四五六七八九十百千"
+BRANCH = (rf"(?:{SP}之{SP}{NUM}(?![{NUM_CH}])|{SP}の{SP}(?:[0-9０-９]+(?![0-9０-９])"
+          # JP 枝番 start at の二, so a kanji one starting with 一 is a word (の一部, の一定, の一般, の一方)
+          rf"|[二三四五六七八九十百千][{KANJI_NUM}]*(?![{KANJI_NUM}部分つ人])))")
+ART = rf"(?P<dai>第{SP})?(?P<art>{NUM}){SP}条(?P<branch>{BRANCH}*)(?![件約理])"
 PARA = rf"(?:{SP}(?:第{SP})?(?P<para>{NUM}){SP}(?P<punit>[項款]))?"
 ITEM = rf"(?:{SP}(?:第{SP})?[（(]?(?P<item>{NUM})[)）]?{SP}(?P<iunit>[号項项]))?"
 MORE_ITEM = re.compile(rf"^{SP}(?:及び|並びに|又は|若しくは|、|・|，|,|和|及|与|或者|以及){SP}第{SP}[（(]?(?P<item>{NUM})[)）]?{SP}(?P<iunit>[号项])")
@@ -197,7 +202,7 @@ TAIL = r"(?P<tail>(?:前段|後段|本文|ただし書き?|但し?書き?|柱書
 CITE = re.compile(rf"(?:(?P<same>同条|该条|本条)|{ART})" + PARA + ITEM + TAIL)
 RANGE_SEP = re.compile(rf"^{SP}(?:から|ないし|乃至|〜|～|~|至|－|-|–|—){SP}$")
 RANGE_END = re.compile(rf"^{SP}(?:まで|止)")
-SAME_LAW = re.compile(r"(?:(?<![一-鿿々])(?:同|本|该|該|当該)|この)(?P<kind>法律|法典|法|条例|規則|规则|施行令|令|条約|规定|办法)"
+SAME_LAW = re.compile(r"(?:(?<![一-鿿々])(?:同|本|该|該|当該)|この)(?P<kind>法律|法典|法|条例|規則|规则|施行令|施行規則|令|条約|规定|办法)"
                       r"(?P<deriv>施行令|施行規則)?$")
 NOT_LAW = re.compile(r"^(?:法|方法|手法|用法|文法|寸法|作法|技法|療法|疗法|製法|论法|論法|説法|说法|看法|办法|做法|"
                      r"違法|违法|合法|不法|適法|立法|司法|執法|执法|守法|護法|护法|命令|法令|政令|省令|指令|号令|"
@@ -284,19 +289,45 @@ def find_law_name(before: str) -> tuple[str | None, str | None, str]:
             before = before[:m.start()]
     m = SAME_LAW.search(before.rstrip())
     if m:
-        return m.group("deriv"), number, "same"
+        kind = m.group("kind")
+        return (m.group("deriv") or (kind if kind in ("施行令", "施行規則") else None), number,
+                f"same:{m.start()}:{m.group('deriv') or kind}")
     m = PAREN_TAIL.search(before)   # 《民法典》(2020年修正)
     if m and before[:m.start()].rstrip().endswith("》"):
         before = before[:m.start()]
     m = BRACKET_NAME.search(before)
     if m:
-        return m.group(1).strip(), number, "bracket:" + str(len(before) - m.start())
+        return m.group(1).strip(), number, "bracket:" + str(m.start())
     m = PLAIN_NAME.search(before)
     if m:
         name = trim_name(m.group(1))
         if re.search(LAW_SUFFIX + "$", name) and not NOT_LAW.search(name):
             return name, number, "plain"
     return None, number, ""
+
+
+def derived(base: str, kind: str | None) -> str:
+    """同施行令 / 同法施行規則: X法 -> X法施行令, X法施行規則 -> X法施行令; X法施行令 stays (the same 施行令)."""
+    if not kind or base.endswith(kind):
+        return base
+    return re.sub(r"(?:施行令|施行規則)$", "", base) + kind
+
+
+def written_types(written: str, side: str | None) -> set | None:
+    """law_type values the written kind allows (None = not checked: 規則, 条例, 办法 … are ambiguous)."""
+    written = to_common(unicodedata.normalize("NFKC", written))   # 宪法 -> 憲法, 办法 -> 弁法
+    if side == "JP":
+        for pat, types in ((r"憲法$", {"Constitution"}), (r"施行規則$", {"MinisterialOrdinance", "Rule"}),   # 委員会規則 too
+                           (r"(?:省令|府令)$", {"MinisterialOrdinance"}),
+                           (r"施行令$", {"CabinetOrder", "ImperialOrder"}), (r"政令$", {"CabinetOrder"}),
+                           (r"令$", {"CabinetOrder", "MinisterialOrdinance", "ImperialOrder"}), (r"法律?$", {"Act"})):
+            if re.search(pat, written):
+                return types
+    if side == "CN" and written.endswith("憲法"):
+        return {"宪法"}
+    if side == "CN" and re.search(r"(?:法典|法律|(?<![弁辦方])法)$", written):
+        return {"法律"}
+    return None
 
 
 def cite_num(m: re.Match, last_art: str | None = None) -> dict | None:
@@ -414,20 +445,21 @@ def extract_blocks(blocks: list[dict], default_law: str | None, aliases: dict) -
                 if name in aliases:
                     law = {"name": aliases[name], "as_written": name, "from": "alias"}
                 if how.startswith("bracket"):
-                    start = m.start() - int(how.split(":")[1])
+                    start = prev_end + int(how.split(":")[1])
                 else:
                     start = prev_end + before.rfind(name) if name in before else m.start()
-            elif how == "same":
+            elif how.startswith("same"):
                 if last_law:
                     law = dict(last_law, **{"from": "same"})
-                    if name:   # 同法施行令
-                        law = {"name": last_law["name"] + name, "from": "same"}
-                elif default_law and not name:
-                    law = {"name": default_law, "from": "default"}
+                    if derived(last_law["name"], name) != last_law["name"]:   # 同法施行令 / 同施行規則
+                        law = {"name": derived(last_law["name"], name), "from": "same"}
+                elif default_law:
+                    law = {"name": derived(default_law, name), "from": "default"}
                 else:
                     law = {"name": None, "from": "unknown"}
-                sm = SAME_LAW.search(before.rstrip())
-                start = prev_end + sm.start() if sm else m.start()
+                _, pos, kind = how.split(":")
+                start = prev_end + int(pos)
+                law["kind"] = kind   # 同令 -> 令, checked against law_type
             elif m.group("same"):
                 law = dict(last_law, **{"from": "same"}) if last_law else {"name": None, "from": "unknown"}
             elif m.group("dai") is None:
@@ -468,10 +500,11 @@ def extract_blocks(blocks: list[dict], default_law: str | None, aliases: dict) -
             # 第1項から第3項まで: one citation per paragraph
             mr = PARA_RANGE.match(text[prev_end:]) if art.get("paragraph") and not art.get("item") else None
             if mr and (to_int(mr.group("para")) or 0) > int(art["paragraph"]):
-                for k2 in range(int(art["paragraph"]) + 1, min(to_int(mr.group("para")), int(art["paragraph"]) + 50) + 1):
-                    cites.append(dict(c, article=dict(art, paragraph=str(k2)), law=dict(law)))
+                added = [dict(c, article=dict(art, paragraph=str(k2)), law=dict(law)) for k2 in
+                         range(int(art["paragraph"]) + 1, min(to_int(mr.group("para")), int(art["paragraph"]) + 50) + 1)]
+                cites += added
                 c["text"] = text[start:prev_end + mr.end()]
-                for x in cites[-(to_int(mr.group("para")) - int(art["paragraph"])):]:
+                for x in added:
                     x["text"] = c["text"]
                 prev_end += mr.end()
             # 第16条第1項及び第2項 / 第五条第一款、第二款 / 第14条第1号、第2号: more paragraphs or items
@@ -697,11 +730,19 @@ def check_one(c: dict, laws: Laws) -> dict:
         add("warning", "law_not_current", status=L.get("status"))
     if law_ref.get("law_number") and L.get("law_number") and \
             norm_text(law_ref["law_number"]) != norm_text(L["law_number"]):
-        n1, n2 = (re.sub(r"[^0-9]", "", unicodedata.normalize("NFKC", "".join(
-            str(to_int(x) or x) for x in re.findall(NUM + "|[^0-9０-９〇零一二两三四五六七八九十百千]+", s))))
+        n1, n2 = (re.sub(r"\s+", "", unicodedata.normalize("NFKC", "".join(
+            str(to_int(x)) if re.fullmatch(NUM, x) else x
+            for x in re.findall(NUM + f"|[^{NUM_CH}]+", s.replace("元年", "1年").replace("第", "")))))
                   for s in (law_ref["law_number"], L["law_number"]))
         if n1 != n2:
             add("error", "law_number_mismatch", written=law_ref["law_number"], source=L["law_number"])
+    # the kind as written in the document; a name taken from context / --default-law was not written here
+    written = law_ref.get("kind") or law_ref.get("as_written") or \
+        (law_ref["name"] if law_ref.get("from") not in ("context", "default") else None)
+    allowed = written_types(written, side) if written else None
+    if allowed and L.get("law_type") and L["law_type"] not in allowed \
+            and written_types(L.get("title") or "", side) != allowed:
+        add("warning", "law_type_mismatch", written=written, law_type=L.get("law_type_ja") or L["law_type"])
     units = (c.get("punit"), c.get("iunit"))
     if side == "CN" and "項" in units[:1]:
         add("warning", "unit_jp_in_cn")
@@ -829,7 +870,7 @@ def check_md(out: dict, lang: str) -> str:
     lines += [T["check_summary"].format(**s), "", f"## {T['laws_heading']}", "",
               "| " + " | ".join(T["laws_cols"]) + " |", "|" + "---|" * len(T["laws_cols"])]
     for r in out["laws"]:
-        title = r["title"] + (f"（{r['law_number']}）" if r.get("law_number") else "")
+        title = (r["title"] or "") + (f"（{r['law_number']}）" if r.get("law_number") else "")
         lines.append(f"| {title} | {T['status'].get(r['status'], r['status'] or '')} | "
                      f"{r.get('version_effective_date') or ''} | {(r.get('retrieved_at') or '')[:19]} | "
                      f"{r.get('url') or ''} |")
@@ -1102,6 +1143,7 @@ LABELS = {
             "law_not_loaded": "この法令の条文を取得していないため照合できない",
             "law_not_current": "法令が現行でない({status})。後継法・現行版を確認",
             "law_number_mismatch": "法令番号が違う(文書: {written} / 原文: {source})",
+            "law_type_mismatch": "文書の「{written}」と照合した法令の種類({law_type})が合わない。法令の取り違えでないか確認",
             "unit_jp_in_cn": "中国法の款を「項」と書いている",
             "unit_cn_in_jp": "日本法の項・号を「款」「项」と書いている",
             "article_missing": "{label}は存在しない(最後の条文は{last})",
@@ -1148,6 +1190,7 @@ LABELS = {
             "law_not_loaded": "law not fetched, so not checked",
             "law_not_current": "law is not current ({status}); check its successor or current version",
             "law_number_mismatch": "law number differs (document: {written} / source: {source})",
+            "law_type_mismatch": "the document says \"{written}\" but the matched law is of type {law_type}; check that the right law was matched",
             "unit_jp_in_cn": "a Chinese 款 is written as 項",
             "unit_cn_in_jp": "a Japanese 項/号 is written as 款/项",
             "article_missing": "{label} does not exist (last article: {last})",
@@ -1194,6 +1237,7 @@ LABELS = {
             "law_not_loaded": "未获取该法律条文，无法核对",
             "law_not_current": "该法律并非现行有效（{status}），请确认后继法或现行版本",
             "law_number_mismatch": "法令编号不一致（文中: {written} / 原文: {source}）",
+            "law_type_mismatch": "文中写作“{written}”，但对照的法令类型为{law_type}，请确认是否对错了法令",
             "unit_jp_in_cn": "中国法的“款”写成了“項”",
             "unit_cn_in_jp": "日本法的“項/号”写成了“款/项”",
             "article_missing": "不存在{label}（最后一条为{last}）",

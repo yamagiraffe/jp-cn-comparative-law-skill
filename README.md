@@ -165,7 +165,7 @@ Each report lists each law's version, effective date, retrieval time, and source
 
 `jcl-cite-check` and `jcl-cite-list` can also be run as slash commands (Claude Code: `/jcl:jcl-cite-check draft.docx`, `/jcl:jcl-cite-list handout.docx appendix`; Codex: `$jcl-cite-check`). They read `.md`, `.txt`, `.docx` and `.pptx`; convert PDFs to text first.
 
-Up to v0.10.0, `jcl-fetch-jp` and `jcl-fetch-cn` were named `jcl-jp` and `jcl-cn`.Updating the plugin replaces them; if you installed with `npx skills add`, remove the old ones.
+Up to v0.10.0, `jcl-fetch-jp` and `jcl-fetch-cn` were named `jcl-jp` and `jcl-cn`. Updating the plugin replaces them; if you installed with `npx skills add`, remove the old ones.
 
 `jcl-fetch-jp` is a fork of [HighBridgeDragon/jp-law-skill](https://github.com/HighBridgeDragon/jp-law-skill) (MIT License).
 
