@@ -310,15 +310,17 @@ def derived(base: str, kind: str | None) -> str:
 
 def written_types(written: str, side: str | None) -> set | None:
     """law_type values the written kind allows (None = not checked: 規則, 条例, 办法 … are ambiguous)."""
+    written = to_common(unicodedata.normalize("NFKC", written))   # 宪法 -> 憲法, 办法 -> 弁法
     if side == "JP":
-        for pat, types in ((r"憲法$", {"Constitution"}), (r"(?:施行規則|省令|府令)$", {"MinisterialOrdinance"}),
-                           (r"(?:施行令|政令)$", {"CabinetOrder"}),
+        for pat, types in ((r"憲法$", {"Constitution"}), (r"施行規則$", {"MinisterialOrdinance", "Rule"}),   # 委員会規則 too
+                           (r"(?:省令|府令)$", {"MinisterialOrdinance"}),
+                           (r"施行令$", {"CabinetOrder", "ImperialOrder"}), (r"政令$", {"CabinetOrder"}),
                            (r"令$", {"CabinetOrder", "MinisterialOrdinance", "ImperialOrder"}), (r"法律?$", {"Act"})):
             if re.search(pat, written):
                 return types
-    if side == "CN" and re.search(r"宪法$", written):
+    if side == "CN" and written.endswith("憲法"):
         return {"宪法"}
-    if side == "CN" and re.search(r"(?:法典|法律|(?<![办方])法)$", written):
+    if side == "CN" and re.search(r"(?:法典|法律|(?<![弁辦方])法)$", written):
         return {"法律"}
     return None
 
@@ -730,10 +732,12 @@ def check_one(c: dict, laws: Laws) -> dict:
                   for s in (law_ref["law_number"], L["law_number"]))
         if n1 != n2:
             add("error", "law_number_mismatch", written=law_ref["law_number"], source=L["law_number"])
-    allowed = written_types(law_ref.get("kind") or law_ref.get("as_written") or law_ref["name"], side)
+    # the kind as written in the document; a name taken from context / --default-law was not written here
+    written = law_ref.get("kind") or law_ref.get("as_written") or \
+        (law_ref["name"] if law_ref.get("from") not in ("context", "default") else None)
+    allowed = written_types(written, side) if written else None
     if allowed and L.get("law_type") and L["law_type"] not in allowed:
-        add("warning", "law_type_mismatch", written=law_ref.get("kind") or law_ref.get("as_written") or law_ref["name"],
-            law_type=L.get("law_type_ja") or L["law_type"])
+        add("warning", "law_type_mismatch", written=written, law_type=L.get("law_type_ja") or L["law_type"])
     units = (c.get("punit"), c.get("iunit"))
     if side == "CN" and "項" in units[:1]:
         add("warning", "unit_jp_in_cn")

@@ -298,6 +298,14 @@ class Check(unittest.TestCase):
         r = run("check", self.d / "n.json", self.d / "law.json", "-o", self.d / "nk.json", "--md", self.d / "nk.md")
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    def test_written_types_no_false_positives(self):
+        wt = cite.written_types
+        self.assertIn("Rule", wt("個人情報の保護に関する法律施行規則", "JP"))       # 委員会規則
+        self.assertIn("Constitution", wt("日本国宪法", "JP"))
+        self.assertEqual(wt("中華人民共和国憲法", "CN"), {"宪法"})
+        for w in ("外商投資安全審査弁法", "外商投资安全审查办法", "某某辦法", "学位条例"):
+            self.assertIsNone(wt(w, "CN"), w)
+
     def test_law_type_mismatch(self):
         # 同令 resolves to the previous law (an Act): the written kind 令 does not fit, so warn
         self.assertFalse([x for x in self.out["results"] for i in x["issues"] if i["code"] == "law_type_mismatch"])
