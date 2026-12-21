@@ -134,6 +134,29 @@ class Extract(unittest.TestCase):
         last = json.loads((self.dir / "d.json").read_text(encoding="utf-8"))["citations"][-1]
         self.assertEqual(last["law"], {"name": "環境基本法", "from": "default"})
 
+    def test_text_starts_at_bracketed_name(self):
+        # review #1: the text was cut by the length of (2020年修正) / 附则
+        for t, want in [("《民法典》(2020年修正)第五条规定。", "《民法典》(2020年修正)第五条"),
+                        ("《环境保护法》附则第2条", "《环境保护法》附则第2条")]:
+            cs = cite.extract_blocks([{"loc": {"part": "text", "line": 1}, "text": t}], None, {})
+            self.assertEqual(cs[0]["text"], want)
+
+    def test_no_branch_from_ichibu(self):
+        # review #2: 第14条の一部 / の二分の一 are not 14の1 / 14の2
+        for t in ("環境基本法第14条の一部を改正する。", "環境基本法第14条の二分の一"):
+            cs = cite.extract_blocks([{"loc": {"part": "text", "line": 1}, "text": t}], None, {})
+            self.assertEqual(cs[0]["article"], {"num": "14"})
+
+    def test_long_paragraph_range_keeps_earlier_text(self):
+        # review #3: a range over 50 paragraphs overwrote the previous citation
+        cs = cite.extract_blocks([{"loc": {"part": "text", "line": 1},
+                                   "text": "民法第2条。環境基本法第1条第1項から第60項まで"}], None, {})
+        self.assertEqual(cs[0]["text"], "民法第2条")
+
+    def test_default_law_with_same_law_derivative(self):
+        cs = cite.extract_blocks([{"loc": {"part": "text", "line": 1}, "text": "同法施行令第3条"}], "環境基本法", {})
+        self.assertEqual(cs[0]["law"], {"name": "環境基本法施行令", "from": "default"})
+
     def test_skips_citations_inside_quotes(self):
         blocks = [{"loc": {"part": "text", "line": 1},
                    "text": "環境基本法第16条は「第一項の基準については、常に適切な科学的判断が加えられ」と定める。"}]
@@ -248,6 +271,23 @@ class Check(unittest.TestCase):
         self.assertEqual(cite.quote_status("国は、前三条に定める…基本理念…にのっとり", src, "JP"), "exact")
         self.assertEqual(cite.quote_status("节约资源和保护生态环境", "節約資源和保護生態環境", "JP"), "variant")
         self.assertEqual(cite.quote_status("国は施策を廃止する", src, "JP"), "mismatch")
+
+    def test_law_number_era_and_untitled_law(self):
+        # review #5: 昭和五年 vs 平成五年 matched on digits only; #7: --md crashed on a law without a title
+        (self.d / "n.md").write_text("環境基本法（昭和五年法律第九十一号）第3条。環境基本法（平成5年法律第91号）第4条。",
+                                     encoding="utf-8")
+        self.assertEqual(run("extract", self.d / "n.md", "-o", self.d / "n.json").returncode, 0)
+        law = json.loads(JP.read_text(encoding="utf-8"))
+        (self.d / "law.json").write_text(json.dumps(law, ensure_ascii=False), encoding="utf-8")
+        r = run("check", self.d / "n.json", self.d / "law.json", "-o", self.d / "nk.json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        res = json.loads((self.d / "nk.json").read_text(encoding="utf-8"))["results"]
+        self.assertEqual([[i["code"] for i in x["issues"] if i["code"] == "law_number_mismatch"] for x in res],
+                         [["law_number_mismatch"], []])
+        law["law"]["title"] = None
+        (self.d / "law.json").write_text(json.dumps(law, ensure_ascii=False), encoding="utf-8")
+        r = run("check", self.d / "n.json", self.d / "law.json", "-o", self.d / "nk.json", "--md", self.d / "nk.md")
+        self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_markdown_report(self):
         self.assertIn("# 条文引用のチェック結果", self.md)

@@ -184,9 +184,10 @@ def loc_str(loc: dict, lang: str = "ja") -> str:
 
 # ============================================================ citation patterns
 
-NUM = r"[0-9０-９〇零一二两三四五六七八九十百千]+"
+NUM_CH = "0-9０-９〇零一二两三四五六七八九十百千"
+NUM = rf"[{NUM_CH}]+"
 SP = r"[ \u3000]*"
-ART = rf"(?P<dai>第{SP})?(?P<art>{NUM}){SP}条(?P<branch>(?:{SP}[の之]{SP}{NUM})*)(?![件約理])"
+ART = rf"(?P<dai>第{SP})?(?P<art>{NUM}){SP}条(?P<branch>(?:{SP}[の之]{SP}{NUM}(?![{NUM_CH}部分つ人]))*)(?![件約理])"
 PARA = rf"(?:{SP}(?:第{SP})?(?P<para>{NUM}){SP}(?P<punit>[項款]))?"
 ITEM = rf"(?:{SP}(?:第{SP})?[（(]?(?P<item>{NUM})[)）]?{SP}(?P<iunit>[号項项]))?"
 MORE_ITEM = re.compile(rf"^{SP}(?:及び|並びに|又は|若しくは|、|・|，|,|和|及|与|或者|以及){SP}第{SP}[（(]?(?P<item>{NUM})[)）]?{SP}(?P<iunit>[号项])")
@@ -290,7 +291,7 @@ def find_law_name(before: str) -> tuple[str | None, str | None, str]:
         before = before[:m.start()]
     m = BRACKET_NAME.search(before)
     if m:
-        return m.group(1).strip(), number, "bracket:" + str(len(before) - m.start())
+        return m.group(1).strip(), number, "bracket:" + str(m.start())
     m = PLAIN_NAME.search(before)
     if m:
         name = trim_name(m.group(1))
@@ -414,7 +415,7 @@ def extract_blocks(blocks: list[dict], default_law: str | None, aliases: dict) -
                 if name in aliases:
                     law = {"name": aliases[name], "as_written": name, "from": "alias"}
                 if how.startswith("bracket"):
-                    start = m.start() - int(how.split(":")[1])
+                    start = prev_end + int(how.split(":")[1])
                 else:
                     start = prev_end + before.rfind(name) if name in before else m.start()
             elif how == "same":
@@ -422,8 +423,8 @@ def extract_blocks(blocks: list[dict], default_law: str | None, aliases: dict) -
                     law = dict(last_law, **{"from": "same"})
                     if name:   # 同法施行令
                         law = {"name": last_law["name"] + name, "from": "same"}
-                elif default_law and not name:
-                    law = {"name": default_law, "from": "default"}
+                elif default_law:
+                    law = {"name": default_law + (name or ""), "from": "default"}
                 else:
                     law = {"name": None, "from": "unknown"}
                 sm = SAME_LAW.search(before.rstrip())
@@ -468,10 +469,11 @@ def extract_blocks(blocks: list[dict], default_law: str | None, aliases: dict) -
             # 第1項から第3項まで: one citation per paragraph
             mr = PARA_RANGE.match(text[prev_end:]) if art.get("paragraph") and not art.get("item") else None
             if mr and (to_int(mr.group("para")) or 0) > int(art["paragraph"]):
-                for k2 in range(int(art["paragraph"]) + 1, min(to_int(mr.group("para")), int(art["paragraph"]) + 50) + 1):
-                    cites.append(dict(c, article=dict(art, paragraph=str(k2)), law=dict(law)))
+                added = [dict(c, article=dict(art, paragraph=str(k2)), law=dict(law)) for k2 in
+                         range(int(art["paragraph"]) + 1, min(to_int(mr.group("para")), int(art["paragraph"]) + 50) + 1)]
+                cites += added
                 c["text"] = text[start:prev_end + mr.end()]
-                for x in cites[-(to_int(mr.group("para")) - int(art["paragraph"])):]:
+                for x in added:
                     x["text"] = c["text"]
                 prev_end += mr.end()
             # 第16条第1項及び第2項 / 第五条第一款、第二款 / 第14条第1号、第2号: more paragraphs or items
@@ -697,8 +699,9 @@ def check_one(c: dict, laws: Laws) -> dict:
         add("warning", "law_not_current", status=L.get("status"))
     if law_ref.get("law_number") and L.get("law_number") and \
             norm_text(law_ref["law_number"]) != norm_text(L["law_number"]):
-        n1, n2 = (re.sub(r"[^0-9]", "", unicodedata.normalize("NFKC", "".join(
-            str(to_int(x) or x) for x in re.findall(NUM + "|[^0-9０-９〇零一二两三四五六七八九十百千]+", s))))
+        n1, n2 = (re.sub(r"\s+", "", unicodedata.normalize("NFKC", "".join(
+            str(to_int(x)) if re.fullmatch(NUM, x) else x
+            for x in re.findall(NUM + f"|[^{NUM_CH}]+", s.replace("元年", "1年")))))
                   for s in (law_ref["law_number"], L["law_number"]))
         if n1 != n2:
             add("error", "law_number_mismatch", written=law_ref["law_number"], source=L["law_number"])
@@ -829,7 +832,7 @@ def check_md(out: dict, lang: str) -> str:
     lines += [T["check_summary"].format(**s), "", f"## {T['laws_heading']}", "",
               "| " + " | ".join(T["laws_cols"]) + " |", "|" + "---|" * len(T["laws_cols"])]
     for r in out["laws"]:
-        title = r["title"] + (f"（{r['law_number']}）" if r.get("law_number") else "")
+        title = (r["title"] or "") + (f"（{r['law_number']}）" if r.get("law_number") else "")
         lines.append(f"| {title} | {T['status'].get(r['status'], r['status'] or '')} | "
                      f"{r.get('version_effective_date') or ''} | {(r.get('retrieved_at') or '')[:19]} | "
                      f"{r.get('url') or ''} |")
