@@ -189,7 +189,8 @@ NUM = rf"[{NUM_CH}]+"
 SP = r"[ \u3000]*"
 KANJI_NUM = "〇零一二两三四五六七八九十百千"
 BRANCH = (rf"(?:{SP}之{SP}{NUM}(?![{NUM_CH}])|{SP}の{SP}(?:[0-9０-９]+(?![0-9０-９])"
-          rf"|[{KANJI_NUM}]+(?![{KANJI_NUM}部分つ人]|(?![第前後本各及並又若中等柱但項号])[一-鿿])))")
+          # JP 枝番 start at の二, so a kanji one starting with 一 is a word (の一部, の一定, の一般, の一方)
+          rf"|[二三四五六七八九十百千][{KANJI_NUM}]*(?![{KANJI_NUM}部分つ人])))")
 ART = rf"(?P<dai>第{SP})?(?P<art>{NUM}){SP}条(?P<branch>{BRANCH}*)(?![件約理])"
 PARA = rf"(?:{SP}(?:第{SP})?(?P<para>{NUM}){SP}(?P<punit>[項款]))?"
 ITEM = rf"(?:{SP}(?:第{SP})?[（(]?(?P<item>{NUM})[)）]?{SP}(?P<iunit>[号項项]))?"
