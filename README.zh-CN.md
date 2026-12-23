@@ -109,17 +109,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 即使从未用过终端,也只需三步。在自己的电脑上可以用本地嵌入模型查找对应条文的候选,比网页版更快,消耗的 token 也少得多。Python 等准备工作,装好智能体后交给它即可。
 
-1. **安装 Claude Code**(需要 Claude 付费套餐)。打开终端(macOS、Linux)或 PowerShell(Windows),粘贴对应的命令并按回车。Windows 还请安装 [Git for Windows](https://git-scm.com/downloads/win)。
-
-   ```sh
-   # macOS, Linux
-   curl -fsSL https://claude.ai/install.sh | bash
-   ```
-
-   ```powershell
-   # Windows (PowerShell)
-   irm https://claude.ai/install.ps1 | iex
-   ```
+1. **安装 Claude Code**(需要 Claude 付费套餐)。请按照[官方安装指南](https://code.claude.com/docs/zh-CN/setup)操作。Windows 还请安装 [Git for Windows](https://git-scm.com/downloads/win)。安装程序会在电脑上执行代码；运行前请确认来源为官方，并核对官方提供的签名或校验和。
 
 2. **创建工作文件夹并启动 Claude Code。** 报告会保存在这个文件夹里。首次启动时在浏览器中登录 Claude 账号。
 

@@ -43,17 +43,7 @@ Install either Claude Code or Codex. If unsure, pick the one that matches the AI
 
 ### Claude Code
 
-1. Run this in the terminal:
-
-   ```sh
-   # macOS, Linux
-   curl -fsSL https://claude.ai/install.sh | bash
-   ```
-
-   ```powershell
-   # Windows (PowerShell)
-   irm https://claude.ai/install.ps1 | iex
-   ```
+1. Follow the [official Claude Code setup guide](https://code.claude.com/docs/en/setup) for your operating system. Installers execute code on your computer; verify the download comes from the vendor and check any published signature or checksum before running it.
 
    On Windows, also install [Git for Windows](https://git-scm.com/downloads/win). The skills include bash commands, and the agent cannot run them without it.
 
@@ -75,17 +65,7 @@ If you'd rather not use a terminal, Claude Code is also available in the Claude 
 
 ### Codex
 
-1. Run this in the terminal:
-
-   ```sh
-   # macOS, Linux
-   curl -fsSL https://chatgpt.com/codex/install.sh | sh
-   ```
-
-   ```powershell
-   # Windows (PowerShell)
-   powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"
-   ```
+1. Follow the [official Codex CLI installation guide](https://developers.openai.com/codex/cli/) for your operating system. Installers execute code on your computer; verify the download comes from the vendor and check any published signature or checksum before running it.
 
 2. Reopen the terminal, make a working folder called `jcl-work` and start `codex` in it. Fetched laws and comparison reports are saved there. Next time, run `cd jcl-work`, then `codex`.
 

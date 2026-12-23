@@ -199,6 +199,8 @@ def details(bbbs: str) -> dict:
 
 
 def download_docx(bbbs: str, use_cache: bool = True) -> tuple[bytes, str | None]:
+    if not isinstance(bbbs, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", bbbs):
+        raise ValueError(f"invalid FLK version id: {bbbs!r}")
     path = os.path.join(cache_dir(), f"{bbbs}.docx")
     side = path[:-5] + ".url"
     if use_cache and os.path.exists(path):

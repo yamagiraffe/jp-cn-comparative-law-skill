@@ -43,17 +43,7 @@ Claude Code か Codex のどちらかを入れます。迷ったら、普段使�
 
 ### Claude Code の場合
 
-1. ターミナルで次を実行します。
-
-   ```sh
-   # macOS・Linux
-   curl -fsSL https://claude.ai/install.sh | bash
-   ```
-
-   ```powershell
-   # Windows(PowerShell)
-   irm https://claude.ai/install.ps1 | iex
-   ```
+1. OS に合った[Claude Code の公式導入手順](https://code.claude.com/docs/ja/setup)に従ってください。インストーラーはパソコン上でコードを実行するため、公式の配布元と、公開されている署名やハッシュを確認してから実行してください。
 
    Windows では [Git for Windows](https://git-scm.com/downloads/win) も入れてください。スキルの手順には bash のコマンドが含まれていて、これがないとエージェントが実行できません。
 
@@ -75,17 +65,7 @@ Claude Code か Codex のどちらかを入れます。迷ったら、普段使�
 
 ### Codex の場合
 
-1. ターミナルで次を実行します。
-
-   ```sh
-   # macOS・Linux
-   curl -fsSL https://chatgpt.com/codex/install.sh | sh
-   ```
-
-   ```powershell
-   # Windows(PowerShell)
-   powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"
-   ```
+1. OS に合った[Codex CLI の公式インストール手順](https://developers.openai.com/codex/cli/)に従ってください。インストーラーはパソコン上でコードを実行するため、公式の配布元と、公開されている署名やハッシュを確認してから実行してください。
 
 2. ターミナルを開き直し、作業用のフォルダ `jcl-work` を作って `codex` を起動します。取得した法令や比較報告はこのフォルダに保存されます。2回目からは `cd jcl-work` のあと `codex` です。
 

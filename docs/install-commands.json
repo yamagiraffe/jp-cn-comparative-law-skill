@@ -24,30 +24,6 @@
   },
   "commands": [
     {
-      "id": "claude-install-unix",
-      "text": "curl -fsSL https://claude.ai/install.sh | bash",
-      "official": {"source": "claude-setup"},
-      "docs": ["README.md", "README.ja.md", "README.zh-CN.md", "docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md", "trial/handout.en.html", "trial/handout.ja.html", "trial/handout.zh-CN.html"]
-    },
-    {
-      "id": "claude-install-windows",
-      "text": "irm https://claude.ai/install.ps1 | iex",
-      "official": {"source": "claude-setup"},
-      "docs": ["README.md", "README.ja.md", "README.zh-CN.md", "docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md", "trial/handout.en.html", "trial/handout.ja.html", "trial/handout.zh-CN.html"]
-    },
-    {
-      "id": "codex-install-unix",
-      "text": "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
-      "official": {"source": "codex-readme"},
-      "docs": ["docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md", "trial/handout.en.html", "trial/handout.ja.html", "trial/handout.zh-CN.html"]
-    },
-    {
-      "id": "codex-install-windows",
-      "text": "powershell -ExecutionPolicy ByPass -c \"irm https://chatgpt.com/codex/install.ps1 | iex\"",
-      "official": {"source": "codex-readme"},
-      "docs": ["docs/getting-started.md", "docs/getting-started.ja.md", "docs/getting-started.zh-CN.md", "trial/handout.en.html", "trial/handout.ja.html", "trial/handout.zh-CN.html"]
-    },
-    {
       "id": "claude-marketplace-add",
       "text": "/plugin marketplace add yamagiraffe/jp-cn-comparative-law-skill",
       "official": {"source": "claude-plugins", "expect": "/plugin marketplace add anthropics/claude-plugins-official"},

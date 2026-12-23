@@ -109,17 +109,7 @@ npx skills add yamagiraffe/jp-cn-comparative-law-skill --skill '*' -g -a cursor 
 
 ターミナルを使ったことがなくても、3ステップで始められます。手元のパソコンなら対応条文の候補探しに埋め込みモデルを使えるので、Web版より速く、トークンもずっと少なく済みます。Python などの準備は、エージェントを入れたあとで頼めます。
 
-1. **Claude Code を入れる**(Claude の有料プランが必要)。ターミナル(macOS)か PowerShell(Windows)を開き、次を貼り付けて Enter を押します。Windows では [Git for Windows](https://git-scm.com/downloads/win) も入れてください。
-
-   ```sh
-   # macOS, Linux
-   curl -fsSL https://claude.ai/install.sh | bash
-   ```
-
-   ```powershell
-   # Windows (PowerShell)
-   irm https://claude.ai/install.ps1 | iex
-   ```
+1. **Claude Code を入れる**(Claude の有料プランが必要)。[公式の導入手順](https://code.claude.com/docs/ja/setup)に従ってください。Windows では [Git for Windows](https://git-scm.com/downloads/win) も入れてください。インストーラーはパソコン上でコードを実行するため、公式の配布元と、公開されている署名やハッシュを確認してから実行してください。
 
 2. **作業フォルダを作って Claude Code を起動する。** 報告はこのフォルダに保存されます。初回はブラウザで Claude アカウントにログインします。
 

@@ -43,17 +43,7 @@ Claude Code 和 Codex 任选其一。拿不准时,选与你已付费的 AI 服�
 
 ### Claude Code
 
-1. 在终端中执行:
-
-   ```sh
-   # macOS、Linux
-   curl -fsSL https://claude.ai/install.sh | bash
-   ```
-
-   ```powershell
-   # Windows(PowerShell)
-   irm https://claude.ai/install.ps1 | iex
-   ```
+1. 请按照适用于您操作系统的 [Claude Code 官方安装指南](https://code.claude.com/docs/zh-CN/setup)操作。安装程序会在电脑上执行代码；运行前请确认来源为官方，并核对官方提供的签名或校验和。
 
    在 Windows 上,请同时安装 [Git for Windows](https://git-scm.com/downloads/win)。技能中有 bash 命令,没有它智能体无法执行。
 
@@ -75,17 +65,7 @@ Claude Code 和 Codex 任选其一。拿不准时,选与你已付费的 AI 服�
 
 ### Codex
 
-1. 在终端中执行:
-
-   ```sh
-   # macOS、Linux
-   curl -fsSL https://chatgpt.com/codex/install.sh | sh
-   ```
-
-   ```powershell
-   # Windows(PowerShell)
-   powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"
-   ```
+1. 请按照适用于您操作系统的 [Codex CLI 官方安装指南](https://developers.openai.com/codex/cli/)操作。安装程序会在电脑上执行代码；运行前请确认来源为官方，并核对官方提供的签名或校验和。
 
 2. 重新打开终端,新建工作文件夹 `jcl-work`,在其中启动 `codex`。获取的法规和比较报告保存在这里。以后执行 `cd jcl-work`,再执行 `codex` 即可。
 
