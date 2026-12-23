@@ -109,17 +109,7 @@ If your agent sandboxes commands, allow network access to the domains listed und
 
 New to the terminal? Three steps get you started. On your own computer, a local embedding model finds corresponding articles faster and with far fewer tokens than the web version. Python and the rest of the setup can be left to the agent once it is installed.
 
-1. **Install Claude Code** (requires a paid Claude plan). Open Terminal (macOS or Linux) or PowerShell (Windows), paste the command for your system and press Enter. On Windows, also install [Git for Windows](https://git-scm.com/downloads/win).
-
-   ```sh
-   # macOS, Linux
-   curl -fsSL https://claude.ai/install.sh | bash
-   ```
-
-   ```powershell
-   # Windows (PowerShell)
-   irm https://claude.ai/install.ps1 | iex
-   ```
+1. **Install Claude Code** (requires a paid Claude plan) by following the [official setup guide](https://code.claude.com/docs/en/setup). On Windows, also install [Git for Windows](https://git-scm.com/downloads/win). Installers execute code on your computer; verify the download comes from the vendor and check any published signature or checksum before running it.
 
 2. **Create a working folder and start Claude Code.** Reports are saved in this folder. The first time, sign in to your Claude account in the browser.
 

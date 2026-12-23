@@ -1,5 +1,6 @@
 """Offline parser tests: python3 tests/test_parse.py"""
 import os, sys
+import tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
 import flk
 
@@ -57,6 +58,23 @@ def test_probe_retries_only_reset():
     finally:
         flk.urllib.request.urlopen, flk.time.sleep = real_open, real_sleep
 
+def test_download_rejects_unsafe_version_id():
+    real_cache_dir = flk.cache_dir
+    with tempfile.TemporaryDirectory() as cache:
+        flk.cache_dir = lambda: cache
+        try:
+            for bbbs in ("../outside", "/tmp/outside", "a/b", ".."):
+                try:
+                    flk.download_docx(bbbs)
+                except ValueError as exc:
+                    assert "invalid FLK version id" in str(exc)
+                else:
+                    raise AssertionError(f"accepted unsafe version id: {bbbs}")
+            assert os.listdir(cache) == []
+        finally:
+            flk.cache_dir = real_cache_dir
+
 if __name__ == "__main__":
     test()
     test_probe_retries_only_reset()
+    test_download_rejects_unsafe_version_id()

@@ -36,14 +36,13 @@
 
 <h2>1. Claude Code を入れて起動する</h2>
 <div class="grid">
-<div>macOS・Linux(ターミナル)<span class="cmd">curl -fsSL https://claude.ai/install.sh | bash</span></div>
-<div>Windows(PowerShell)<span class="cmd">irm https://claude.ai/install.ps1 | iex</span></div>
+<div>Claude Code<span class="cmd"><a href="https://code.claude.com/docs/ja/setup">公式の導入手順に従う</a></span></div>
 </div>
 <p>Windows は <b>Git for Windows</b>(git-scm.com)も入れてください。ターミナルを開き直し、作業用のフォルダを作って起動します。初回はブラウザで Claude にサインインし、フォルダを信頼するか聞かれたら「信頼する」を選びます。</p>
 <span class="cmd">mkdir jcl-work
 cd jcl-work
 claude</span>
-<p class="note">Codex の場合は <code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code>(Windows は <code>powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"</code>)で入れ、同じフォルダで <code>codex</code> を起動します。法令の取得に必要な通信の設定は、手順2でエージェントが案内します。</p>
+<p class="note">Codex の場合は<a href="https://developers.openai.com/codex/cli/">公式の導入手順</a>に従い、同じフォルダで <code>codex</code> を起動します。インストーラーはコードを実行するため、実行前に公式の配布元と公開されている署名やハッシュを確認してください。法令の取得に必要な通信の設定は、手順2でエージェントが案内します。</p>
 
 <h2>2. zip を入れてもらう</h2>
 <p>zip はダウンロードしたまま(展開不要。自動で展開されたら「ダウンロードにある jcl-plugin フォルダを入れて」)、Claude Code の入力欄でこう頼みます。</p>

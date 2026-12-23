@@ -1118,8 +1118,8 @@ class InstallDocs(unittest.TestCase):
 
     def test_detects_unregistered_command(self):
         spec = copy.deepcopy(self.spec)
-        c = next(c for c in spec["commands"] if c["id"] == "claude-install-unix")
-        c["text"] = c["text"].replace("| bash", "| sh")  # 正本だけ変えると、手順書との不一致として出る
+        c = next(c for c in spec["commands"] if c["id"] == "claude-marketplace-add")
+        c["text"] = c["text"].replace("yamagiraffe/jp-cn-comparative-law-skill", "example/other-repo")
         problems = self.ci.check_docs(spec)
         self.assertTrue(any("がない" in p for p in problems), problems)
         self.assertTrue(any("正本にない" in p for p in problems), problems)

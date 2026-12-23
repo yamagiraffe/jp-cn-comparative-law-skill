@@ -36,14 +36,13 @@
 
 <h2>1. Install and start Claude Code</h2>
 <div class="grid">
-<div>macOS / Linux (Terminal)<span class="cmd">curl -fsSL https://claude.ai/install.sh | bash</span></div>
-<div>Windows (PowerShell)<span class="cmd">irm https://claude.ai/install.ps1 | iex</span></div>
+<div>Claude Code<span class="cmd"><a href="https://code.claude.com/docs/en/setup">Follow the official setup guide</a></span></div>
 </div>
 <p>On Windows also install <b>Git for Windows</b> (git-scm.com). Reopen the terminal, create a work folder and start Claude Code. The first time, sign in to Claude in the browser, and answer that you trust the folder.</p>
 <span class="cmd">mkdir jcl-work
 cd jcl-work
 claude</span>
-<p class="note">Codex: install with <code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code> (Windows: <code>powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"</code>) and run <code>codex</code> in the same folder. In step 2 the agent explains the network setting Codex needs to fetch statutes.</p>
+<p class="note">Codex: follow the <a href="https://developers.openai.com/codex/cli/">official installation guide</a> and run <code>codex</code> in the same folder. Installers execute code on your computer; verify the source and any published signature or checksum before running one. In step 2 the agent explains the network setting Codex needs to fetch statutes.</p>
 
 <h2>2. Ask the agent to install the zip</h2>
 <p>Leave the zip in your Downloads folder (no need to unpack; if it was unpacked automatically, say “the jcl-plugin folder in Downloads”) and type:</p>
